@@ -59,7 +59,7 @@ Al compilar desde Xcode, Skip también lanza la app en Android. Para compilar so
 ./publicar-android.sh "Qué cambió en esta versión"
 ```
 
-Sube el número de versión (`CURRENT_PROJECT_VERSION` en `Skip.env`), compila, sube el APK a Firebase App Distribution y avisa al grupo `amigos`. Los testers se agregan desde la consola de Firebase.
+Sube el número de versión (`CURRENT_PROJECT_VERSION` en `Skip.env`), compila, sube el APK a Firebase App Distribution y avisa a los grupos `amigos` y `testing`. Los testers se agregan desde la consola de Firebase.
 
 La app avisa cuando hay una versión nueva (`Actualizador.kt`). Ese aviso solo va en las versiones compiladas con `-Pbeta`: Google Play no lo permite.
 
