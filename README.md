@@ -126,11 +126,11 @@ flowchart TD
 Adentro de la app, los datos siempre hacen el mismo recorrido:
 
 ```mermaid
-flowchart LR
-    vistas["Vistas<br>lo que se ve"] -->|la persona toca algo| tienda["Tienda<br>las reglas"]
+flowchart TD
+    vistas["Vistas<br>lo que se ve"] -->|toque| tienda["Tienda<br>las reglas"]
     tienda -->|guarda| nube["Nube<br>Firestore"]
-    nube -->|avisa los cambios| tienda
-    tienda -->|se redibuja| vistas
+    nube -->|novedades| tienda
+    tienda -->|redibuja| vistas
 ```
 
 ### Carpetas
