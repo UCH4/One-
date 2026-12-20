@@ -1,16 +1,23 @@
 import SwiftUI
 
+// Tercera pestaña: publicar un partido y manejar los propios.
 struct CrearView: View {
     let abrir: (Ruta) -> Void
     @Environment(Tienda.self) var tienda
+    // 0 es "Nuevo" y 1 es "Mis partidos".
     @State private var solapa: Int = 0
 
+    // Lo que se va completando en el formulario.
     @State private var formato: Formato = .cinco
     @State private var direccion: String = ""
+    // Último nombre que completó la app. Sirve para no pisar el que escribió la persona.
     @State private var sugerido: String = ""
     @State private var lugar: Lugar? = nil
+    // Cuenta las publicaciones, para dejar el mapa limpio después de cada una.
     @State private var publicados: Int = 0
+    // Arranca mañana a esta hora.
     @State private var fecha: Date = Date().addingTimeInterval(86400.0)
+    // Cuántos jugadores se buscan de cada puesto.
     @State private var cantidades: [Posicion: Int] = [:]
 
     var body: some View {
@@ -30,23 +37,28 @@ struct CrearView: View {
         .background(Tema.fondo)
     }
 
+    // Suma los jugadores de los puestos de este formato.
     private var total: Int { formato.posiciones.reduce(0) { $0 + (cantidades[$1] ?? 0) } }
 
     /// Lo que falta para poder publicar, o nil si está listo.
     private var pendiente: String? {
+        // Revisa en orden y muestra lo primero que falta.
         if lugar == nil { return "Falta marcar dónde se juega." }
         if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         if total == 0 { return "Elegí al menos un jugador." }
+        // Tiene que quedar al menos un lugar para quien organiza.
         if total >= formato.jugadores { return "Para \(formato.nombre) podés buscar hasta \(formato.jugadores - 1) jugadores." }
         return nil
     }
 
+    // Formulario del partido nuevo.
     private var formulario: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Formato").font(.headline)
                 HStack(spacing: 8) {
+                    // Un botón por formato.
                     ForEach(Formato.allCases) { opcion in
                         Button {
                             formato = opcion
@@ -67,12 +79,15 @@ struct CrearView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("¿Dónde se juega?").font(.headline)
+                // Buscador y mapa. exacto: pide el punto justo.
                 SelectorLugar(lugar: $lugar, cerca: tienda.perfil.punto, sugerencia: "Dirección, cancha o enlace", marcador: "Cancha", exacto: true)
+                    // Al cambiar el id, la vista se crea de nuevo y queda vacía.
                     .id(publicados)
                 TextField("Nombre de la cancha", text: $direccion, prompt: Text("Nombre de la cancha").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
                     .enCampo()
             }
+            // onChange actúa cuando cambia un dato.
             .onChange(of: lugar) { _, nuevo in
                 // Completa el nombre solo si la persona no escribió uno propio.
                 if let nuevo, !nuevo.nombre.isEmpty, direccion.isEmpty || direccion == sugerido {
@@ -82,10 +97,12 @@ struct CrearView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Cuándo").font(.headline)
+                // Selector de fecha y hora del sistema.
                 DatePicker("Fecha y hora", selection: $fecha, displayedComponents: [.date, .hourAndMinute])
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("¿A quién buscás?").font(.headline)
+                // Un contador por cada puesto del formato.
                 ForEach(formato.posiciones) { posicion in
                     contador(posicion)
                 }
@@ -93,21 +110,25 @@ struct CrearView: View {
             if let pendiente {
                 Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
             }
+            // Se habilita cuando no falta nada.
             BotonPrincipal(texto: "Publicar partido", activo: pendiente == nil) { publicar() }
         }
     }
 
+    // Fila con el puesto, la cantidad y los botones.
     private func contador(_ posicion: Posicion) -> some View {
         let cantidad = cantidades[posicion] ?? 0
         return HStack(spacing: 4) {
             Text(posicion.nombre)
             Spacer()
+            // max evita bajar de cero.
             botonContador("-", nombre: "Quitar \(posicion.nombre.lowercased())") { cantidades[posicion] = max(0, cantidad - 1) }
             Text("\(cantidad)").font(.headline).frame(width: 34)
             botonContador("+", nombre: "Agregar \(posicion.nombre.lowercased())") { cantidades[posicion] = cantidad + 1 }
         }
     }
 
+    // Botón de + o -.
     private func botonContador(_ signo: String, nombre: String, accion: @escaping () -> Void) -> some View {
         Button(action: accion) {
             Text(signo)
@@ -121,22 +142,28 @@ struct CrearView: View {
         .accessibilityLabel(nombre)
     }
 
+    // Publica el partido.
     private func publicar() {
+        // Vuelve a controlar, por las dudas.
         guard pendiente == nil, let lugar else { return }
         tienda.crear(
             formato: formato,
+            // Limpia el texto y lo corta en el máximo que aceptan las reglas.
             direccion: String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)),
             zona: String(lugar.zona.prefix(60)), lugar: lugar.punto, fecha: fecha,
             cupos: formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
         )
+        // Deja el formulario vacío para el próximo.
         direccion = ""
         sugerido = ""
         self.lugar = nil
         publicados += 1
         cantidades = [:]
+        // Pasa a "Mis partidos".
         solapa = 1
     }
 
+    // Mis partidos, cada uno con sus pedidos.
     @ViewBuilder private var administrar: some View {
         if tienda.creados.isEmpty {
             Vacio(titulo: "Todavía no creaste partidos", detalle: "Armá el primero en la solapa Nuevo.")
@@ -169,6 +196,7 @@ struct PedidosView: View {
             ForEach(tienda.solicitudes(partidoId, estado: .pendiente)) { solicitud in
                 VStack(alignment: .leading, spacing: 8) {
                     Button {
+                        // Abre el perfil de quien pidió.
                         abrir(.solicitante(solicitud.id))
                     } label: {
                         HStack {
@@ -186,6 +214,7 @@ struct PedidosView: View {
                         .tocableEntero()
                     }
                     .buttonStyle(.plain)
+                    // Aceptar o rechazar.
                     RespuestaView(solicitud: solicitud)
                 }
             }
@@ -199,6 +228,7 @@ struct RespuestaView: View {
     @Environment(Tienda.self) var tienda
 
     var body: some View {
+        // Si ya no queda lugar, solo se puede rechazar.
         if hayLugar {
             HStack(spacing: 8) {
                 BotonPrincipal(texto: "Aceptar") { tienda.responder(solicitud.id, aceptar: true) }
@@ -212,6 +242,7 @@ struct RespuestaView: View {
         }
     }
 
+    // Queda lugar en el puesto pedido.
     private var hayLugar: Bool {
         guard let partido = tienda.partido(solicitud.partidoId) else { return false }
         return tienda.libres(partido, solicitud.posicion) > 0

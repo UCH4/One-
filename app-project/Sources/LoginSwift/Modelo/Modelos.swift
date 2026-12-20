@@ -2,24 +2,32 @@ import Foundation
 
 /// Parte de la cancha. Sirve para filtrar sin importar el formato.
 enum Linea: String, CaseIterable, Identifiable, Hashable {
+    // Un enum es una lista cerrada de opciones. El texto de la derecha es su rawValue.
     case arco = "Arquero"
     case defensa = "Defensa"
     case medio = "Mediocampo"
     case ataque = "Ataque"
 
+    // Identifiable pide un id, para que las listas distingan cada elemento.
     var id: String { rawValue }
 }
 
 /// Todos los puestos. Cada formato usa los suyos: ver `Formato.posiciones`.
 enum Posicion: String, CaseIterable, Codable, Identifiable, Hashable {
+    // Codable (arriba) permite guardarlo como texto y volver a leerlo.
     case arquero
+    // Defensa.
     case cierre, defensor, central, lateral, lateralDerecho, lateralIzquierdo
+    // Mediocampo.
     case ala, mediocampista, volante, volanteCentral, volanteDerecho, volanteIzquierdo, enganche
+    // Ataque.
     case pivot, delantero, extremoDerecho, extremoIzquierdo
 
     var id: String { rawValue }
 
+    // Nombre para mostrar. Se calcula cada vez que se pide, no se guarda.
     var nombre: String {
+        // switch elige un camino según el valor y obliga a cubrir todos los casos.
         switch self {
         case .arquero: return "Arquero"
         case .cierre: return "Cierre"
@@ -55,10 +63,12 @@ enum Posicion: String, CaseIterable, Codable, Identifiable, Hashable {
         case .volanteIzquierdo: return "Vol. izq."
         case .extremoDerecho: return "Ext. der."
         case .extremoIzquierdo: return "Ext. izq."
+        // default junta todo lo que no se nombró arriba: usa el nombre completo.
         default: return nombre
         }
     }
 
+    // A qué parte de la cancha pertenece cada puesto.
     var linea: Linea {
         switch self {
         case .arquero: return .arco
@@ -69,13 +79,16 @@ enum Posicion: String, CaseIterable, Codable, Identifiable, Hashable {
     }
 }
 
+// Los tres tipos de partido. El número es la cantidad de jugadores por equipo.
 enum Formato: Int, CaseIterable, Codable, Identifiable, Hashable {
     case cinco = 5
     case siete = 7
     case once = 11
 
     var id: Int { rawValue }
+    // \(...) mete un valor adentro de un texto: "Fútbol 5".
     var nombre: String { "Fútbol \(rawValue)" }
+    // Jugadores en total, contando los dos equipos.
     var jugadores: Int { rawValue * 2 }
 
     /// El primero de cada línea es el más común: se usa para pasar los perfiles viejos.
@@ -88,6 +101,7 @@ enum Formato: Int, CaseIterable, Codable, Identifiable, Hashable {
     }
 }
 
+// Un struct agrupa datos. Este es un punto del mapa.
 struct Coordenada: Codable, Hashable {
     var latitud: Double
     var longitud: Double
@@ -97,61 +111,88 @@ struct Coordenada: Codable, Hashable {
 
     /// Corrida hasta medio kilómetro: los demás ven tu perfil, no tu casa.
     var aproximada: Coordenada {
+        // Deja solo dos decimales.
         Coordenada(latitud: (latitud * 100.0).rounded() / 100.0, longitud: (longitud * 100.0).rounded() / 100.0)
     }
 
     /// Distancia en kilómetros (haversine).
     func distancia(a otra: Coordenada) -> Double {
+        // Para pasar de grados a radianes, que es lo que usan sin y cos.
         let rad = Double.pi / 180.0
+        // Diferencia de latitud entre los dos puntos.
         let dLat = (otra.latitud - latitud) * rad
+        // Diferencia de longitud.
         let dLon = (otra.longitud - longitud) * rad
+        // Desde acá, la fórmula del haversine, que tiene en cuenta que la Tierra es redonda.
         let senoLat = sin(dLat / 2.0)
         let senoLon = sin(dLon / 2.0)
         let h = senoLat * senoLat + cos(latitud * rad) * cos(otra.latitud * rad) * senoLon * senoLon
+        // 6371 es el radio de la Tierra en kilómetros.
         return 2.0 * 6371.0 * asin(min(1.0, sqrt(h)))
     }
 }
 
 /// Lugares que el organizador busca cubrir en una posición.
 struct Cupo: Codable, Hashable {
+    // Qué puesto se busca.
     var posicion: Posicion
+    // Cuántos jugadores para ese puesto.
     var cantidad: Int
 }
 
+// Un partido publicado.
 struct Partido: Identifiable, Codable, Hashable {
+    // Código único del partido.
     var id: String
+    // Fútbol 5, 7 u 11.
     var formato: Formato
+    // Nombre de la cancha o dirección.
     var direccion: String
+    // Barrio o localidad.
     var zona: String
+    // Punto exacto en el mapa.
     var lugar: Coordenada
+    // Día y hora.
     var fecha: Date
+    // Quién lo organiza.
     var organizadorId: String
     var organizadorNombre: String
+    // [Cupo] es una lista de cupos: los puestos que faltan.
     var cupos: [Cupo]
     /// Quién juega y de qué: id del jugador -> posición.
     var aceptados: [String: String] = [:]
+    // Arranca en false: un partido nuevo no está cancelado.
     var cancelado: Bool = false
 
+    // condición ? a : b devuelve a si se cumple y b si no.
     var resumen: String { zona.isEmpty ? formato.nombre : "\(formato.nombre) en \(zona)" }
 }
 
+// En qué quedó un pedido para sumarse.
 enum EstadoSolicitud: String, Codable, Hashable {
     case pendiente, aceptada, rechazada
 }
 
+// Pedido de un jugador para entrar a un partido.
 struct Solicitud: Identifiable, Codable, Hashable {
     var id: String
+    // A qué partido quiere entrar.
     var partidoId: String
+    // Quién tiene que responder.
     var organizadorId: String
+    // Quién lo pide.
     var jugadorId: String
     var jugadorNombre: String
+    // De qué quiere jugar.
     var posicion: Posicion
     var estado: EstadoSolicitud
 }
 
+// Un mensaje del chat de un partido.
 struct Mensaje: Identifiable, Codable, Hashable {
     var id: String
     var partidoId: String
+    // Quién lo escribió.
     var autorId: String
     var autorNombre: String
     var texto: String
@@ -167,6 +208,7 @@ enum AppMapas: String, CaseIterable, Codable, Identifiable, Hashable {
     var nombre: String {
         switch self {
         case .sistema:
+            // #if SKIP: esto va solo en Android. Después de #else, solo en iPhone.
             #if SKIP
             return "La del teléfono"
             #else
@@ -177,11 +219,14 @@ enum AppMapas: String, CaseIterable, Codable, Identifiable, Hashable {
         }
     }
 
+    // URL? con signo de pregunta es un opcional: puede haber un enlace o nada (nil).
     func enlace(a destino: Coordenada) -> URL? {
+        // Arma "latitud,longitud", el formato que esperan las apps de mapas.
         let punto = "\(destino.latitud),\(destino.longitud)"
         switch self {
         case .sistema:
             #if SKIP
+            // geo: abre la app de mapas que la persona usa en Android.
             return URL(string: "geo:\(punto)?q=\(punto)")
             #else
             return URL(string: "https://maps.apple.com/?daddr=\(punto)")
@@ -194,30 +239,42 @@ enum AppMapas: String, CaseIterable, Codable, Identifiable, Hashable {
     }
 }
 
+// Los datos del usuario.
 struct Perfil: Codable, Hashable {
     var id: String
     var nombre: String
     /// De qué juega en cada formato: "5" -> "arquero". Si un formato no está, no lo juega.
     var puestos: [String: String]
     var zona: String
+    // Centro desde donde se buscan partidos.
     var punto: Coordenada
+    // Hasta cuántos kilómetros se considera "cerca".
     var radioKm: Int
+    // App preferida para "Cómo llegar".
     var appMapas: AppMapas
+    // Frase con la que se presenta.
     var presentacion: String = ""
 
+    // Posicion? porque puede no haber elegido puesto en ese formato.
     func puesto(_ formato: Formato) -> Posicion? { Puestos.leer(puestos, formato) }
 }
 
+// Funciones para leer y cambiar los puestos. El enum sin casos sirve solo para agruparlas.
 enum Puestos {
+    // [String: String] es un diccionario: a cada clave le corresponde un valor.
     static func leer(_ puestos: [String: String], _ formato: Formato) -> Posicion? {
+        // guard: si no se cumple, sale de la función. Acá, si no hay puesto guardado, devuelve nil.
         guard let guardado = puestos["\(formato.rawValue)"] else { return nil }
+        // Convierte el texto guardado en una Posicion.
         return Posicion(rawValue: guardado)
     }
 
     /// Tocar el puesto ya elegido lo saca.
     static func tocar(_ puestos: [String: String], _ formato: Formato, _ posicion: Posicion) -> [String: String] {
+        // Copia para modificar: lo que recibe una función no se puede cambiar.
         var nuevos = puestos
         let clave = "\(formato.rawValue)"
+        // Si ya estaba elegido lo borra (nil), y si no lo guarda.
         if nuevos[clave] == posicion.rawValue { nuevos[clave] = nil } else { nuevos[clave] = posicion.rawValue }
         return nuevos
     }
@@ -225,7 +282,9 @@ enum Puestos {
     /// Los perfiles viejos tenían un solo puesto para todo.
     static func desde(_ posicion: Posicion) -> [String: String] {
         var puestos: [String: String] = [:]
+        // Repite para cada formato.
         for formato in Formato.allCases {
+            // Busca el primer puesto de la misma parte de la cancha. $0 es cada puesto que revisa.
             if let igual = formato.posiciones.first(where: { $0.linea == posicion.linea }) {
                 puestos["\(formato.rawValue)"] = igual.rawValue
             }
@@ -254,6 +313,7 @@ struct Datos: Codable {
     var jugadores: [Jugador]
 }
 
+// Opciones del filtro de día. El texto es lo que se muestra.
 enum FiltroDia: String, CaseIterable, Identifiable, Hashable {
     case cualquiera = "Cualquier día"
     case hoy = "Hoy"
@@ -263,6 +323,7 @@ enum FiltroDia: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
+// Opciones del filtro de horario.
 enum FiltroFranja: String, CaseIterable, Identifiable, Hashable {
     case cualquiera = "Cualquier hora"
     case manana = "Antes de las 13"
@@ -272,6 +333,7 @@ enum FiltroFranja: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 }
 
+// Filtros elegidos en el mapa. nil significa "sin filtro".
 struct Filtros: Hashable {
     /// Dónde mirar. nil es la zona del perfil.
     var lugar: Lugar? = nil
@@ -283,19 +345,27 @@ struct Filtros: Hashable {
     var franja: FiltroFranja = .cualquiera
 }
 
+// Pasa fechas a texto.
 enum Fechas {
+    // static: la función es del tipo, se usa como Fechas.hora(...).
+    // HH:mm es hora de 24 con minutos, como 21:30.
     static func hora(_ fecha: Date) -> String { formatear(fecha, "HH:mm") }
 
     static func dia(_ fecha: Date) -> String {
+        // Calendar sabe de días, meses y husos horarios.
         let calendario = Calendar.current
         let hoy = Date()
         if calendario.isDate(fecha, inSameDayAs: hoy) { return "Hoy" }
+        // Suma un día a hoy y compara.
         if let manana = calendario.date(byAdding: .day, value: 1, to: hoy), calendario.isDate(fecha, inSameDayAs: manana) { return "Mañana" }
+        // EEE d/M da algo como "Vie 25/12".
         return formatear(fecha, "EEE d/M").capitalized
     }
 
     private static func formatear(_ fecha: Date, _ formato: String) -> String {
+        // DateFormatter convierte una fecha en texto.
         let f = DateFormatter()
+        // Español de Argentina, para los nombres de los días.
         f.locale = Locale(identifier: "es_AR")
         f.dateFormat = formato
         return f.string(from: fecha)
