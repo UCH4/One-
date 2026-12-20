@@ -26,7 +26,7 @@ trap 'numerar "$actual"; echo "No se publicó. La versión sigue en $actual."' E
 echo "Compilando la versión $nueva..."
 gradle -q -p Android assembleDebug -Pbeta
 firebase appdistribution:distribute .build/Android/app/outputs/apk/debug/app-debug.apk \
-  --project "$proyecto" --app "$app" --groups amigos --release-notes "$notas"
+  --project "$proyecto" --app "$app" --groups amigos,testing --release-notes "$notas"
 
 trap - ERR INT TERM
 echo "Listo: versión $nueva publicada."
