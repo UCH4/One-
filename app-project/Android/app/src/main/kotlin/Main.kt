@@ -57,6 +57,7 @@ open class MainActivity: AppCompatActivity {
         super.onCreate(savedInstanceState)
         logger.info("starting activity")
         UIApplication.launch(this)
+        PermisoUbicacion.registrar(this)
         enableEdgeToEdge()
 
         setContent {
@@ -68,6 +69,7 @@ open class MainActivity: AppCompatActivity {
         }
 
         AppDelegate.shared.onLaunch()
+        if (savedInstanceState == null) Actualizador(this).revisar()
 
         // Example of requesting permissions on startup.
         // These must match the permissions in the AndroidManifest.xml file.

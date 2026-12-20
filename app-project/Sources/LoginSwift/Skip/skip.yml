@@ -1,12 +1,10 @@
-# Skip configuration for LoginSwift module
-#
-# Kotlin dependencies and Gradle build options for this module can be configured here
-#build:
-#  contents:
-#    - block: 'dependencies'
-#      contents:
-#        - 'implementation("androidx.compose.runtime:runtime")'
-
-# this is a transpiled Skip Lite module
+# Configuración de Skip para el módulo LoginSwift (Skip Lite: Swift transpilado a Kotlin).
 skip:
   mode: 'transpiled'
+
+build:
+  contents:
+    - block: 'dependencies'
+      contents:
+        # Mapa de OpenStreetMap para Android, no necesita clave de API
+        - 'implementation("org.osmdroid:osmdroid-android:6.1.20")'

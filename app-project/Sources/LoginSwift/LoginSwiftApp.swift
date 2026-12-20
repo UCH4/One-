@@ -7,13 +7,13 @@ let logger: Logger = Logger(subsystem: "com.uch4.OneMore", category: "LoginSwift
 
 /// The shared top-level view for the app, loaded from the platform-specific App delegates below.
 ///
-/// The default implementation merely loads the `ContentView` for the app and logs a message.
+/// Pide la cuenta y después carga las cuatro pestañas de la app.
 public struct LoginSwiftRootView : View {
     public init() {
     }
 
     public var body: some View {
-        ContentView()
+        EntradaView()
             .task {
                 logger.info("Skip app logs are viewable in the Xcode console for iOS; Android logs can be viewed in Studio or using adb logcat")
             }
@@ -30,7 +30,7 @@ public final class LoginSwiftAppDelegate : Sendable {
     }
 
     public func onInit() {
-        logger.debug("onInit")
+        Nube.configurar()
     }
 
     public func onLaunch() {

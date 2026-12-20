@@ -1,13 +1,27 @@
 import java.util.Properties
 
 plugins {
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.android.application)
     id("skip-build-plugin")
+    id("com.google.gms.google-services") version "4.4.2" apply false
+}
+
+// Sin este archivo la app compila igual y usa datos de prueba.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 skip {
+}
+
+// Solo la versión para testers (gradle -Pbeta) lleva el aviso de versión nueva. Google Play no lo permite.
+val esBeta = project.hasProperty("beta")
+
+dependencies {
+    val avisos = "16.0.0-beta21"
+    implementation("com.google.firebase:firebase-appdistribution-api:$avisos")
+    if (esBeta) implementation("com.google.firebase:firebase-appdistribution:$avisos")
 }
 
 kotlin {
@@ -19,6 +33,7 @@ kotlin {
 android {
     namespace = group as String
     compileSdk = libs.versions.android.sdk.compile.get().toInt()
+    libs.versions.android.sdk.compilePlatform.get().split(".").let { if (it.size > 1 && it[0].toInt() == compileSdk) compileSdkMinor = it[1].toInt() }
     compileOptions {
         sourceCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
         targetCompatibility = JavaVersion.toVersion(libs.versions.jvm.get())
@@ -39,6 +54,7 @@ android {
         // applicationId = ANDROID_APPLICATION_ID ?? PRODUCT_BUNDLE_IDENTIFIER
         // versionCode = CURRENT_PROJECT_VERSION
         // versionName = MARKETING_VERSION
+        buildConfigField("boolean", "ES_BETA", "$esBeta")
     }
 
     buildFeatures {
@@ -85,7 +101,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false // can be set to true for debugging release build, but needs to be false when uploading to store
-            proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
