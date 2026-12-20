@@ -1,0 +1,130 @@
+import SwiftUI
+
+// Las cuatro pestañas, en el orden en que aparecen.
+enum Pestana: Int, CaseIterable, Identifiable, Hashable {
+    case perfil, mapa, crear, avisos
+
+    var id: Int { rawValue }
+
+    // Texto de cada pestaña.
+    var nombre: String {
+        switch self {
+        case .perfil: return "Perfil"
+        case .mapa: return "Mapa"
+        case .crear: return "Crear"
+        case .avisos: return "Avisos"
+        }
+    }
+
+    // Dibujo de cada pestaña. Son símbolos que ya trae el sistema.
+    var icono: String {
+        switch self {
+        case .perfil: return "person.fill"
+        case .mapa: return "mappin.circle.fill"
+        case .crear: return "plus.circle.fill"
+        case .avisos: return "bell.fill"
+        }
+    }
+}
+
+// Pantallas que se abren encima de las pestañas. Algunas llevan el id de lo que muestran.
+enum Ruta: Hashable {
+    case detalle(String)
+    case chat(String)
+    /// Perfil de quien mandó la solicitud con ese id.
+    case solicitante(String)
+    case ajustes
+}
+
+// Pantalla principal, con las pestañas.
+struct RaizView: View {
+    // @Bindable permite cambiar los datos de la Tienda desde acá.
+    @Bindable var tienda: Tienda
+    // Pestaña abierta.
+    @State private var pestana: Pestana = .perfil
+    // Pantallas abiertas una encima de otra. Vacío: se ven las pestañas.
+    @State private var camino: [Ruta] = []
+
+    var body: some View {
+        // NavigationStack maneja el avanzar y el volver.
+        NavigationStack(path: $camino) {
+            VStack(spacing: 0) {
+                paginas
+                barra
+            }
+            .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+            .sinBarraDeNavegacion()
+            // Qué pantalla corresponde a cada ruta.
+            .navigationDestination(for: Ruta.self) { ruta in
+                switch ruta {
+                case .detalle(let id): DetalleView(partidoId: id, abrir: abrir)
+                case .chat(let id): ChatView(partidoId: id)
+                case .solicitante(let id): SolicitanteView(solicitudId: id)
+                case .ajustes: AjustesView()
+                }
+            }
+        }
+        // Comparte la Tienda con todas las pantallas de adentro.
+        .environment(tienda)
+        // Cartel de error: se ve cuando aviso tiene texto, y al cerrarlo lo vacía.
+        .alert("Algo falló", isPresented: Binding(get: { !tienda.aviso.isEmpty }, set: { if !$0 { tienda.aviso = "" } })) {
+            Button("Entendido") { tienda.aviso = "" }
+        } message: {
+            Text(tienda.aviso)
+        }
+    }
+
+    // Abre una pantalla: la agrega al final de la pila.
+    private func abrir(_ ruta: Ruta) {
+        camino.append(ruta)
+    }
+
+    // Las cuatro páginas.
+    private var paginas: some View {
+        TabView(selection: $pestana) {
+            // tag une cada página con su pestaña.
+            PerfilView(abrir: abrir).tag(Pestana.perfil)
+            BuscarView(abrir: abrir).tag(Pestana.mapa)
+            CrearView(abrir: abrir).tag(Pestana.crear)
+            AvisosView(abrir: abrir).tag(Pestana.avisos)
+        }
+        .deslizable()
+        // Al cambiar de pestaña, baja el teclado.
+        .onChange(of: pestana) { cerrarTeclado() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // Barra de abajo.
+    private var barra: some View {
+        HStack(spacing: 0) {
+            // Un botón por pestaña.
+            ForEach(Pestana.allCases) { opcion in
+                Button {
+                    // withAnimation hace el cambio deslizando.
+                    withAnimation { pestana = opcion }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: opcion.icono).font(.title3)
+                        Text(texto(opcion)).font(.footnote).fontWeight(.semibold)
+                    }
+                    .foregroundStyle(pestana == opcion ? Tema.lima : Tema.tenue)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 58)
+                    .tocableEntero()
+                }
+                .buttonStyle(.plain)
+                .seleccionado(pestana == opcion)
+            }
+        }
+        .padding(.horizontal, 12)
+        .background(Tema.barra)
+        .background(Tema.barra, ignoresSafeAreaEdges: .bottom)
+    }
+
+    private func texto(_ opcion: Pestana) -> String {
+        // Pedidos que todavía no respondí.
+        let pendientes = tienda.pedidosPorResponder.count
+        // Agrega la cantidad: "Avisos (2)".
+        return opcion == .avisos && pendientes > 0 ? "\(opcion.nombre) (\(pendientes))" : opcion.nombre
+    }
+}

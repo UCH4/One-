@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0E1F1EBA0000000000000001 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 0E1F1EBA0000000000000002 /* GoogleService-Info.plist */; };
+		491F27822DA55B72004926EE /* LoginSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 491F27812DA55B72004926EE /* LoginSwift */; };
+		491F27832DA55B72004926EE /* LoginSwift in Embed Frameworks */ = {isa = PBXBuildFile; productRef = 491F27812DA55B72004926EE /* LoginSwift */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		496BDBEE2B8A7E9C00C09264 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 496BDBED2B8A7E9C00C09264 /* Localizable.xcstrings */; };
 		499CD43B2AC5B799001AE8D8 /* Main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49F90C2B2A52156200F06D93 /* Main.swift */; };
 		499CD4402AC5B799001AE8D8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 49F90C2F2A52156300F06D93 /* Assets.xcassets */; };
@@ -19,6 +22,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
+				491F27832DA55B72004926EE /* LoginSwift in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -26,6 +30,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0E1F1EBA0000000000000002 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		371DC5F32FC34FCA008C7D8A /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		4900101C2BACEA710000DE33 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		493609562A6B7EAE00C401E2 /* LoginSwift */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = LoginSwift; path = ..; sourceTree = "<group>"; };
@@ -46,6 +51,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				491F27822DA55B72004926EE /* LoginSwift in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -96,6 +102,7 @@
 			children = (
 				49F90C2B2A52156200F06D93 /* Main.swift */,
 				49F90C2F2A52156300F06D93 /* Assets.xcassets */,
+				0E1F1EBA0000000000000002 /* GoogleService-Info.plist */,
 				49F90C312A52156300F06D93 /* Entitlements.plist */,
 				4900101C2BACEA710000DE33 /* Info.plist */,
 				4971EFA92FA4FEA50002D3F7 /* InfoPlist.xcstrings */,
@@ -122,6 +129,7 @@
 			);
 			name = "LoginSwift App";
 			packageProductDependencies = (
+				491F27812DA55B72004926EE /* LoginSwift */,
 			);
 			productName = App;
 			productReference = 496BDBEB2B89A47800C09264 /* LoginSwift.app */;
@@ -166,6 +174,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				499CD4402AC5B799001AE8D8 /* Assets.xcassets in Resources */,
+				0E1F1EBA0000000000000001 /* GoogleService-Info.plist in Resources */,
 				496BDBEE2B8A7E9C00C09264 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -293,6 +302,13 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		491F27812DA55B72004926EE /* LoginSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LoginSwift;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 49F90C202A52156200F06D93 /* Project object */;
 }

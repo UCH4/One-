@@ -1,0 +1,182 @@
+import SwiftUI
+
+// Primera pestaña: mi perfil y mis partidos.
+struct PerfilView: View {
+    // Función que abre otra pantalla. La pasa RaizView.
+    let abrir: (Ruta) -> Void
+    @Environment(Tienda.self) var tienda
+    // 0 es "Me uní" y 1 es "Creé".
+    @State private var solapa: Int = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                // Nombre y zona a la izquierda, configuración a la derecha.
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tienda.perfil.nombre).font(Tema.titular(36))
+                        Text("\(tienda.perfil.zona), hasta \(tienda.perfil.radioKm) km")
+                            .foregroundStyle(Tema.tenue)
+                    }
+                    Spacer()
+                    Button {
+                        abrir(.ajustes)
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.white)
+                            .frame(width: 46, height: 46)
+                            .background(Tema.panel)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Configurar perfil")
+                }
+                // La cancha para elegir puesto. Se guarda al tocar.
+                PuestosView(puestos: tienda.perfil.puestos) { tienda.tocarPuesto($0, $1) }
+                // Las solapas muestran cuántos hay de cada uno.
+                Solapas(nombres: ["Me uní (\(tienda.unidos.count))", "Creé (\(tienda.creados.count))"], elegida: $solapa)
+                lista
+            }
+            .foregroundStyle(Color.white)
+            .padding(20)
+        }
+        .background(Tema.fondo)
+    }
+
+    // Lista según la solapa elegida.
+    private var partidos: [Partido] {
+        solapa == 0 ? tienda.unidos : tienda.creados
+    }
+
+    // Muestra un mensaje si está vacía, o una tarjeta por partido.
+    @ViewBuilder private var lista: some View {
+        if partidos.isEmpty {
+            Vacio(
+                titulo: solapa == 0 ? "Todavía no te uniste a ninguno" : "Todavía no creaste partidos",
+                detalle: solapa == 0 ? "Buscá uno cerca en la pestaña Mapa." : "Armá el primero en la pestaña Crear."
+            )
+        } else {
+            VStack(spacing: 10) {
+                ForEach(partidos) { partido in
+                    Button {
+                        // Al tocarla abre el detalle.
+                        abrir(.detalle(partido.id))
+                    } label: {
+                        FilaPartido(partido: partido, titulo: partido.direccion, estado: estado(partido))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // Texto de estado de cada tarjeta.
+    private func estado(_ partido: Partido) -> String {
+        if partido.cancelado { return "Se canceló" }
+        if tienda.esMio(partido) { return tienda.titulo(partido) }
+        return tienda.miSolicitud(partido.id)?.estado == .aceptada ? "Confirmado" : "Esperando al organizador"
+    }
+}
+
+// Pantalla para editar el perfil.
+struct AjustesView: View {
+    @Environment(Tienda.self) var tienda
+    @Environment(Sesion.self) var sesion
+    // dismiss cierra esta pantalla.
+    @Environment(\.dismiss) var dismiss
+    // Copia con los cambios. Nada se guarda hasta tocar "Guardar".
+    @State private var borrador: Perfil? = nil
+    // true muestra el cartel de confirmación.
+    @State private var confirmarReinicio: Bool = false
+    @State private var elegirZona: Bool = false
+
+    // Muestra el borrador o, si no se cambió nada, el perfil guardado.
+    private var perfil: Perfil { borrador ?? tienda.perfil }
+
+    // Cambia la distancia, siempre entre 1 y 50 km.
+    private func cambiarRadio(_ km: Int) {
+        var p = perfil
+        p.radioKm = min(50, max(1, p.radioKm + km))
+        borrador = p
+    }
+
+    var body: some View {
+        // Form es una lista de ajustes, como la del sistema.
+        Form {
+            Section("Jugador") {
+                // Binding con get y set: lee del perfil y escribe en el borrador.
+                TextField("Nombre", text: Binding(get: { perfil.nombre }, set: { var p = perfil; p.nombre = $0; borrador = p }))
+                // Corta en 200 letras, el máximo que aceptan las reglas.
+                TextField("Cómo jugás, en una frase", text: Binding(get: { perfil.presentacion }, set: { var p = perfil; p.presentacion = String($0.prefix(200)); borrador = p }))
+            }
+            .listRowBackground(Tema.panel)
+            Section("Dónde buscar") {
+                Button {
+                    elegirZona = true
+                } label: {
+                    HStack {
+                        Text("Zona").foregroundStyle(Color.white)
+                        Spacer()
+                        Text(perfil.zona).foregroundStyle(Tema.lima)
+                    }
+                }
+                // Botones de más y menos.
+                Stepper("Cerca es hasta \(perfil.radioKm) km", onIncrement: { cambiarRadio(1) }, onDecrement: { cambiarRadio(-1) })
+            }
+            .listRowBackground(Tema.panel)
+            Section("Cómo llegar") {
+                // Lista para elegir una opción.
+                Picker("Abrir con", selection: Binding(get: { perfil.appMapas }, set: { var p = perfil; p.appMapas = $0; borrador = p })) {
+                    ForEach(AppMapas.allCases) { Text($0.nombre).tag($0) }
+                }
+            }
+            .listRowBackground(Tema.panel)
+            // Con cuenta muestra el mail, y sin cuenta la opción de restaurar.
+            if tienda.conCuenta {
+                Section("Cuenta") {
+                    Text(sesion.mail)
+                    Button("Cerrar sesión") { sesion.salir() }
+                }
+                .listRowBackground(Tema.panel)
+            } else {
+                Section("Versión de prueba") {
+                    Button("Restaurar partidos de prueba") { confirmarReinicio = true }
+                }
+                .listRowBackground(Tema.panel)
+            }
+        }
+        // Saca el fondo gris del sistema.
+        .scrollContentBackground(.hidden)
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        .navigationTitle("Configurar perfil")
+        .sheet(isPresented: $elegirZona) {
+            ElegirZonaView(actual: Lugar(nombre: "", detalle: "", zona: perfil.zona, punto: perfil.punto)) { lugar in
+                var p = perfil
+                // Pasa al borrador la zona elegida.
+                p.zona = String((lugar.zona.isEmpty ? "Zona marcada" : lugar.zona).prefix(60))
+                p.punto = lugar.punto
+                borrador = p
+            }
+        }
+        // Botones de la barra de arriba.
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Guardar") {
+                    // Limpia el nombre, guarda y cierra.
+                    var nuevo = perfil
+                    nuevo.nombre = String(nuevo.nombre.trimmingCharacters(in: .whitespaces).prefix(40))
+                    tienda.guardarPerfil(nuevo)
+                    dismiss()
+                }
+                // No deja guardar sin nombre.
+                .disabled(perfil.nombre.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        // Pide confirmación antes de borrar.
+        .confirmationDialog("Se borran los partidos y mensajes que creaste", isPresented: $confirmarReinicio, titleVisibility: .visible) {
+            Button("Restaurar", role: .destructive) { tienda.restaurarDatosDePrueba() }
+            Button("Volver", role: .cancel) { }
+        }
+    }
+}

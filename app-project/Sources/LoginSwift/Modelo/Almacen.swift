@@ -1,0 +1,102 @@
+import Foundation
+
+/// Dónde se guardan los datos de prueba. Con cuenta se usa `Nube`.
+protocol Almacen {
+    // Un protocol es un contrato: dice qué hay que saber hacer, pero no cómo.
+    // Devuelve los datos guardados, o nil si no hay.
+    func cargar() -> Datos?
+    func guardar(_ datos: Datos)
+}
+
+// Cumple el contrato guardando en un archivo del teléfono.
+final class AlmacenLocal: Almacen {
+    // private: solo se usa adentro de esta clase.
+    private let archivo: URL
+
+    init(nombre: String = "one-datos.json") {
+        // Ubicación del archivo en la carpeta de documentos de la app.
+        archivo = URL.documentsDirectory.appendingPathComponent(nombre)
+    }
+
+    func cargar() -> Datos? {
+        // try? intenta, y si falla devuelve nil en vez de un error.
+        guard let data = try? Data(contentsOf: archivo) else { return nil }
+        // do / catch: prueba algo que puede fallar y, si falla, sigue en catch.
+        do {
+            // Convierte el JSON del archivo en un objeto Datos.
+            return try JSONDecoder().decode(Datos.self, from: data)
+        } catch {
+            logger.error("No se pudieron leer los datos guardados: \(error)")
+            return nil
+        }
+    }
+
+    func guardar(_ datos: Datos) {
+        do {
+            // Lo inverso: pasa los datos a JSON y los escribe.
+            try JSONEncoder().encode(datos).write(to: archivo)
+        } catch {
+            logger.error("No se pudieron guardar los datos: \(error)")
+        }
+    }
+}
+
+/// Sin disco, para tests.
+final class AlmacenEnMemoria: Almacen {
+    // Los datos viven en una variable y se pierden al cerrar.
+    var datos: Datos?
+
+    init(datos: Datos? = nil) {
+        self.datos = datos
+    }
+
+    func cargar() -> Datos? { datos }
+    func guardar(_ datos: Datos) { self.datos = datos }
+}
+
+// Partidos inventados para usar la app sin cuenta.
+enum DatosDePrueba {
+    // Si no se pasa una fecha, usa la de este momento.
+    static func crear(ahora: Date = Date()) -> Datos {
+        // Perfil de ejemplo.
+        let yo = Perfil(id: "yo", nombre: "Tu nombre", puestos: ["5": "ala", "11": "delantero"], zona: "Palermo", punto: Coordenada(latitud: -34.5795, longitud: -58.4265), radioKm: 5, appMapas: .sistema)
+
+        // Función adentro de otra: arma una fecha a tantos días de hoy y a cierta hora.
+        func en(_ dias: Int, _ hora: Int, _ minuto: Int) -> Date {
+            let calendario = Calendar.current
+            // Arranca a la medianoche de hoy y suma los días. ?? da un valor de repuesto si hay nil.
+            let dia = calendario.date(byAdding: .day, value: dias, to: calendario.startOfDay(for: ahora)) ?? ahora
+            // Le suma la hora, pasada a minutos.
+            return calendario.date(byAdding: .minute, value: hora * 60 + minuto, to: dia) ?? dia
+        }
+
+        // Partidos de ejemplo, con distintos formatos y zonas.
+        let partidos: [Partido] = [
+            Partido(id: "p1", formato: .cinco, direccion: "Cancha del Parque", zona: "Palermo", lugar: Coordenada(latitud: -34.5768, longitud: -58.4205), fecha: en(1, 21, 0), organizadorId: "tomas", organizadorNombre: "Tomás G.", cupos: [Cupo(posicion: .ala, cantidad: 1), Cupo(posicion: .arquero, cantidad: 1)], aceptados: ["yo": "ala"]),
+            Partido(id: "p2", formato: .siete, direccion: "Club del Barrio", zona: "Villa Crespo", lugar: Coordenada(latitud: -34.5975, longitud: -58.4390), fecha: en(2, 20, 30), organizadorId: "lucia", organizadorNombre: "Lucía M.", cupos: [Cupo(posicion: .mediocampista, cantidad: 2), Cupo(posicion: .delantero, cantidad: 1)]),
+            Partido(id: "p3", formato: .cinco, direccion: "Canchas Pacífico", zona: "Palermo", lugar: Coordenada(latitud: -34.5822, longitud: -58.4312), fecha: en(1, 19, 30), organizadorId: "fede", organizadorNombre: "Fede S.", cupos: [Cupo(posicion: .arquero, cantidad: 1)]),
+            Partido(id: "p4", formato: .siete, direccion: "Predio Norte", zona: "Colegiales", lugar: Coordenada(latitud: -34.5742, longitud: -58.4470), fecha: en(1, 22, 0), organizadorId: "caro", organizadorNombre: "Caro P.", cupos: [Cupo(posicion: .central, cantidad: 2), Cupo(posicion: .delantero, cantidad: 1)]),
+            Partido(id: "p5", formato: .once, direccion: "Campo Grande", zona: "Núñez", lugar: Coordenada(latitud: -34.5470, longitud: -58.4580), fecha: en(5, 10, 0), organizadorId: "marcos", organizadorNombre: "Marcos L.", cupos: [Cupo(posicion: .volanteCentral, cantidad: 2), Cupo(posicion: .lateralDerecho, cantidad: 1)]),
+            Partido(id: "p6", formato: .cinco, direccion: "Fútbol Centenario", zona: "Caballito", lugar: Coordenada(latitud: -34.6075, longitud: -58.4345), fecha: en(3, 18, 0), organizadorId: "nacho", organizadorNombre: "Nacho R.", cupos: [Cupo(posicion: .pivot, cantidad: 1)]),
+            Partido(id: "p7", formato: .cinco, direccion: "La Canchita", zona: "Palermo", lugar: Coordenada(latitud: -34.5850, longitud: -58.4220), fecha: en(3, 21, 0), organizadorId: "yo", organizadorNombre: "Vos", cupos: [Cupo(posicion: .arquero, cantidad: 1), Cupo(posicion: .cierre, cantidad: 1)])
+        ]
+        // Pedidos de ejemplo: aceptados y pendientes, míos y de otros.
+        let solicitudes: [Solicitud] = [
+            Solicitud(id: "s1", partidoId: "p1", organizadorId: "tomas", jugadorId: "yo", jugadorNombre: "Vos", posicion: .ala, estado: .aceptada),
+            Solicitud(id: "s2", partidoId: "p2", organizadorId: "lucia", jugadorId: "yo", jugadorNombre: "Vos", posicion: .mediocampista, estado: .pendiente),
+            Solicitud(id: "s3", partidoId: "p7", organizadorId: "yo", jugadorId: "bruno", jugadorNombre: "Bruno D.", posicion: .arquero, estado: .pendiente),
+            Solicitud(id: "s4", partidoId: "p7", organizadorId: "yo", jugadorId: "sofi", jugadorNombre: "Sofi A.", posicion: .cierre, estado: .pendiente)
+        ]
+        // Un mensaje de ejemplo.
+        let mensajes: [Mensaje] = [
+            Mensaje(id: "m1", partidoId: "p1", autorId: "tomas", autorNombre: "Tomás G.", texto: "¡Bienvenido! Nos juntamos 15 minutos antes en la puerta.", fecha: ahora)
+        ]
+        // Los perfiles de quienes pidieron sumarse.
+        let jugadores: [Jugador] = [
+            Jugador(id: "bruno", nombre: "Bruno D.", puestos: ["5": "arquero", "11": "delantero"], zona: "Palermo", presentacion: "Atajo desde chico. Llevo guantes y llego puntual."),
+            Jugador(id: "sofi", nombre: "Sofi A.", puestos: ["5": "ala"], zona: "Recoleta", presentacion: "Juego de medio, pero me adapto a la defensa.")
+        ]
+        // Junta todo y lo devuelve.
+        return Datos(perfil: yo, partidos: partidos, solicitudes: solicitudes, mensajes: mensajes, jugadores: jugadores)
+    }
+}
