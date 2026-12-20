@@ -148,6 +148,9 @@ struct ChatView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
+                // Sin internet queda apagado, y lo escrito no se pierde.
+                .disabled(tienda.sinConexion)
+                .opacity(tienda.sinConexion ? 0.4 : 1.0)
                 .accessibilityLabel("Enviar")
             }
             .padding(12)

@@ -50,6 +50,7 @@ struct RaizView: View {
         NavigationStack(path: $camino) {
             VStack(spacing: 0) {
                 paginas
+                if tienda.sinConexion { franjaSinConexion }
                 barra
             }
             .background(Tema.fondo, ignoresSafeAreaEdges: .all)
@@ -67,7 +68,7 @@ struct RaizView: View {
         // Comparte la Tienda con todas las pantallas de adentro.
         .environment(tienda)
         // Cartel de error: se ve cuando aviso tiene texto, y al cerrarlo lo vacía.
-        .alert("Algo falló", isPresented: Binding(get: { !tienda.aviso.isEmpty }, set: { if !$0 { tienda.aviso = "" } })) {
+        .alert(tienda.sinConexion ? "Sin conexión" : "Algo falló", isPresented: Binding(get: { !tienda.aviso.isEmpty }, set: { if !$0 { tienda.aviso = "" } })) {
             Button("Entendido") { tienda.aviso = "" }
         } message: {
             Text(tienda.aviso)
@@ -92,6 +93,17 @@ struct RaizView: View {
         // Al cambiar de pestaña, baja el teclado.
         .onChange(of: pestana) { cerrarTeclado() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // Se ve mientras no hay internet.
+    private var franjaSinConexion: some View {
+        Text("Sin conexión. Ves lo último que se cargó.")
+            .font(.footnote)
+            .fontWeight(.semibold)
+            .foregroundStyle(Tema.barra)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(Tema.aviso)
     }
 
     // Barra de abajo.

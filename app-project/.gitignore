@@ -8,7 +8,6 @@
 .DS_Store
 
 # Archivos de configuración con tokens y credenciales
-**/*Info.plist
 **/GoogleService-Info.plist
 
 # Archivos temporales y configuraciones locales de Xcode
@@ -71,10 +70,9 @@ playground.xcworkspace
 
 # Swift Package Manager
 #
-# Add this line if you want to avoid checking in source code from Swift Package Manager dependencies.
+# Package.resolved sí se sube: fija la versión exacta de cada biblioteca, para que nadie reciba otra sin saberlo.
 Packages/
 Package.pins
-Package.resolved
 #*.xcodeproj
 
 Carthage/Build/
@@ -92,7 +90,6 @@ Carthage/Build/
 
 # Archivos de entorno de Skip
 .env
-Skip.env
 
 # Registros locales de Firebase
 *-debug.log

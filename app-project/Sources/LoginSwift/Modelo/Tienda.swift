@@ -10,6 +10,10 @@ import Observation
     var filtros: Filtros
     /// Último problema para mostrar, o vacío.
     var aviso: String = ""
+    /// Sin internet se puede mirar lo último que se cargó, pero no cambiar nada.
+    private(set) var sinConexion: Bool = false
+    // Se perdió la conexión hace un instante y todavía puede volver.
+    private var esperandoConexion: Bool = false
 
     // Guardado en el teléfono, para el modo de prueba.
     private let almacen: Almacen?
@@ -62,10 +66,7 @@ import Observation
         case .pedidosRecibidos(let pedidos):
             datos.solicitudes = datos.solicitudes.filter { $0.jugadorId == yo } + pedidos
             // Trae el perfil de cada jugador que todavía no se pidió.
-            for pedido in pedidos where !jugadoresPedidos.contains(pedido.jugadorId) {
-                jugadoresPedidos.insert(pedido.jugadorId)
-                nube?.traerJugador(pedido.jugadorId)
-            }
+            traerJugadores()
         // Reemplaza los mensajes de ese partido.
         case .mensajes(let partidoId, let mensajes):
             datos.mensajes = datos.mensajes.filter { $0.partidoId != partidoId } + mensajes
@@ -75,7 +76,47 @@ import Observation
         // Guarda el problema para mostrar el cartel.
         case .problema(let texto):
             aviso = texto
+        case .conexion(let hay):
+            if hay { cambiarConexion(true) } else { esperarConexion() }
         }
+    }
+
+    // Pide los perfiles que faltan de quienes quieren sumarse.
+    private func traerJugadores() {
+        for pedido in datos.solicitudes where pedido.jugadorId != perfil.id && !jugadoresPedidos.contains(pedido.jugadorId) {
+            jugadoresPedidos.insert(pedido.jugadorId)
+            nube?.traerJugador(pedido.jugadorId)
+        }
+    }
+
+    // MARK: Conexión
+
+    /// Al abrir la app, Firebase muestra primero la copia guardada: espera 3 segundos antes de darla por cortada.
+    private func esperarConexion() {
+        guard !sinConexion, !esperandoConexion else { return }
+        esperandoConexion = true
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            // Si volvió mientras tanto, esperandoConexion ya es false.
+            if esperandoConexion { cambiarConexion(false) }
+        }
+    }
+
+    func cambiarConexion(_ hay: Bool) {
+        esperandoConexion = false
+        let volvio = hay && sinConexion
+        sinConexion = !hay
+        if volvio {
+            // Vuelve a pedir los perfiles que no se pudieron traer.
+            jugadoresPedidos = Set(datos.jugadores.map { $0.id })
+            traerJugadores()
+        }
+    }
+
+    /// Sin este control, Firebase guardaría el cambio y lo mandaría más tarde, cuando el lugar quizás ya se ocupó.
+    private func puedeCambiar() -> Bool {
+        if sinConexion { aviso = "Necesitás internet para hacer esto. Mientras tanto podés ver tus partidos y chats." }
+        return !sinConexion
     }
 
     // Atajo para no escribir datos.perfil.
@@ -237,7 +278,7 @@ import Observation
         if let formato = filtros.formato, partido.formato != formato { return false }
         // Los filtros de puesto no se aplican a mis partidos: siempre los veo.
         if !participo(partido) {
-            if let linea = filtros.linea, !posicionesLibres(partido).contains(where: { $0.linea == linea }) { return false }
+            if let posicion = filtros.posicion, libres(partido, posicion) == 0 { return false }
             if filtros.paraMi && !faltaMiPuesto(partido) { return false }
         }
         return pasaDia(partido.fecha, ahora: ahora) && pasaFranja(partido.fecha)
@@ -279,6 +320,12 @@ import Observation
 
     // MARK: Acciones
 
+    // Cambia el formato del filtro. Si el puesto elegido no existe en ese formato, lo saca.
+    func filtrarFormato(_ formato: Formato?) {
+        filtros.formato = formato
+        if let formato, let posicion = filtros.posicion, !formato.posiciones.contains(posicion) { filtros.posicion = nil }
+    }
+
     func guardarPerfil(_ nuevo: Perfil) {
         // Si cambió de zona, el mapa vuelve a la nueva.
         if nuevo.punto != perfil.punto { filtros.lugar = nil }
@@ -296,6 +343,7 @@ import Observation
 
     // Crea un partido y lo publica.
     func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo]) {
+        guard puedeCambiar() else { return }
         let partido = Partido(
             // UUID genera un código único.
             id: UUID().uuidString, formato: formato, direccion: direccion, zona: zona, lugar: lugar,
@@ -309,6 +357,7 @@ import Observation
 
     // Cancela un partido, solo si es mío.
     func cancelar(_ partidoId: String) {
+        guard puedeCambiar() else { return }
         guard let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
         // No se borra: quienes se sumaron tienen que ver que se canceló.
         datos.partidos[indice].cancelado = true
@@ -317,6 +366,7 @@ import Observation
 
     // Pide un lugar. El guard controla que se pueda.
     func pedirLugar(_ partidoId: String, posicion: Posicion) {
+        guard puedeCambiar() else { return }
         guard let partido = partido(partidoId), !esMio(partido), miSolicitud(partidoId) == nil, libres(partido, posicion) > 0 else { return }
         // El id junta partido y jugador: así nadie puede pedir dos veces.
         let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: posicion, estado: .pendiente)
@@ -326,6 +376,7 @@ import Observation
 
     // Retira el pedido o se baja del partido.
     func bajarme(_ partidoId: String) {
+        guard puedeCambiar() else { return }
         guard let solicitud = miSolicitud(partidoId), solicitud.estado != .rechazada else { return }
         // Borra mi pedido.
         datos.solicitudes.removeAll(where: { $0.id == solicitud.id })
@@ -338,6 +389,7 @@ import Observation
 
     /// Acepta o rechaza un pedido. Devuelve false si ya no quedan lugares en esa posición.
     @discardableResult func responder(_ solicitudId: String, aceptar: Bool) -> Bool {
+        guard puedeCambiar() else { return false }
         // Busca el pedido.
         guard let indice = datos.solicitudes.firstIndex(where: { $0.id == solicitudId }) else { return false }
         let solicitud = datos.solicitudes[indice]
@@ -357,6 +409,7 @@ import Observation
 
     // Manda un mensaje al chat.
     func enviar(_ texto: String, a partidoId: String) {
+        guard puedeCambiar() else { return }
         // Saca espacios y limita a 500 letras.
         let limpio = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
         // No manda mensajes vacíos ni a chats ajenos.

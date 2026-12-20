@@ -151,6 +151,10 @@ One-/
 └── LoginSwift/                la primera versión, de referencia
 ```
 
+### Sin internet
+
+La app muestra lo último que se cargó: tus partidos creados, a los que te uniste y los chats. Para publicar, unirte, responder o escribir hace falta conexión, así nadie ocupa un lugar que ya no está.
+
 ### Privacidad y permisos
 
 - Del perfil se guarda un punto redondeado a 1 km aproximadamente, nunca tu dirección.

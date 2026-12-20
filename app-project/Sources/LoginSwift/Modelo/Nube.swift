@@ -20,6 +20,8 @@ enum Novedad {
     case mensajes(String, [Mensaje])
     case jugador(Jugador)
     case problema(String)
+    // true si los datos están al día con el servidor, false si son los guardados en el teléfono.
+    case conexion(Bool)
 }
 
 /// Algo que hizo el usuario y hay que guardar.
@@ -86,11 +88,12 @@ enum Cambio {
         // 86400 segundos son un día: no trae partidos más viejos.
         let ayer: Double = Date().timeIntervalSince1970 - 86400.0
         // Partidos. compactMap convierte cada documento y descarta los que están mal.
-        escuchar(partidos.whereField("fecha", isGreaterThan: ayer)) { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }
+        // Esta escucha también avisa si hay conexión.
+        escuchar(partidos.whereField("fecha", isGreaterThan: ayer), conConexion: true) { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }
         // Pedidos que hice yo.
-        escuchar(solicitudes.whereField("jugadorId", isEqualTo: uid)) { .misPedidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
+        escuchar(solicitudes.whereField("jugadorId", isEqualTo: uid), conConexion: false) { .misPedidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
         // Pedidos para mis partidos.
-        escuchar(solicitudes.whereField("organizadorId", isEqualTo: uid)) { .pedidosRecibidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
+        escuchar(solicitudes.whereField("organizadorId", isEqualTo: uid), conConexion: false) { .pedidosRecibidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
     }
 
     // Deja de escuchar todo, al cerrar la sesión.
@@ -104,16 +107,17 @@ enum Cambio {
     }
 
     // Abre una conexión y la guarda en la lista.
-    private func escuchar(_ consulta: Query, _ convertir: @escaping ([Ficha]) -> Novedad) {
-        escuchas.append(registrar(consulta, convertir) {
+    private func escuchar(_ consulta: Query, conConexion: Bool, _ convertir: @escaping ([Ficha]) -> Novedad) {
+        escuchas.append(registrar(consulta, conConexion: conConexion, convertir) {
             self.avisar(.problema("No se pudieron cargar los datos. Cerrá la app y volvé a abrirla."))
         })
     }
 
     // Conecta una consulta con Firestore. @escaping: esas funciones se van a usar más tarde.
-    private func registrar(_ consulta: Query, _ convertir: @escaping ([Ficha]) -> Novedad, alCortarse: @escaping () -> Void) -> ListenerRegistration {
+    private func registrar(_ consulta: Query, conConexion: Bool, _ convertir: @escaping ([Ficha]) -> Novedad, alCortarse: @escaping () -> Void) -> ListenerRegistration {
         // Firestore llama a esto al principio y cada vez que algo cambia.
-        return consulta.addSnapshotListener { (foto: QuerySnapshot?, error: Error?) in
+        // Con includeMetadataChanges avisa también cuando se corta o vuelve la conexión.
+        return consulta.addSnapshotListener(includeMetadataChanges: conConexion) { (foto: QuerySnapshot?, error: Error?) in
             if let error {
                 // Firebase no reintenta una escucha rechazada: queda cortada para siempre.
                 logger.error("Se cortó una escucha de Firestore: \(error)")
@@ -123,8 +127,13 @@ enum Cambio {
             guard let foto else { return }
             // map transforma cada documento en una Ficha.
             let fichas: [Ficha] = foto.documents.map { Ficha(id: $0.documentID, datos: $0.data()) }
+            // isFromCache: los datos salen de la copia del teléfono y no del servidor.
+            let alDia: Bool = !foto.metadata.isFromCache
             // Convierte las fichas y avisa a la Tienda.
-            Task { @MainActor in self.avisar(convertir(fichas)) }
+            Task { @MainActor in
+                self.avisar(convertir(fichas))
+                if conConexion { self.avisar(.conexion(alDia)) }
+            }
         }
     }
 
@@ -144,7 +153,7 @@ enum Cambio {
 
     // Escucha los mensajes de un partido.
     private func escucharChat(_ id: String) {
-        chats[id] = registrar(mensajes(id), { .mensajes(id, $0.compactMap { Fichas.mensaje($0.id, partidoId: id, $0.datos) }) }) {
+        chats[id] = registrar(mensajes(id), conConexion: false, { .mensajes(id, $0.compactMap { Fichas.mensaje($0.id, partidoId: id, $0.datos) }) }) {
             self.reintentarChat(id)
         }
     }

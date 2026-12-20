@@ -1,6 +1,6 @@
 import Foundation
 
-/// Parte de la cancha. Sirve para filtrar sin importar el formato.
+/// Parte de la cancha. Sirve para encontrar el puesto parecido en otro formato.
 enum Linea: String, CaseIterable, Identifiable, Hashable {
     // Un enum es una lista cerrada de opciones. El texto de la derecha es su rawValue.
     case arco = "Arquero"
@@ -76,6 +76,27 @@ enum Posicion: String, CaseIterable, Codable, Identifiable, Hashable {
         case .ala, .mediocampista, .volante, .volanteCentral, .volanteDerecho, .volanteIzquierdo, .enganche: return .medio
         case .pivot, .delantero, .extremoDerecho, .extremoIzquierdo: return .ataque
         }
+    }
+
+    /// En qué formatos existe este puesto: "Fútbol 7 y 11".
+    var formatos: String {
+        let numeros = Formato.allCases.filter { $0.posiciones.contains(self) }.map { "\($0.rawValue)" }
+        // Con uno solo no hay nada que unir.
+        guard numeros.count > 1, let ultimo = numeros.last else { return "Fútbol \(numeros.first ?? "")" }
+        // dropLast son todos menos el último.
+        return "Fútbol \(numeros.dropLast().joined(separator: ", ")) y \(ultimo)"
+    }
+
+    /// Puestos que existen en ese formato y coinciden con el texto. Sin texto, todos.
+    static func buscar(_ texto: String, en formato: Formato?) -> [Posicion] {
+        // Sin formato, busca entre los puestos que se usan en alguno.
+        let opciones: [Posicion] = formato?.posiciones ?? Posicion.allCases.filter { puesto in
+            Formato.allCases.contains(where: { $0.posiciones.contains(puesto) })
+        }
+        // Sin acentos ni mayúsculas, igual que las localidades.
+        let pedido = Localidades.simple(texto)
+        if pedido.isEmpty { return opciones }
+        return opciones.filter { Localidades.simple($0.nombre).contains(pedido) }
     }
 }
 
@@ -338,7 +359,7 @@ struct Filtros: Hashable {
     /// Dónde mirar. nil es la zona del perfil.
     var lugar: Lugar? = nil
     var formato: Formato? = nil
-    var linea: Linea? = nil
+    var posicion: Posicion? = nil
     /// Solo partidos donde falta alguien en mi puesto.
     var paraMi: Bool = false
     var dia: FiltroDia = .cualquiera

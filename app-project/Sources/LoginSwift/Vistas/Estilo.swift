@@ -77,6 +77,66 @@ struct BotonPrincipal: View {
     }
 }
 
+// Campo para achicar una lista escribiendo. No agrega opciones: solo muestra las que coinciden.
+struct CampoFiltro: View {
+    let sugerencia: String
+    // El texto es de la pantalla que tiene la lista.
+    @Binding var texto: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Tema.tenue)
+            TextField(sugerencia, text: $texto, prompt: Text(sugerencia).foregroundStyle(Tema.tenue))
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+            // La cruz aparece cuando hay algo escrito.
+            if !texto.isEmpty {
+                Button {
+                    texto = ""
+                } label: {
+                    Image(systemName: "xmark").foregroundStyle(Tema.tenue).frame(width: 36, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Borrar texto")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: Tema.altoCampo)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+// Una opción de una lista para elegir.
+struct FilaLista: View {
+    let titulo: String
+    // Segundo renglón. Vacío: no se muestra.
+    var detalle: String = ""
+    // Dibujo de la derecha. Vacío: ninguno.
+    var icono: String = ""
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            VStack(spacing: 0) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(titulo)
+                        if !detalle.isEmpty { Text(detalle).font(.footnote).foregroundStyle(Tema.tenue) }
+                    }
+                    Spacer()
+                    if !icono.isEmpty { Image(systemName: icono).foregroundStyle(Tema.lima) }
+                }
+                .frame(minHeight: 54)
+                Rectangle().fill(Tema.linea).frame(height: 1)
+            }
+            .tocableEntero()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // Botón grande para acciones menos importantes.
 struct BotonSecundario: View {
     let texto: String

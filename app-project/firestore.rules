@@ -12,53 +12,8 @@ service cloud.firestore {
       return request.auth.uid;
     }
 
-    // ==========================================================
-    // COLECCIÓN JUGADORES (Perfiles de usuario) - app anterior
-    // ==========================================================
-    match /Jugadores/{jugadorUID} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
-                       jugadorUID == currentUID() &&
-                       request.resource.data.uid == currentUID();
-      allow update, delete: if jugadorUID == currentUID();
-    }
-
-    // ==========================================================
-    // COLECCIÓN PARTIDOS - app anterior
-    // ==========================================================
-    match /Partidos/{partidoId} {
-        function isSolicitante() {
-          return isAuthenticated() && resource.data.id_jugador_solicitante == currentUID();
-        }
-        function isSolicitado() {
-          return isAuthenticated() && resource.data.id_jugador_solicitado == currentUID();
-        }
-        allow read: if isAuthenticated();
-        allow create: if isAuthenticated() &&
-                         request.resource.data.id_jugador_solicitante == currentUID();
-        allow update: if isSolicitante() || isSolicitado();
-        allow delete: if isSolicitante();
-    }
-
-    // ==========================================================
-    // COLECCIÓN SOLICITUDES - app anterior
-    // ==========================================================
-    match /Solicitudes/{solicitudId} {
-        allow read: if isAuthenticated() && (
-            resource.data.id_jugador_solicitante == currentUID() ||
-            resource.data.id_jugador_solicitado == currentUID()
-        );
-        allow create: if isAuthenticated() &&
-                         request.resource.data.id_jugador_solicitante == currentUID();
-        allow update: if isAuthenticated() && (
-            resource.data.id_jugador_solicitante == currentUID() ||
-            resource.data.id_jugador_solicitado == currentUID()
-        );
-        allow delete: if isAuthenticated() && (
-            resource.data.id_jugador_solicitante == currentUID() ||
-            resource.data.id_jugador_solicitado == currentUID()
-        );
-    }
+    // Las colecciones de la app anterior (Jugadores, Partidos y Solicitudes) quedan cerradas:
+    // lo que no se nombra acá, Firestore lo rechaza. Los datos no se borran.
 
     // ==========================================================
     // ONE: perfiles. Todos los que tienen cuenta los ven; cada uno edita el suyo.
@@ -67,12 +22,26 @@ service cloud.firestore {
       return valor is string && valor.size() >= minimo && valor.size() <= maximo;
     }
 
+    function puntoValido(datos) {
+      return datos.latitud is number && datos.latitud >= -90 && datos.latitud <= 90
+        && datos.longitud is number && datos.longitud >= -180 && datos.longitud <= 180;
+    }
+
     match /one_perfiles/{uid} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && uid == currentUID()
         && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion'])
         && request.resource.data.get('puestos', {}) is map
         && request.resource.data.get('puestos', {}).size() <= 3
+        && request.resource.data.get('puestos', {}).keys().hasOnly(['5', '7', '11'])
+        && textoEntre(request.resource.data.get('puestos', {}).get('5', ''), 0, 30)
+        && textoEntre(request.resource.data.get('puestos', {}).get('7', ''), 0, 30)
+        && textoEntre(request.resource.data.get('puestos', {}).get('11', ''), 0, 30)
+        && textoEntre(request.resource.data.get('posicion', ''), 0, 30)
+        && puntoValido(request.resource.data)
+        && request.resource.data.radioKm is int
+        && request.resource.data.radioKm >= 1 && request.resource.data.radioKm <= 50
+        && textoEntre(request.resource.data.appMapas, 1, 20)
         && textoEntre(request.resource.data.zona, 0, 60)
         && textoEntre(request.resource.data.nombre, 1, 40)
         && textoEntre(request.resource.data.presentacion, 0, 200);
@@ -97,6 +66,20 @@ service cloud.firestore {
           && !(currentUID() in request.resource.data.aceptados);
       }
 
+      // El organizador suma de a un jugador, y solo si en la misma operación acepta su pedido.
+      function acepto() {
+        let antes = resource.data.aceptados;
+        let ahora = request.resource.data.aceptados;
+        let nuevos = ahora.keys().removeAll(antes.keys());
+        return cambios().hasOnly(['aceptados'])
+          && ahora.diff(antes).addedKeys().size() == 1
+          && ahora.diff(antes).affectedKeys().size() == 1
+          && getAfter(/databases/$(database)/documents/one_solicitudes/$(partidoId + '_' + nuevos[0])).data.estado == 'aceptada';
+      }
+      function cancelo() {
+        return cambios().hasOnly(['cancelado']) && request.resource.data.cancelado == true;
+      }
+
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
@@ -104,15 +87,20 @@ service cloud.firestore {
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)
         && textoEntre(request.resource.data.direccion, 1, 100)
+        && textoEntre(request.resource.data.zona, 0, 60)
+        && request.resource.data.formato in [5, 7, 11]
+        // Futura, y como mucho a un año.
         && request.resource.data.fecha is number
-        && request.resource.data.latitud is number
-        && request.resource.data.longitud is number
+        && request.resource.data.fecha > request.time.toMillis() / 1000 - 300
+        && request.resource.data.fecha < request.time.toMillis() / 1000 + 31622400
+        && puntoValido(request.resource.data)
         && request.resource.data.cupos is map
         && request.resource.data.cupos.size() > 0
+        && request.resource.data.cupos.size() <= 11
         && request.resource.data.aceptados == {}
         && request.resource.data.cancelado == false;
       allow update: if isAuthenticated() && resource.data.cancelado == false
-        && ((resource.data.organizadorId == currentUID() && cambios().hasOnly(['aceptados', 'cancelado'])) || meBajo());
+        && ((resource.data.organizadorId == currentUID() && (acepto() || cancelo())) || meBajo());
 
       // Chat: solo quien organiza y los aceptados.
       match /mensajes/{mensajeId} {

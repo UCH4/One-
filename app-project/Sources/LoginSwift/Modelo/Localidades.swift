@@ -29,9 +29,19 @@ enum Localidades {
         return ["Capital Federal"] + nombres.filter { $0 != "Capital Federal" }
     }()
 
-    // Localidades de un partido, ordenadas.
-    static func de(_ partido: String) -> [Localidad] {
-        todas.filter { $0.partido == partido }.sorted { simple($0.nombre) < simple($1.nombre) }
+    /// Partidos que contienen el texto. Sin texto, todos.
+    static func partidos(con texto: String) -> [String] {
+        let pedido = simple(texto)
+        if pedido.isEmpty { return partidos }
+        return partidos.filter { simple($0).contains(pedido) }
+    }
+
+    // Localidades de un partido, ordenadas. Con texto, solo las que coinciden.
+    static func de(_ partido: String, con texto: String = "") -> [Localidad] {
+        let pedido = simple(texto)
+        return todas
+            .filter { $0.partido == partido && (pedido.isEmpty || simple($0.nombre).contains(pedido)) }
+            .sorted { simple($0.nombre) < simple($1.nombre) }
     }
 
     /// Las que empiezan con el texto van antes que las que lo tienen en el medio.

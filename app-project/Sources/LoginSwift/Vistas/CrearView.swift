@@ -42,6 +42,7 @@ struct CrearView: View {
 
     /// Lo que falta para poder publicar, o nil si está listo.
     private var pendiente: String? {
+        if tienda.sinConexion { return "Necesitás internet para publicar un partido." }
         // Revisa en orden y muestra lo primero que falta.
         if lugar == nil { return "Falta marcar dónde se juega." }
         if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }

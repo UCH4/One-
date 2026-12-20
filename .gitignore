@@ -1,6 +1,88 @@
-# macOS
-.DS_Store
+# ============================================================
+# NUNCA SUBIR: claves, firmas y credenciales
+# ============================================================
 
-# Archivos personales de Xcode
+# Firebase: cada persona usa los archivos de su propio proyecto
+GoogleService-Info*.plist
+google-services*.json
+
+# Cuentas de servicio de Google y claves de las tiendas (dan acceso total)
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+play-store-key*.json
+**/fastlane/apikey.json
+AuthKey_*.p8
+*.p8
+
+# Firma de Android: sin el keystore no se puede actualizar la app
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Firma de iPhone
+*.p12
+*.p12.password
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+
+# Otras claves
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Variables de entorno. Skip.env sí se sube: solo tiene el nombre y la versión de la app.
+.env
+.env.*
+*.env
+!Skip.env
+
+# ============================================================
+# Datos locales que pueden tener información personal
+# ============================================================
+
+# Registros (los de Firebase guardan tu mail)
+*.log
+
+# Copias de la base o de las cuentas, y respaldos del repo
+firebase-export-*/
+emulator-data/
+auth-export*.json
+users-export*.json
+*.bundle
+*.sqlite
+*.db
+
+# Sesión local de Firebase
+.firebase/
+.runtimeconfig.json
+
+# ============================================================
+# Apps compiladas: llevan adentro los archivos de Firebase
+# ============================================================
+*.apk
+*.aab
+*.ipa
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+mapping.txt
+
+# ============================================================
+# Archivos de macOS, Xcode y Android Studio
+# ============================================================
+.DS_Store
 xcuserdata/
 *.xcuserstate
+DerivedData/
+.build/
+build/
+.gradle/
+.kotlin/
+.idea/
+local.properties
+node_modules/

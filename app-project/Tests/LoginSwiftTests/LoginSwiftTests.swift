@@ -19,12 +19,13 @@ import Foundation
         #expect(ids.count == 4)
     }
 
-    @Test func filtraPorFormatoLineaPuestoYHorario() throws {
+    @Test func filtraPorFormatoPosicionPuestoYHorario() throws {
         let t = tienda()
         t.filtros = Filtros(formato: Formato.once)
         #expect(t.disponibles().map { $0.id } == ["p5"])
-        t.filtros = Filtros(linea: Linea.defensa)
-        #expect(t.disponibles().map { $0.id } == ["p4", "p5"])
+        t.filtros = Filtros(posicion: Posicion.arquero)
+        #expect(t.disponibles().allSatisfy { t.libres($0, Posicion.arquero) > 0 })
+        #expect(!t.disponibles().isEmpty)
         t.filtros = Filtros(franja: FiltroFranja.manana)
         #expect(t.disponibles().map { $0.id } == ["p5"])
         t.filtros = Filtros(dia: FiltroDia.manana)
@@ -42,6 +43,56 @@ import Foundation
         #expect(ids.contains("p7"))
         t.filtros.lugar = Lugar(nombre: "Núñez", detalle: "", zona: "Núñez", punto: Coordenada(latitud: -34.5453, longitud: -58.4634))
         #expect(t.enMapa().first?.id == "p5")
+    }
+
+    @Test func lasPosicionesDependenDelFormato() throws {
+        #expect(Posicion.buscar("", en: Formato.cinco) == Formato.cinco.posiciones)
+        #expect(Posicion.buscar("", en: Formato.once) == Formato.once.posiciones)
+        // "Defensor" quedó de una versión vieja: no está en ningún formato y no tiene que aparecer.
+        #expect(!Posicion.buscar("", en: nil).contains(Posicion.defensor))
+        #expect(Posicion.buscar("", en: nil).contains(Posicion.enganche))
+        // Coincide sin acentos ni mayúsculas, y no inventa opciones.
+        #expect(Posicion.buscar("LATERAL", en: Formato.once) == [Posicion.lateralDerecho, Posicion.lateralIzquierdo])
+        #expect(Posicion.buscar("lateral", en: Formato.cinco).isEmpty)
+        #expect(Posicion.arquero.formatos == "Fútbol 5, 7 y 11")
+        #expect(Posicion.pivot.formatos == "Fútbol 5")
+        // Al cambiar de formato se va el puesto que no existe ahí, y queda el que sí.
+        let t = tienda()
+        t.filtros.posicion = Posicion.enganche
+        t.filtrarFormato(Formato.cinco)
+        #expect(t.filtros.posicion == nil)
+        t.filtros.posicion = Posicion.arquero
+        t.filtrarFormato(Formato.once)
+        #expect(t.filtros.posicion == Posicion.arquero)
+    }
+
+    @Test func laListaDeLocalidadesSeFiltraEscribiendo() throws {
+        #expect(Localidades.partidos(con: "").count == Localidades.partidos.count)
+        #expect(Localidades.partidos(con: "almirante") == ["Almirante Brown"])
+        #expect(Localidades.partidos(con: "zzqq").isEmpty)
+        #expect(Localidades.de("Almirante Brown", con: "burz").map { $0.nombre } == ["Burzaco"])
+        #expect(Localidades.de("Almirante Brown", con: "palermo").isEmpty)
+    }
+
+    @Test func sinConexionSoloSePuedeMirar() throws {
+        let t = tienda()
+        let creados = t.creados.count
+        let unidos = t.unidos.count
+        let libre = try #require(t.disponibles().first)
+        let puesto = try #require(t.posicionesLibres(libre).first)
+        let pedido = try #require(t.pedidosPorResponder.first)
+        t.cambiarConexion(false)
+        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(3600.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)])
+        t.pedirLugar(libre.id, posicion: puesto)
+        #expect(!t.responder(pedido.id, aceptar: true))
+        #expect(!t.aviso.isEmpty)
+        // Los creados y los unidos se siguen viendo, sin cambios.
+        #expect(t.creados.count == creados)
+        #expect(t.unidos.count == unidos)
+        // Al volver, se puede de nuevo.
+        t.cambiarConexion(true)
+        t.pedirLugar(libre.id, posicion: puesto)
+        #expect(t.unidos.count == unidos + 1)
     }
 
     @Test func cadaFormatoTieneSusPuestos() throws {

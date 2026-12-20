@@ -10,6 +10,9 @@ struct BuscarView: View {
     // Sube de a uno para pedirle al mapa que se vuelva a centrar.
     @State private var llamado: Int = 0
 
+    // Ventana para elegir la posición abierta.
+    @State private var verPosiciones: Bool = false
+
     var body: some View {
         // Partidos que pasan los filtros, del más cercano al más lejano.
         let partidos = tienda.enMapa()
@@ -42,6 +45,18 @@ struct BuscarView: View {
         }
         .foregroundStyle(Color.white)
         .background(Tema.fondo)
+        .sheet(isPresented: $verPosiciones) {
+            PosicionesView(formato: tienda.filtros.formato, elegida: tienda.filtros.posicion) { tienda.filtros.posicion = $0 }
+        }
+        // Al cerrarse la ventana, Android vuelve al buscador de atrás y abre el teclado: lo baja.
+        .onChange(of: verPosiciones) {
+            if !verPosiciones {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 400_000_000)
+                    cerrarTeclado()
+                }
+            }
+        }
     }
 
     // Convierte los partidos en marcadores.
@@ -72,21 +87,21 @@ struct BuscarView: View {
                 // Menu despliega opciones.
                 Menu {
                     // nil saca el filtro.
-                    Button("Todos los formatos") { tienda.filtros.formato = nil }
+                    Button("Todos los formatos") { tienda.filtrarFormato(nil) }
                     ForEach(Formato.allCases) { formato in
-                        Button(formato.nombre) { tienda.filtros.formato = formato }
+                        Button(formato.nombre) { tienda.filtrarFormato(formato) }
                     }
                 } label: {
                     chip(tienda.filtros.formato?.nombre ?? "Formato", activo: tienda.filtros.formato != nil)
                 }
-                Menu {
-                    Button("Todas las posiciones") { tienda.filtros.linea = nil }
-                    ForEach(Linea.allCases) { linea in
-                        Button(linea.rawValue) { tienda.filtros.linea = linea }
-                    }
+                // Abre una ventana con buscador: en Fútbol 11 hay muchos puestos.
+                Button {
+                    verPosiciones = true
                 } label: {
-                    chip(tienda.filtros.linea?.rawValue ?? "Posición", activo: tienda.filtros.linea != nil)
+                    chip(tienda.filtros.posicion?.nombre ?? "Posición", activo: tienda.filtros.posicion != nil)
                 }
+                .buttonStyle(.plain)
+                .seleccionado(tienda.filtros.posicion != nil)
                 // El de horario junta día y hora.
                 Menu {
                     Section("Día") {
