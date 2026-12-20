@@ -1,4 +1,6 @@
-# One
+# One: notas técnicas
+
+Para ver qué es la app y cómo probarla, empezá por la [portada del repo](../README.md).
 
 App para conseguir jugadores y sumarse a partidos de fútbol. Un solo código en Swift para iOS y Android, con [Skip](https://skip.dev) en modo Lite: en iOS corre SwiftUI y en Android se traduce a Kotlin y Jetpack Compose.
 

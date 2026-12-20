@@ -1,4 +1,6 @@
-# One-
+# One, primera versión (UIKit)
+
+> Este es el código original del proyecto y ya no se usa. La app actual está en [`app-project`](../app-project) y se explica en la [portada del repo](../README.md).
 
 **Aplicación iOS para encontrar un jugador faltante en partidos de fútbol amateur**
 
@@ -188,8 +190,3 @@ Las pull requests son bienvenidas. Para cambios grandes, abrir una issue describ
 ## Licencia
 
 Especificar la licencia del proyecto (ej. MIT) según prefieras.
-
----
-
-Si querés que incluya diagramas de flujo o un árbol de archivos con ejemplos de refactor (por ejemplo, código de `FirestoreService` y de un `PartidosViewModel`) lo genero y lo subo en archivos separados listos para descargar.
-
