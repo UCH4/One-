@@ -103,7 +103,7 @@ gradle -p Android installDebug
 4. Publicá los permisos desde `app-project`:
 
 ```bash
-firebase deploy --only firestore:rules --project TU_PROYECTO
+firebase deploy --only firestore --project TU_PROYECTO
 ```
 
 Esos dos archivos están en `.gitignore`, así que no se suben al repo.
@@ -157,6 +157,7 @@ La app muestra lo último que se cargó: tus partidos creados, a los que te unis
 
 ### Privacidad y permisos
 
+- Podés borrar tu cuenta y tus datos desde la configuración del perfil.
 - Del perfil se guarda un punto redondeado a 1 km aproximadamente, nunca tu dirección.
 - El chat de un partido lo leen solo quien organiza y los jugadores aceptados.
 - Los permisos se controlan en el servidor, en [`firestore.rules`](app-project/firestore.rules), y no solo en la app.

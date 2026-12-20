@@ -206,6 +206,39 @@ enum Cambio {
         try await perfiles.document(uid).setData(Fichas.datos(perfil))
     }
 
+    // MARK: Borrar la cuenta
+
+    /// Borra todo lo que guardó la persona. Si se corta en el medio, se puede repetir desde el principio.
+    func borrarTodo() async throws {
+        // source: .server exige conexión, para no trabajar con la copia del teléfono.
+        // 1. Sus mensajes, en los chats de cualquier partido.
+        #if SKIP
+        let todosLosMensajes: Query = base.collectionGroup(collectionId: "mensajes")
+        #else
+        let todosLosMensajes: Query = base.collectionGroup("mensajes")
+        #endif
+        let escritos = try await todosLosMensajes.whereField("autorId", isEqualTo: uid).getDocuments(source: .server)
+        for documento in escritos.documents {
+            try await documento.reference.delete()
+        }
+        // 2. Los partidos que organizó se cancelan y quedan sin su nombre. No se borran, para que los demás se enteren.
+        let organizados = try await partidos.whereField("organizadorId", isEqualTo: uid).getDocuments(source: .server)
+        for documento in organizados.documents {
+            try await documento.reference.updateData(["cancelado": true, "organizadorNombre": "Cuenta eliminada"])
+        }
+        // 3. Sus pedidos. Si estaba aceptado, también libera el lugar.
+        let pedidos = try await solicitudes.whereField("jugadorId", isEqualTo: uid).getDocuments(source: .server)
+        let mios: [Solicitud] = pedidos.documents.compactMap { Fichas.solicitud($0.documentID, $0.data()) }
+        for solicitud in mios where solicitud.estado != .rechazada {
+            try await escribir(.baja(solicitud))
+        }
+        // 4. El perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
+        try await perfiles.document(uid).delete()
+        for solicitud in mios where solicitud.estado == .rechazada {
+            try await solicitudes.document(solicitud.id).delete()
+        }
+    }
+
     // Guarda un cambio. Si Firestore lo rechaza, muestra un aviso.
     func enviar(_ cambio: Cambio) {
         Task { @MainActor in

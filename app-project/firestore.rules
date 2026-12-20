@@ -99,8 +99,16 @@ service cloud.firestore {
         && request.resource.data.cupos.size() <= 11
         && request.resource.data.aceptados == {}
         && request.resource.data.cancelado == false;
-      allow update: if isAuthenticated() && resource.data.cancelado == false
-        && ((resource.data.organizadorId == currentUID() && (acepto() || cancelo())) || meBajo());
+      // Quien borra su cuenta cancela sus partidos y les saca su nombre.
+      function borroMiCuenta() {
+        return cambios().hasOnly(['cancelado', 'organizadorNombre'])
+          && request.resource.data.cancelado == true
+          && request.resource.data.organizadorNombre == 'Cuenta eliminada';
+      }
+      allow update: if isAuthenticated() && (
+        meBajo()
+        || (resource.data.organizadorId == currentUID() && borroMiCuenta())
+        || (resource.data.organizadorId == currentUID() && resource.data.cancelado == false && (acepto() || cancelo())));
 
       // Chat: solo quien organiza y los aceptados.
       match /mensajes/{mensajeId} {
@@ -115,7 +123,13 @@ service cloud.firestore {
           && textoEntre(request.resource.data.autorNombre, 1, 40)
           && textoEntre(request.resource.data.texto, 1, 500)
           && request.resource.data.fecha is number;
+        allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
+    }
+
+    // Para borrar la cuenta: cada uno puede buscar sus propios mensajes en todos los chats.
+    match /{camino=**}/mensajes/{mensajeId} {
+      allow read: if isAuthenticated() && resource.data.autorId == currentUID();
     }
 
     // ==========================================================
@@ -150,9 +164,9 @@ service cloud.firestore {
         && (request.resource.data.estado == 'rechazada'
             || (request.resource.data.estado == 'aceptada'
                 && getAfter(ruta(resource.data.partidoId)).data.aceptados[resource.data.jugadorId] == resource.data.posicion));
-      // Un pedido rechazado no se puede borrar para volver a insistir.
-      allow delete: if isAuthenticated()
-        && resource.data.jugadorId == currentUID() && resource.data.estado != 'rechazada';
+      // Un pedido rechazado no se puede borrar para volver a insistir, salvo al borrar la cuenta: ya sin perfil.
+      allow delete: if isAuthenticated() && resource.data.jugadorId == currentUID()
+        && (resource.data.estado != 'rechazada' || !exists(/databases/$(database)/documents/one_perfiles/$(currentUID())));
     }
   }
 }

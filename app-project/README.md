@@ -36,7 +36,7 @@ Estos dos archivos se bajan de la consola de Firebase y no se suben al repo:
 - `Android/app/google-services.json`
 - `Darwin/GoogleService-Info.plist`
 
-Los permisos están en `firestore.rules`. Se publican desde la consola o con `firebase deploy --only firestore:rules --project <id>`. Para probarlos sin tocar los datos reales hace falta Java 21:
+Los permisos están en `firestore.rules`. Se publican desde la consola o con `firebase deploy --only firestore --project <id>`. Para probarlos sin tocar los datos reales hace falta Java 21:
 
 ```bash
 firebase emulators:start --project demo-one --only auth,firestore

@@ -90,6 +90,8 @@ struct AjustesView: View {
     // true muestra el cartel de confirmación.
     @State private var confirmarReinicio: Bool = false
     @State private var elegirZona: Bool = false
+    // Ventana para borrar la cuenta abierta.
+    @State private var borrarCuenta: Bool = false
 
     // Muestra el borrador o, si no se cambió nada, el perfil guardado.
     private var perfil: Perfil { borrador ?? tienda.perfil }
@@ -137,6 +139,12 @@ struct AjustesView: View {
                 Section("Cuenta") {
                     Text(sesion.mail)
                     Button("Cerrar sesión") { sesion.salir() }
+                    Button {
+                        sesion.mensaje = ""
+                        borrarCuenta = true
+                    } label: {
+                        Text("Borrar mi cuenta").foregroundStyle(Tema.aviso)
+                    }
                 }
                 .listRowBackground(Tema.panel)
             } else {
@@ -159,6 +167,7 @@ struct AjustesView: View {
                 borrador = p
             }
         }
+        .sheet(isPresented: $borrarCuenta) { BorrarCuentaView() }
         // Botones de la barra de arriba.
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

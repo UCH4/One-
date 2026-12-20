@@ -130,6 +130,19 @@ import FirebaseAuth
         }
     }
 
+    /// Borra los datos y después la cuenta. No se puede deshacer.
+    func borrarCuenta(clave: String) async {
+        guard let nube else { return }
+        await intentar {
+            // Vuelve a entrar: comprueba la contraseña, y Firebase lo exige para borrar la cuenta.
+            _ = try await Auth.auth().signIn(withEmail: self.mail, password: clave)
+            // Primero los datos: sin la cuenta ya no habría permiso para borrarlos.
+            try await nube.borrarTodo()
+            try await Auth.auth().currentUser?.delete()
+            self.mensaje = "Tu cuenta y tus datos se borraron."
+        }
+    }
+
     // Cierra la sesión.
     func salir() {
         tienda?.desconectar()
