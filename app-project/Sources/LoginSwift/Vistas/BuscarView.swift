@@ -1,0 +1,153 @@
+import SwiftUI
+
+struct BuscarView: View {
+    let abrir: (Ruta) -> Void
+    @Environment(Tienda.self) var tienda
+    @State private var elegidoId: String = ""
+
+    @State private var llamado: Int = 0
+
+    var body: some View {
+        let partidos = tienda.enMapa()
+        let elegido = partidos.first(where: { $0.id == elegidoId }) ?? partidos.first
+        VStack(spacing: 0) {
+            VStack(spacing: 10) {
+                BuscadorLugar(sugerencia: "Barrio, ciudad o dirección", cerca: tienda.centro) { lugar in
+                    tienda.filtros.lugar = lugar
+                    elegidoId = ""
+                    llamado += 1
+                }
+                filtros
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            MapaView(
+                puntos: puntos(partidos, elegido: elegido),
+                centro: tienda.centro,
+                km: Double(tienda.perfil.radioKm) * 2.0,
+                llamado: llamado,
+                alTocarPunto: { if $0 != "centro" { elegidoId = $0 } }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            panel(elegido, todos: partidos)
+        }
+        .foregroundStyle(Color.white)
+        .background(Tema.fondo)
+    }
+
+    private func puntos(_ partidos: [Partido], elegido: Partido?) -> [PuntoMapa] {
+        // El elegido va último para que quede arriba si se pisan.
+        let ordenados = partidos.filter { $0.id != elegido?.id } + partidos.filter { $0.id == elegido?.id }
+        return [PuntoMapa(id: "centro", lugar: tienda.centro, texto: "", destacado: false)] + ordenados.map {
+            PuntoMapa(id: $0.id, lugar: $0.lugar, texto: Fechas.hora($0.fecha), destacado: $0.id == elegido?.id, propio: tienda.participo($0))
+        }
+    }
+
+    private var filtros: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if !tienda.perfil.puestos.isEmpty {
+                    Button {
+                        tienda.filtros.paraMi = !tienda.filtros.paraMi
+                    } label: {
+                        chip("Mi puesto", activo: tienda.filtros.paraMi)
+                    }
+                    .buttonStyle(.plain)
+                    .seleccionado(tienda.filtros.paraMi)
+                }
+                Menu {
+                    Button("Todos los formatos") { tienda.filtros.formato = nil }
+                    ForEach(Formato.allCases) { formato in
+                        Button(formato.nombre) { tienda.filtros.formato = formato }
+                    }
+                } label: {
+                    chip(tienda.filtros.formato?.nombre ?? "Formato", activo: tienda.filtros.formato != nil)
+                }
+                Menu {
+                    Button("Todas las posiciones") { tienda.filtros.linea = nil }
+                    ForEach(Linea.allCases) { linea in
+                        Button(linea.rawValue) { tienda.filtros.linea = linea }
+                    }
+                } label: {
+                    chip(tienda.filtros.linea?.rawValue ?? "Posición", activo: tienda.filtros.linea != nil)
+                }
+                Menu {
+                    Section("Día") {
+                        ForEach(FiltroDia.allCases) { dia in
+                            Button(dia.rawValue) { tienda.filtros.dia = dia }
+                        }
+                    }
+                    Section("Horario") {
+                        ForEach(FiltroFranja.allCases) { franja in
+                            Button(franja.rawValue) { tienda.filtros.franja = franja }
+                        }
+                    }
+                } label: {
+                    chip(textoHorario, activo: tienda.filtros.dia != .cualquiera || tienda.filtros.franja != .cualquiera)
+                }
+            }
+        }
+    }
+
+    private var textoHorario: String {
+        let dia = tienda.filtros.dia
+        let franja = tienda.filtros.franja
+        if dia != .cualquiera && franja != .cualquiera { return "Horario (2)" }
+        if franja != .cualquiera { return franja.rawValue }
+        if dia == .semana { return "7 días" }
+        return dia == .cualquiera ? "Horario" : dia.rawValue
+    }
+
+    private func chip(_ texto: String, activo: Bool) -> some View {
+        Text(texto)
+            .font(.subheadline)
+            .fontWeight(.semibold)
+            .lineLimit(1)
+            .foregroundStyle(activo ? Tema.barra : Color.white)
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(activo ? Tema.lima : Tema.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    @ViewBuilder private func panel(_ partido: Partido?, todos: [Partido]) -> some View {
+        if let partido {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(tienda.esMio(partido) ? "Tu partido" : tienda.titulo(partido)).font(Tema.titular(28))
+                    Spacer()
+                    Text(Fechas.hora(partido.fecha)).font(Tema.titular(28)).foregroundStyle(Tema.lima)
+                }
+                Text("\(Fechas.dia(partido.fecha)), \(partido.resumen), a \(textoDistancia(partido))")
+                    .font(.subheadline)
+                    .foregroundStyle(Tema.tenue)
+                BotonPrincipal(texto: "Ver partido") { abrir(.detalle(partido.id)) }
+                Text(cuenta(todos))
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+            }
+            .padding(18)
+        } else {
+            VStack(spacing: 0) {
+                Vacio(titulo: "No hay partidos con esos filtros", detalle: "Probá con otro formato u otro horario.")
+                BotonSecundario(texto: "Quitar filtros") {
+                    tienda.filtros = Filtros(lugar: tienda.filtros.lugar)
+                }
+            }
+            .padding(18)
+        }
+    }
+
+    private func cuenta(_ partidos: [Partido]) -> String {
+        let cerca = partidos.filter { tienda.distancia($0) <= Double(tienda.perfil.radioKm) }.count
+        let total = partidos.count == 1 ? "1 partido en el mapa" : "\(partidos.count) partidos en el mapa"
+        return "\(total), \(cerca) a menos de \(tienda.perfil.radioKm) km"
+    }
+
+    private func textoDistancia(_ partido: Partido) -> String {
+        let km = tienda.distancia(partido)
+        if km < 1.0 { return "\(Int(km * 10.0) * 100) m" }
+        let decimos = Int(km * 10.0)
+        return "\(decimos / 10),\(decimos % 10) km"
+    }
+}

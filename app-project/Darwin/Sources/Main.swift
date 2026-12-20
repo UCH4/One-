@@ -1,4 +1,5 @@
 import SwiftUI
+import LoginSwift
 
 private typealias AppRootView = LoginSwiftRootView
 private typealias AppDelegate = LoginSwiftAppDelegate

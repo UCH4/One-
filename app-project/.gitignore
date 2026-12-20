@@ -93,3 +93,6 @@ Carthage/Build/
 # Archivos de entorno de Skip
 .env
 Skip.env
+
+# Registros locales de Firebase
+*-debug.log
