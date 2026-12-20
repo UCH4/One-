@@ -1,8 +1,10 @@
 import SwiftUI
 
+// Cuarta pestaña: avisos y chats.
 struct AvisosView: View {
     let abrir: (Ruta) -> Void
     @Environment(Tienda.self) var tienda
+    // 0 es "Avisos" y 1 es "Chats".
     @State private var solapa: Int = 0
 
     var body: some View {
@@ -19,20 +21,24 @@ struct AvisosView: View {
     }
 
     @ViewBuilder private var avisos: some View {
+        // Sin nada para mostrar.
         if tienda.pedidosPorResponder.isEmpty && tienda.respuestas.isEmpty && tienda.cancelados.isEmpty {
             Vacio(titulo: "No hay avisos", detalle: "Acá vas a ver los pedidos para sumarse y las respuestas.")
         } else {
             VStack(spacing: 10) {
+                // Pedidos que tengo que responder, destacados.
                 ForEach(tienda.pedidosPorResponder) { pedido in
                     fila("\(pedido.jugadorNombre) quiere sumarse", "De \(pedido.posicion.nombre.lowercased()) en \(nombre(pedido.partidoId)). Tocá para ver su perfil.", nuevo: true) {
                         abrir(.solicitante(pedido.id))
                     }
                 }
+                // Partidos que se cancelaron.
                 ForEach(tienda.cancelados) { partido in
                     fila("Se canceló \(partido.direccion)", "Era \(Fechas.dia(partido.fecha)) a las \(Fechas.hora(partido.fecha)).", nuevo: false) {
                         abrir(.detalle(partido.id))
                     }
                 }
+                // Respuestas a mis pedidos.
                 ForEach(tienda.respuestas) { respuesta in
                     fila(
                         respuesta.estado == .aceptada ? "Te aceptaron" : "No te aceptaron",
@@ -45,6 +51,7 @@ struct AvisosView: View {
         }
     }
 
+    // Un chat por partido.
     @ViewBuilder private var chats: some View {
         if tienda.conChat.isEmpty {
             Vacio(titulo: "No hay chats", detalle: "Se abre uno por cada partido que creás o en el que te aceptan.")
@@ -57,15 +64,18 @@ struct AvisosView: View {
         }
     }
 
+    // Nombre del partido.
     private func nombre(_ partidoId: String) -> String {
         tienda.partido(partidoId)?.direccion ?? "un partido"
     }
 
+    // Último mensaje, para la vista previa.
     private func ultimo(_ partidoId: String) -> String {
         guard let mensaje = tienda.mensajes(partidoId).last else { return "Sin mensajes todavía" }
         return "\(mensaje.autorId == tienda.perfil.id ? "Vos" : mensaje.autorNombre): \(mensaje.texto)"
     }
 
+    // Fila que se repite en avisos y chats.
     private func fila(_ titulo: String, _ detalle: String, nuevo: Bool, accion: @escaping () -> Void) -> some View {
         Button(action: accion) {
             HStack(spacing: 12) {
@@ -88,13 +98,16 @@ struct AvisosView: View {
     }
 }
 
+// Chat de un partido.
 struct ChatView: View {
     let partidoId: String
     @Environment(Tienda.self) var tienda
+    // Mensaje que se está escribiendo.
     @State private var texto: String = ""
 
     var body: some View {
         VStack(spacing: 0) {
+            // Permite mover la lista hasta un mensaje.
             ScrollViewReader { lector in
                 ScrollView {
                     VStack(spacing: 10) {
@@ -102,17 +115,20 @@ struct ChatView: View {
                             Vacio(titulo: "Sin mensajes todavía", detalle: "Escribí el primero para coordinar el partido.")
                         }
                         ForEach(tienda.mensajes(partidoId)) { mensaje in
+                            // id marca cada mensaje, para poder ir hasta él.
                             burbuja(mensaje).id(mensaje.id)
                         }
                     }
                     .padding(16)
                 }
+                // Cuando llega uno nuevo, baja hasta el final.
                 .onChange(of: tienda.mensajes(partidoId).count) { _, _ in
                     if let ultimo = tienda.mensajes(partidoId).last {
                         withAnimation { lector.scrollTo(ultimo.id) }
                     }
                 }
             }
+            // Campo para escribir y botón de enviar.
             HStack(spacing: 10) {
                 TextField("Escribí un mensaje", text: $texto, prompt: Text("Escribí un mensaje").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
@@ -121,6 +137,7 @@ struct ChatView: View {
                     .background(Tema.panel)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 Button {
+                    // Envía y vacía el campo.
                     tienda.enviar(texto, a: partidoId)
                     texto = ""
                 } label: {
@@ -138,15 +155,20 @@ struct ChatView: View {
         }
         .foregroundStyle(Color.white)
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        // El título es el nombre de la cancha.
         .navigationTitle(tienda.partido(partidoId)?.direccion ?? "Chat")
         .tituloChico()
     }
 
+    // Globo de un mensaje.
     private func burbuja(_ mensaje: Mensaje) -> some View {
+        // Los míos van a la derecha en lima, y los demás a la izquierda.
         let mio = mensaje.autorId == tienda.perfil.id
         return HStack {
+            // El espacio empuja el globo al otro lado.
             if mio { Spacer(minLength: 48) }
             VStack(alignment: .leading, spacing: 3) {
+                // El nombre solo hace falta en los ajenos.
                 if !mio {
                     Text(mensaje.autorNombre).font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
                 }
