@@ -387,4 +387,19 @@ import Foundation
         #expect(t.creados.count == antes + 3)
         #expect(abs(nuevos[2].fecha.timeIntervalSince(nuevos[0].fecha) - 14.0 * 86400.0) < 1.0)
     }
+
+    @Test func leeElClimaDeOpenMeteo() throws {
+        let json = "{\"hourly\":{\"time\":[\"2026-12-24T21:00\"],\"temperature_2m\":[28.8],\"uv_index\":[8.5],\"cloud_cover\":[20],\"precipitation_probability\":[10],\"is_day\":[1]}}"
+        let clima = try #require(Clima.leer(Data(json.utf8)))
+        #expect(clima.grados == "29°")
+        #expect(clima.sol == "Sol muy fuerte: llevá agua y protector")
+        var noche = clima
+        noche.esDeDia = false
+        #expect(noche.sol == "De noche: sin sol")
+        #expect(Clima.leer(Data("{}".utf8)) == nil)
+        // La hora va en hora de Greenwich: 18 h en Buenos Aires son las 21.
+        let fecha = Date(timeIntervalSince1970: 1_798_146_000)
+        #expect(Clima.enlace(Coordenada.inicial, fecha)?.absoluteString.contains("start_hour=2026-12-24T21:00") == true)
+        #expect(!Clima.hayPronostico(Date().addingTimeInterval(30.0 * 86400.0)))
+    }
 }

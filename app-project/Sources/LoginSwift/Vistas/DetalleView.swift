@@ -30,7 +30,9 @@ struct DetalleView: View {
             // Nombres de los que juegan y, si ya se jugó, las faltas marcadas.
             guard let partido = tienda.partido(partidoId) else { return }
             tienda.traerJugadoresDe(partido)
+            tienda.marcarVisto(partidoId)
             if tienda.puedoMarcarFaltas(partido) { await tienda.cargarFaltasDe(partidoId) }
+            await tienda.cargarClima(partido)
         }
         .sheet(isPresented: $editando) {
             if let partido = tienda.partido(partidoId) { EditarPartidoView(partido: partido) }
@@ -55,6 +57,20 @@ struct DetalleView: View {
                     dato("Formato", partido.formato.nombre)
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                     if partido.precio > 0 { dato("Precio", "$\(partido.precio) por jugador") }
+                }
+                // Pronóstico para la hora del partido.
+                if let clima = tienda.climas[partido.id] {
+                    HStack(spacing: 12) {
+                        Image(systemName: clima.icono).font(.title2).foregroundStyle(Tema.lima)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(clima.grados) · \(clima.lluvia)% de lluvia").fontWeight(.semibold)
+                            Text(clima.sol).font(.footnote).foregroundStyle(Tema.tenue)
+                        }
+                        Spacer()
+                    }
+                    .padding(12)
+                    .background(Tema.panel)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 if !partido.nota.isEmpty {
                     Text(partido.nota).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Tema.panel).clipShape(RoundedRectangle(cornerRadius: 10))

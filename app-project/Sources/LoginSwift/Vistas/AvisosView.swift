@@ -22,7 +22,7 @@ struct AvisosView: View {
 
     @ViewBuilder private var avisos: some View {
         // Sin nada para mostrar.
-        if tienda.pedidosPorResponder.isEmpty && tienda.respuestas.isEmpty && tienda.cancelados.isEmpty {
+        if tienda.pedidosPorResponder.isEmpty && tienda.respuestas.isEmpty && tienda.cancelados.isEmpty && tienda.cambiados.isEmpty {
             Vacio(titulo: "No hay avisos", detalle: "Acá vas a ver los pedidos para sumarse y las respuestas.")
         } else {
             VStack(spacing: 10) {
@@ -30,6 +30,12 @@ struct AvisosView: View {
                 ForEach(tienda.pedidosPorResponder) { pedido in
                     fila("\(pedido.jugadorNombre) quiere sumarse", "De \(pedido.posicion.nombre.lowercased()) en \(nombre(pedido.partidoId)). Tocá para ver su perfil.", nuevo: true) {
                         abrir(.solicitante(pedido.id))
+                    }
+                }
+                // Partidos a los que les cambiaron la fecha o la cancha.
+                ForEach(tienda.cambiados) { partido in
+                    fila("Cambió \(partido.direccion)", "Ahora es \(Fechas.dia(partido.fecha)) a las \(Fechas.hora(partido.fecha)). Tocá para ver el detalle.", nuevo: true) {
+                        abrir(.detalle(partido.id))
                     }
                 }
                 // Partidos que se cancelaron.

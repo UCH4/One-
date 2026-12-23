@@ -39,6 +39,10 @@ import Observation
     private(set) var faltasLocales: [Falta] = []
     /// Hasta cuándo leí cada chat: id -> segundos desde 1970. Se guarda en el teléfono.
     private var leidos: [String: Double] = Tienda.leerLeidos()
+    /// Cómo era cada partido donde juego la última vez que lo miré: id -> "fecha|cancha".
+    private var vistos: [String: String] = Tienda.leerVistos()
+    // Pronóstico por partido, para no pedirlo dos veces.
+    private(set) var climas: [String: Clima] = [:]
     private(set) var torneos: [Torneo] = []
     private(set) var equiposPorTorneo: [String: [Equipo]] = [:]
     private(set) var inscriptosPorTorneo: [String: [Inscripto]] = [:]
@@ -134,6 +138,7 @@ import Observation
         }
         datos.partidos = Array(porId.values)
         nube?.seguirChats(conChat.map { $0.id })
+        recordarPartidos()
     }
 
     // Pide los perfiles que faltan de quienes quieren sumarse.
@@ -971,7 +976,54 @@ import Observation
     var chatsSinLeer: Int { conChat.reduce(0) { $0 + sinLeer($1.id) } }
 
     /// El número rojo de la pestaña Avisos.
-    var avisosPendientes: Int { pedidosPorResponder.count + chatsSinLeer }
+    var avisosPendientes: Int { pedidosPorResponder.count + chatsSinLeer + cambiados.count }
+
+    // MARK: Cambios en partidos donde juego
+
+    private func firma(_ partido: Partido) -> String {
+        "\(Int(partido.fecha.timeIntervalSince1970))|\(partido.direccion)"
+    }
+
+    /// Partidos donde juego o pedí lugar a los que el organizador les cambió la fecha o la cancha.
+    var cambiados: [Partido] {
+        unidos.filter { !$0.cancelado && vistos[$0.id] != nil && vistos[$0.id] != firma($0) }
+    }
+
+    /// La primera vez que veo un partido, me acuerdo de cómo era.
+    private func recordarPartidos() {
+        var nuevo = false
+        for partido in unidos where vistos[partido.id] == nil {
+            vistos[partido.id] = firma(partido)
+            nuevo = true
+        }
+        if nuevo { guardarVistos() }
+    }
+
+    /// Ya vi el cambio: deja de avisarse.
+    func marcarVisto(_ partidoId: String) {
+        guard let partido = partido(partidoId), vistos[partidoId] != nil, vistos[partidoId] != firma(partido) else { return }
+        vistos[partidoId] = firma(partido)
+        guardarVistos()
+    }
+
+    private func guardarVistos() {
+        if let data = try? JSONEncoder().encode(vistos), let texto = String(data: data, encoding: .utf8) {
+            UserDefaults.standard.set(texto, forKey: "one_vistos")
+        }
+    }
+
+    private static func leerVistos() -> [String: String] {
+        guard let texto = UserDefaults.standard.string(forKey: "one_vistos"), let data = texto.data(using: .utf8),
+              let vistos = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        return vistos
+    }
+
+    // MARK: Clima
+
+    func cargarClima(_ partido: Partido) async {
+        guard climas[partido.id] == nil, let clima = await Clima.traer(partido.lugar, partido.fecha) else { return }
+        climas[partido.id] = clima
+    }
 
     func marcarLeido(_ partidoId: String) {
         let ultimo = mensajes(partidoId).last?.fecha.timeIntervalSince1970 ?? Date().timeIntervalSince1970
