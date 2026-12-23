@@ -117,7 +117,7 @@ await t('desafío ajeno', async () => assert.equal(await aviso({ tipo: 'desafio'
 const { paginaPartido, faltantes } = await import('./src/partido.js');
 await t('faltantes descuenta aceptados y guardados', async () => {
   const f = faltantes({ cupos: { ala: 3, arquero: 1 }, aceptados: { a: 'ala' }, reservados: { b: 'ala', c: 'arquero' } });
-  assert.deepEqual(f, [{ puesto: 'ala', libres: 1 }]);
+  assert.deepEqual(f, [{ clave: 'ala', puesto: 'ala', libres: 1 }]);
 });
 await t('página de partido público muestra lo que falta', async () => {
   const html = await paginaPartido('p1', { direccion: 'Cancha <b>', formato: 5, fecha: ahora + 3600, organizadorNombre: 'Ana', cupos: { ala: 2 }, aceptados: {} }, '').text();
@@ -206,6 +206,149 @@ await t('ids y puestos raros no pasan', async () => {
 await t('la página del partido muestra el nivel', async () => {
   const html = await paginaPartido('p3', { direccion: 'Cancha', formato: 5, fecha: ahora + 3600, organizadorNombre: 'Ana', cupos: { ala: 1 }, aceptados: {}, nivel: 'tranqui', tipo: 'femenino' }, '', ahora).text();
   assert.ok(html.includes('Nivel: Tranqui · Femenino'));
+});
+
+// ---------- Versión 20: falta uno cerca, partido fijo, anotarse por el link y calendario ----------
+const { temaCerca } = await import('./src/avisos.js');
+const urgentes = {
+  'one_partidos/u': { direccion: 'La Canchita', formato: 5, fecha: ahora + 5 * 3600, organizadorId: 'ana', latitud: -34.6037, longitud: -58.3816, cupos: { arquero: 1, ala: 2 }, aceptados: { beto: 'ala' }, cancelado: false },
+  'one_partidos/ulleno': { direccion: 'Llena', formato: 5, fecha: ahora + 5 * 3600, organizadorId: 'ana', latitud: -34.6, longitud: -58.4, cupos: { ala: 1 }, aceptados: { beto: 'ala' }, cancelado: false },
+  'one_partidos/ulejos': { direccion: 'Lejos', formato: 5, fecha: ahora + 5 * 86400, organizadorId: 'ana', latitud: -34.6, longitud: -58.4, cupos: { ala: 1 }, aceptados: {}, cancelado: false },
+  'one_partidos/upriv': { direccion: 'Privada', formato: 5, fecha: ahora + 3600, organizadorId: 'ana', latitud: -34.6, longitud: -58.4, cupos: { ala: 1 }, aceptados: {}, cancelado: false, privado: true },
+  'one_partidos/uya': { direccion: 'Ya avisó', formato: 5, fecha: ahora + 3600, organizadorId: 'ana', latitud: -34.6, longitud: -58.4, cupos: { ala: 1 }, aceptados: {}, cancelado: false, urgente: ahora - 60 },
+  'one_partidos/uuno': { direccion: 'Falta arquero', formato: 5, fecha: ahora + 3600, organizadorId: 'ana', latitud: -34.6, longitud: -58.4, cupos: { arquero: 1 }, aceptados: {}, cancelado: false },
+};
+const avisoUrgente = (id, uid) => armarAviso({ tipo: 'urgente', partidoId: id }, uid, async (c) => urgentes[c] ?? null, listar, ahora);
+await t('la casilla de la zona da igual que en la app', async () => {
+  assert.equal(temaCerca(-34.6037, -58.3816), 'cerca_1107_2432');
+});
+await t('urgente va al tema de la zona de la cancha', async () => {
+  const a = await avisoUrgente('u', 'ana');
+  assert.equal(a.tema, 'cerca_1107_2432');
+  assert.equal(a.marcarUrgente, 'u');
+  assert.equal(a.titulo, 'Faltan 2 jugadores cerca');
+  assert.match(a.texto, /Fútbol 5 en La Canchita/);
+  assert.equal(a.partidoId, 'u');
+  assert.equal((await avisoUrgente('uuno', 'ana')).titulo, 'Falta 1 arquero cerca');
+});
+await t('urgente solo de quien organiza, abierto, cerca en el tiempo, con lugar y una vez', async () => {
+  assert.equal(await avisoUrgente('u', 'beto'), null);
+  assert.equal(await avisoUrgente('ulleno', 'ana'), null);
+  assert.equal(await avisoUrgente('ulejos', 'ana'), null);
+  assert.equal(await avisoUrgente('upriv', 'ana'), null);
+  assert.equal(await avisoUrgente('uya', 'ana'), null);
+  assert.equal(await avisoUrgente('../x', 'ana'), null);
+});
+
+const { siguienteFijo, avisosDelFijo, diaDe, SEMANA } = await import('./src/fijo.js');
+const crudo = (fecha, extra = {}) => ({
+  fijo: { booleanValue: true }, fecha: { doubleValue: fecha }, direccion: { stringValue: 'Los Martes' }, formato: { integerValue: '5' },
+  organizadorId: { stringValue: 'ana' }, organizadorNombre: { stringValue: 'Ana' }, precio: { integerValue: '4000' },
+  latitud: { doubleValue: -34.6 }, longitud: { doubleValue: -58.4 }, cupos: { mapValue: { fields: { ala: { integerValue: '3' } } } },
+  aceptados: { mapValue: { fields: { beto: { stringValue: 'ala' }, ana: { stringValue: 'ala' } } } },
+  reservados: { mapValue: { fields: { 'ext:Juan': { stringValue: 'ala' } } } },
+  vsId: { stringValue: '' }, ...extra,
+});
+await t('el día del id va en hora argentina', async () => assert.equal(diaDe(1_798_146_000), '20261224'));
+await t('el fijo espera a que termine', async () => {
+  assert.equal(siguienteFijo('f1', crudo(ahora - 3600), ahora), null);
+  assert.equal(siguienteFijo('f1', crudo(ahora - 3 * 3600, { fijo: { booleanValue: false } }), ahora), null);
+});
+await t('el fijo arma la semana siguiente con los lugares guardados', async () => {
+  const fecha = ahora - 3 * 3600;
+  const plan = siguienteFijo('f1', crudo(fecha), ahora);
+  assert.equal(plan.fecha, fecha + SEMANA);
+  assert.equal(plan.nuevoId, `f1_${diaDe(fecha + SEMANA)}`);
+  assert.deepEqual(plan.guardados, { beto: 'ala', 'ext:Juan': 'ala' });
+  // Se copia con su tipo: el precio sigue siendo entero.
+  assert.deepEqual(plan.campos.precio, { integerValue: '4000' });
+  assert.deepEqual(plan.campos.aceptados, { mapValue: {} });
+  assert.equal(plan.campos.fijo.booleanValue, true);
+  assert.equal(plan.campos.fijoRaiz.stringValue, 'f1');
+  assert.equal(plan.campos.cancelado.booleanValue, false);
+  // El siguiente de la cadena conserva la raíz.
+  const otro = siguienteFijo(plan.nuevoId, { ...plan.campos, fecha: { doubleValue: fecha + SEMANA } }, ahora + SEMANA);
+  assert.equal(otro.nuevoId, `f1_${diaDe(fecha + 2 * SEMANA)}`);
+});
+await t('si el servidor estuvo parado, salta a la primera semana que no pasó', async () => {
+  const plan = siguienteFijo('f1', crudo(ahora - 3 * SEMANA), ahora);
+  assert.ok(plan.fecha > ahora && plan.fecha <= ahora + SEMANA + 3600);
+});
+await t('el fijo se corta si borró la cuenta o es vs', async () => {
+  assert.deepEqual(siguienteFijo('f1', crudo(ahora - 3 * 3600, { organizadorNombre: { stringValue: 'Cuenta eliminada' } }), ahora), { cortar: true });
+  assert.deepEqual(siguienteFijo('f1', crudo(ahora - 3 * 3600, { vsId: { stringValue: 'otro' } }), ahora), { cortar: true });
+});
+await t('avisos del fijo: los guardados con la app y quien organiza', async () => {
+  const avisos = avisosDelFijo(siguienteFijo('f1', crudo(ahora - 3 * 3600), ahora));
+  assert.deepEqual(avisos.map((a) => a.para[0]), ['beto', 'ana']);
+  assert.match(avisos[0].texto, /Tu lugar de ala está guardado/);
+});
+
+const { anotarDesdeLink, limpiarNombre, claveDeNombre, MAXIMO_ESPERANDO } = await import('./src/web.js');
+const baseWeb = (partido, esperando = 0, existe = false) => {
+  const creados = [];
+  return {
+    creados,
+    leer: async () => partido,
+    contarAnotados: async () => esperando,
+    crearAnotado: async (id, datos) => { creados.push({ id, datos }); return !existe; },
+  };
+};
+const abierto = { direccion: 'La Canchita', formato: 5, fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', cupos: { arquero: 1, ala: 1 }, aceptados: { beto: 'ala' }, cancelado: false };
+await t('nombres del link', async () => {
+  assert.equal(limpiarNombre('  José   Pérez '), 'José Pérez');
+  assert.equal(limpiarNombre('A'), '');
+  assert.equal(limpiarNombre('<script>'), '');
+  assert.equal(limpiarNombre('x'.repeat(31)), '');
+  assert.equal(claveDeNombre('José Pérez'), 'joseperez');
+});
+await t('anotarse por el link avisa a quien organiza', async () => {
+  const base = baseWeb(abierto);
+  const r = await anotarDesdeLink('p9', { nombre: 'Juan', puesto: 'arquero' }, base, ahora);
+  assert.equal(r.error, undefined);
+  assert.deepEqual(r.aviso.para, ['ana']);
+  assert.equal(r.aviso.titulo, 'Juan se anotó por el link');
+  assert.equal(base.creados[0].id, 'p9_juan');
+  assert.deepEqual(base.creados[0].datos, { partidoId: 'p9', organizadorId: 'ana', nombre: 'Juan', posicion: 'arquero', fecha: ahora });
+});
+await t('anotarse por el link: lo que no se acepta', async () => {
+  assert.ok((await anotarDesdeLink('p9', { nombre: 'Juan', puesto: 'ala' }, baseWeb(abierto), ahora)).error);
+  assert.ok((await anotarDesdeLink('p9', { nombre: 'Puto', puesto: 'arquero' }, baseWeb(abierto), ahora)).error);
+  assert.ok((await anotarDesdeLink('p9', { nombre: '', puesto: 'arquero' }, baseWeb(abierto), ahora)).error);
+  assert.ok((await anotarDesdeLink('p9', { nombre: 'Juan', puesto: '../x' }, baseWeb(abierto), ahora)).error);
+  assert.ok((await anotarDesdeLink('p9', { nombre: 'Juan', puesto: 'arquero' }, baseWeb({ ...abierto, privado: true }), ahora)).error);
+  assert.ok((await anotarDesdeLink('p9', { nombre: 'Juan', puesto: 'arquero' }, baseWeb({ ...abierto, fecha: ahora - 60 }), ahora)).error);
+  assert.ok((await anotarDesdeLink('p9', { nombre: 'Juan', puesto: 'arquero' }, baseWeb(abierto, MAXIMO_ESPERANDO), ahora)).error);
+  assert.match((await anotarDesdeLink('p9', { nombre: 'Juan', puesto: 'arquero' }, baseWeb(abierto, 0, true), ahora)).error, /Ya te anotaste/);
+  assert.ok((await anotarDesdeLink('../x', { nombre: 'Juan', puesto: 'arquero' }, baseWeb(abierto), ahora)).error);
+});
+await t('la página del partido trae el formulario y el calendario', async () => {
+  const html = await paginaPartido('p9', abierto, '', ahora).text();
+  assert.ok(html.includes('action="/p/p9/voy"'));
+  assert.ok(html.includes('<option value="arquero">arquero</option>'));
+  assert.ok(!html.includes('<option value="ala">'));
+  assert.ok(html.includes('href="/p/p9.ics"'));
+  const lleno = await paginaPartido('p9', { ...abierto, cupos: { ala: 1 } }, '', ahora).text();
+  assert.ok(!lleno.includes('/voy'));
+});
+const { calendarioPartido, paginaAnotado } = await import('./src/partido.js');
+await t('calendario del partido', async () => {
+  const ics = calendarioPartido('p9', { ...abierto, direccion: 'Cancha, la de; siempre', zona: 'Palermo', fecha: 1_798_146_000 }, 'https://x.dev/p/p9', 1_798_000_000);
+  assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\n'));
+  assert.ok(ics.includes('DTSTART:20261224T210000Z\r\n'));
+  assert.ok(ics.includes('DTEND:20261224T220000Z\r\n'));
+  assert.ok(ics.includes('LOCATION:Cancha\\, la de\\; siempre\\, Palermo'));
+  assert.ok(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75));
+  assert.equal(calendarioPartido('p9', { ...abierto, privado: true }, '', ahora), null);
+  assert.equal(calendarioPartido('p9', null, '', ahora), null);
+});
+await t('página después de anotarse', async () => {
+  const bien = await paginaAnotado('p9', { nombre: 'Juan <b>', partido: abierto }, '').text();
+  assert.ok(bien.includes('Listo, <span class="lima">Juan &lt;b&gt;</span>'));
+  assert.ok(bien.includes('/p/p9.ics'));
+  const mal = paginaAnotado('p9', { error: 'No hay lugar' }, '');
+  assert.equal(mal.status, 400);
+  assert.ok((await mal.text()).includes('No hay lugar'));
 });
 
 console.log(process.exitCode ? 'Hay pruebas que fallan' : `${bien} de ${bien} bien`);

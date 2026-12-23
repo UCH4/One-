@@ -12,6 +12,8 @@ struct BuscarView: View {
 
     // Ventana para elegir la posición abierta.
     @State private var verPosiciones: Bool = false
+    // Cartel de "falta uno cerca": sale una vez, solo con cuenta y donde hay avisos push.
+    @State private var preguntarCerca: Bool = Cerca.disponible && !Cerca.activado && !Cerca.preguntado
 
     var body: some View {
         // Partidos que pasan los filtros, del más cercano al más lejano.
@@ -30,6 +32,7 @@ struct BuscarView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            if preguntarCerca && tienda.conCuenta && !tienda.esVisitante { cartelCerca }
             MapaView(
                 puntos: puntos(partidos, elegido: elegido),
                 centro: tienda.centro,
@@ -70,6 +73,36 @@ struct BuscarView: View {
     }
 
     // Fila de filtros, que se desliza de costado.
+    /// Una sola vez: si quiere que le avisemos cuando falta uno cerca.
+    private var cartelCerca: some View {
+        HStack(spacing: 10) {
+            Icono(nombre: "bell.fill", tamano: 20.0, color: Tema.lima)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("¿Te avisamos si falta uno cerca?").fontWeight(.semibold)
+                Text("Cuando a alguien de tu zona le falta un jugador.").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+            Spacer()
+            Button("Ahora no") { responderCerca(false) }
+                .font(.footnote)
+                .foregroundStyle(Tema.tenue)
+                .frame(minHeight: 44)
+            Button("Sí") { responderCerca(true) }
+                .fontWeight(.semibold)
+                .foregroundStyle(Tema.lima)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(Tema.panel)
+    }
+
+    private func responderCerca(_ si: Bool) {
+        Cerca.preguntado = true
+        Cerca.activado = si
+        preguntarCerca = false
+        tienda.actualizarCerca()
+    }
+
     private var filtros: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {

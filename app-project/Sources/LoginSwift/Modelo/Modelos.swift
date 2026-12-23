@@ -271,6 +271,12 @@ struct Partido: Identifiable, Codable, Hashable {
     var alias: String = ""
     /// Si alguien se baja, el primero de la lista de espera entra solo (lo hace el servidor de avisos).
     var esperaAutomatica: Bool = false
+    /// Partido fijo: cuando termina, el servidor de avisos arma solo el de la semana siguiente,
+    /// con el lugar guardado para los que jugaron.
+    var fijo: Bool = false
+    /// Cuándo quien organiza pidió ayuda a los jugadores de la zona (segundos desde 1970; 0 si todavía no).
+    /// Lo anota el servidor de avisos: la app solo lo lee.
+    var urgente: Double = 0
 
     var esVs: Bool { !vsId.isEmpty }
 
@@ -289,6 +295,17 @@ struct Partido: Identifiable, Codable, Hashable {
 
     // condición ? a : b devuelve a si se cumple y b si no.
     var resumen: String { zona.isEmpty ? formato.nombre : "\(formato.nombre) en \(zona)" }
+}
+
+/// Alguien sin la app que se anotó desde el link del partido. Quien organiza lo acepta o no.
+/// Lo escribe el servidor de avisos (ver servidor-avisos/src/web.js).
+struct AnotadoWeb: Identifiable, Hashable {
+    var id: String
+    var partidoId: String
+    var organizadorId: String
+    var nombre: String
+    var posicion: Posicion
+    var fecha: Date
 }
 
 // En qué quedó un pedido para sumarse.

@@ -355,6 +355,58 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('sin cuenta no reporta', no(setDoc(doc(anon, 'one_problemas/p7'), { ...problema, autorId: 'anon1' })));
 }
 
+// --- Versión 20: partido fijo, lugares guardados y los que se anotan por el link.
+{
+  const fijo = { ...partido, cupos: { ala: 2, arquero: 1 }, fijo: true };
+  await t('crear un partido fijo', si(setDoc(doc(ana, 'one_partidos/fijo1'), fijo)));
+  await t('fijo que no es sí o no', no(setDoc(doc(ana, 'one_partidos/fijo2'), { ...fijo, fijo: 'si' })));
+  await t('la app no pone la raíz del fijo', no(setDoc(doc(ana, 'one_partidos/fijo3'), { ...fijo, fijoRaiz: 'x' })));
+  await t('la app no marca el aviso urgente', no(setDoc(doc(ana, 'one_partidos/fijo4'), { ...fijo, urgente: ahora })));
+  await t('marcar urgente a mano', no(updateDoc(doc(ana, 'one_partidos/fijo1'), { urgente: ahora })));
+  await t('otro no corta el fijo', no(updateDoc(doc(beto, 'one_partidos/fijo1'), { fijo: false })));
+  await t('editar y sacarle lo fijo', si(updateDoc(doc(ana, 'one_partidos/fijo1'), { nota: 'Último', fijo: false })));
+  await t('volver a hacerlo fijo', si(updateDoc(doc(ana, 'one_partidos/fijo1'), { fijo: true })));
+  await t('cancelar', si(updateDoc(doc(ana, 'one_partidos/fijo1'), { cancelado: true })));
+  await t('cortar el fijo ya cancelado', si(updateDoc(doc(ana, 'one_partidos/fijo1'), { fijo: false })));
+  await t('cancelado no vuelve a ser fijo', no(updateDoc(doc(ana, 'one_partidos/fijo1'), { fijo: true })));
+  // Los que arma el servidor traen la raíz y el aviso urgente: se siguen pudiendo editar.
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_partidos/f1_20261230'), { ...fijo, fijoRaiz: 'f1', urgente: ahora - 60, reservados: { beto: 'ala' } });
+  });
+  await t('editar el que armó el servidor', si(updateDoc(doc(ana, 'one_partidos/f1_20261230'), { nota: 'Llevar pechera' })));
+
+  // Lugares guardados: de a uno, solo para gente sin la app, y en un puesto del partido.
+  const f = doc(ana, 'one_partidos/f1_20261230');
+  await t('guardar lugar a alguien sin la app', si(updateDoc(f, { reservados: { beto: 'ala', 'ext:Juan Pérez': 'arquero' } })));
+  await t('guardar lugar a alguien con la app', no(updateDoc(f, { reservados: { beto: 'ala', 'ext:Juan Pérez': 'arquero', caro: 'ala' } })));
+  await t('guardar en un puesto que no se busca', no(updateDoc(f, { reservados: { beto: 'ala', 'ext:Juan Pérez': 'arquero', 'ext:Pedro': 'pivot' } })));
+  await t('guardar dos de una', no(updateDoc(f, { reservados: { beto: 'ala', 'ext:Juan Pérez': 'arquero', 'ext:Pedro': 'ala', 'ext:Luis': 'ala' } })));
+  await t('cambiar el puesto guardado', no(updateDoc(f, { reservados: { beto: 'arquero', 'ext:Juan Pérez': 'arquero' } })));
+  await t('otro no guarda lugares', no(updateDoc(doc(beto, 'one_partidos/f1_20261230'), { reservados: { beto: 'ala', 'ext:Juan Pérez': 'arquero', 'ext:Pedro': 'ala' } })));
+  await t('liberar un lugar guardado', si(updateDoc(f, { reservados: { 'ext:Juan Pérez': 'arquero' } })));
+  await t('el guardado no se libera solo', no(updateDoc(doc(beto, 'one_partidos/f1_20261230'), { reservados: {} })));
+
+  // Los que se anotaron por el link: los escribe el servidor; quien organiza los lee y los borra.
+  const anotado = { partidoId: 'f1_20261230', organizadorId: 'ana', nombre: 'Pedro', posicion: 'ala', fecha: ahora };
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_anotados_web/f1_20261230_pedro'), anotado);
+    await setDoc(doc(c.firestore(), 'one_anotados_web/f1_20261230_luis'), { ...anotado, nombre: 'Luis' });
+  });
+  await t('quien organiza ve los anotados por el link', si(getDocs(query(collection(ana, 'one_anotados_web'), where('organizadorId', '==', 'ana')))));
+  await t('otro no ve los anotados', no(getDoc(doc(beto, 'one_anotados_web/f1_20261230_pedro'))));
+  await t('no se listan los de otros', no(getDocs(collection(beto, 'one_anotados_web'))));
+  await t('la app no crea anotados', no(setDoc(doc(beto, 'one_anotados_web/f1_20261230_beto'), { ...anotado, nombre: 'Beto' })));
+  await t('la app no cambia anotados', no(updateDoc(doc(ana, 'one_anotados_web/f1_20261230_pedro'), { nombre: 'Otro' })));
+  await t('otro no borra anotados', no(deleteDoc(doc(beto, 'one_anotados_web/f1_20261230_pedro'))));
+  const aceptar = writeBatch(ana);
+  aceptar.update(f, { reservados: { 'ext:Juan Pérez': 'arquero', 'ext:Pedro': 'ala' } });
+  aceptar.delete(doc(ana, 'one_anotados_web/f1_20261230_pedro'));
+  await t('aceptar al que se anotó por el link', si(aceptar.commit()));
+  await t('rechazar al que se anotó por el link', si(deleteDoc(doc(ana, 'one_anotados_web/f1_20261230_luis'))));
+  const anon = env.authenticatedContext('anon2', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+  await t('sin cuenta no ve anotados', no(getDocs(query(collection(anon, 'one_anotados_web'), where('organizadorId', '==', 'anon2')))));
+}
+
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();
 process.exit(mal ? 1 : 0);

@@ -377,7 +377,7 @@ service cloud.firestore {
       // El organizador corrige fecha, cancha, cupos, precio o nota. Los puestos de los aceptados no se pueden sacar.
       function edito() {
         let d = request.resource.data;
-        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota', 'nivel', 'tipo', 'alias', 'esperaAutomatica'])
+        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota', 'nivel', 'tipo', 'alias', 'esperaAutomatica', 'fijo'])
           && textoEntre(d.direccion, 1, 100)
           && d.fecha is number
           && d.fecha > request.time.toMillis() / 1000 - 300
@@ -456,7 +456,27 @@ service cloud.firestore {
           && d.get('nivel', 'intermedio') in ['tranqui', 'intermedio', 'competitivo']
           && d.get('tipo', 'abierto') in ['abierto', 'femenino', 'mixto']
           && textoEntre(d.get('alias', ''), 0, 60)
-          && d.get('esperaAutomatica', false) is bool;
+          && d.get('esperaAutomatica', false) is bool
+          // Partido fijo: el servidor arma solo el de cada semana siguiente.
+          && d.get('fijo', false) is bool;
+      }
+
+      // Quien organiza guarda un lugar a alguien sin la app (por ejemplo, uno que se anotó por el link)
+      // o libera uno guardado. De a un lugar por vez.
+      function guardo() {
+        let antes = resource.data.get('reservados', {});
+        let ahora = request.resource.data.get('reservados', {});
+        let nuevos = ahora.keys().removeAll(antes.keys());
+        let cambio = ahora.diff(antes);
+        return cambios().hasOnly(['reservados'])
+          && ahora is map && ahora.size() <= 22
+          && cambio.affectedKeys().size() == 1
+          && (cambio.removedKeys().size() == 1
+              || (nuevos.size() == 1 && nuevos[0].matches('ext:.{1,40}') && ahora[nuevos[0]] in resource.data.cupos));
+      }
+      // Quien organiza corta el partido fijo: deja de armarse solo cada semana. Se puede aunque ya lo haya cancelado.
+      function corto() {
+        return cambios().hasOnly(['fijo']) && request.resource.data.fijo == false;
       }
 
       // Con cuenta se ven todos (los privados se filtran en la app). Sin cuenta, solo los abiertos a todos.
@@ -466,7 +486,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
                                                  'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota',
                                                  'puestoOrganizador', 'privado', 'vsId', 'equipo', 'grupoId', 'reservados', 'invitados',
-                                                 'nivel', 'tipo', 'alias', 'esperaAutomatica'])
+                                                 'nivel', 'tipo', 'alias', 'esperaAutomatica', 'fijo'])
         && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)
@@ -491,7 +511,7 @@ service cloud.firestore {
       }
       // Primero se fija quién es: así Firestore no evalúa las reglas del otro (tiene un tope de 1000 cuentas por pedido).
       allow update: if isAuthenticated() && (resource.data.organizadorId == currentUID()
-        ? (borroMiCuenta() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || edito() || anoto() || vinculo())))
+        ? (borroMiCuenta() || corto() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || guardo() || edito() || anoto() || vinculo())))
         : (meBajo() || (resource.data.cancelado == false && (confirmoYo() || meSumo()))));
 
       // Chat: solo quien organiza y los aceptados.
@@ -514,6 +534,14 @@ service cloud.firestore {
     // Para borrar la cuenta: cada uno puede buscar sus propios mensajes en todos los chats.
     match /{camino=**}/mensajes/{mensajeId} {
       allow read: if isAuthenticated() && resource.data.autorId == currentUID();
+    }
+
+    // ==========================================================
+    // ONE: gente sin la app que se anotó desde el link de un partido.
+    // Los crea solo el servidor de avisos; quien organiza los lee y los borra al responder.
+    // ==========================================================
+    match /one_anotados_web/{anotadoId} {
+      allow read, delete: if isAuthenticated() && resource.data.organizadorId == currentUID();
     }
 
     // ==========================================================

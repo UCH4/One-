@@ -52,6 +52,8 @@ struct CrearView: View {
     @State private var alias: String = ""
     // Si alguien se baja, entra solo el primero de la lista de espera.
     @State private var esperaAutomatica: Bool = true
+    // Partido fijo: cada semana se arma solo el siguiente.
+    @State private var fijo: Bool = false
 
     var body: some View {
         ScrollView {
@@ -257,7 +259,16 @@ struct CrearView: View {
                 if privado {
                     Text("Lo ven y lo pueden pedir solo tus amigos (\(tienda.amigos.count)).").font(.footnote).foregroundStyle(Tema.tenue)
                 }
-                Stepper(semanas == 1 ? "Solo este partido" : "Repetir \(semanas) semanas seguidas", onIncrement: { semanas = min(4, semanas + 1) }, onDecrement: { semanas = max(1, semanas - 1) })
+                // Un vs son dos partidos enlazados: no puede ser fijo.
+                if !vs {
+                    Toggle("Partido fijo: todas las semanas", isOn: $fijo).tint(Tema.lima)
+                    Text(fijo ? "Cuando termine, se arma solo el de la semana siguiente y los que jugaron tienen su lugar guardado hasta que confirman. Lo cortás cuando quieras." : "Para el de todos los martes con los de siempre.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                }
+                if !fijo || vs {
+                    Stepper(semanas == 1 ? "Solo este partido" : "Repetir \(semanas) semanas seguidas", onIncrement: { semanas = min(4, semanas + 1) }, onDecrement: { semanas = max(1, semanas - 1) })
+                }
             }
             if let pendiente {
                 Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
@@ -396,7 +407,7 @@ struct CrearView: View {
             puesto: miPuesto, privado: privado,
             equipos: vs ? [equipo1, equipo2] : [String](),
             grupoId: grupoId, reservados: yaJuegan, invitados: invitados,
-            nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica
+            nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica, fijo: fijo && !vs
         )
         guard publicado else { return }
         // Deja el formulario vacío para el próximo.
@@ -420,6 +431,7 @@ struct CrearView: View {
         tipo = .abierto
         alias = ""
         esperaAutomatica = true
+        fijo = false
         elegiPuesto = false
         miPuesto = tienda.perfil.puesto(formato)
         completar()

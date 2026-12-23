@@ -13,6 +13,8 @@ struct DetalleView: View {
     // Jugador que el organizador quiere sacar, mientras se confirma.
     @State private var sacando: Persona? = nil
     @State private var editando: Bool = false
+    // Confirmación para armar el mismo partido otra semana.
+    @State private var repitiendo: Bool = false
 
     var body: some View {
         ScrollView {
@@ -64,6 +66,7 @@ struct DetalleView: View {
                     dato("Formato", partido.formato.nombre)
                     dato("Nivel", partido.nivel.nombre)
                     if partido.tipo != .abierto { dato("Juegan", partido.tipo.nombre) }
+                    if partido.fijo { dato("Se repite", "Todas las semanas") }
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                     if partido.precio > 0 { dato("Precio", "$\(partido.precio) por jugador") }
                 }
@@ -85,6 +88,9 @@ struct DetalleView: View {
                     Text(partido.nota).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Tema.panel).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 PagoView(partido: partido)
+                // Quien organiza: pedir ayuda a los de la zona y los que se anotaron por el link.
+                UrgenteView(partido: partido)
+                AnotadosWebView(partido: partido)
                 if !tienda.esVisitante {
                     MenuModeracion(usuarioId: partido.organizadorId, nombre: partido.organizadorNombre, contexto: "partido:\(partido.id)", etiqueta: "Agregar de amigo, reportar o bloquear")
                 }
@@ -120,6 +126,22 @@ struct DetalleView: View {
                             .frame(minHeight: 44)
                     }
                 }
+                // Agendarlo, si todavía no se jugó.
+                if !partido.cancelado && partido.fecha > Date() && !tienda.esVisitante {
+                    CalendarioBoton(partido: partido)
+                }
+                // El mismo partido otra semana, con lugar guardado para los que jugaron. El fijo lo hace solo.
+                if tienda.esMio(partido) && !partido.esVs && !partido.fijo && !tienda.esVisitante {
+                    Button {
+                        repitiendo = true
+                    } label: {
+                        Label("Repetir otra semana", systemImage: "arrow.clockwise.circle")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Tema.lima)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 44)
+                    }
+                }
                 // Si se canceló, no hay nada para hacer. Sin cuenta, tampoco.
                 if !partido.cancelado && !tienda.esVisitante { acciones(partido) }
             }
@@ -143,7 +165,7 @@ struct DetalleView: View {
             tienda.esMio(partido) ? "¿Cancelar este partido?" : "¿Bajarte de este partido?",
             isPresented: $confirmar, titleVisibility: .visible
         ) {
-            Button(tienda.esMio(partido) ? "Cancelar partido" : "Bajarme", role: .destructive) {
+            Button(tienda.esMio(partido) ? (partido.fijo ? "Cancelar solo esta semana" : "Cancelar partido") : "Bajarme", role: .destructive) {
                 if tienda.esMio(partido) {
                     // Cierra la pantalla y cancela.
                     dismiss()
@@ -152,12 +174,29 @@ struct DetalleView: View {
                     tienda.bajarme(partidoId)
                 }
             }
+            // Partido fijo: también se puede cortar para que no se arme más.
+            if tienda.esMio(partido) && partido.fijo {
+                Button("Cancelar y no repetir más", role: .destructive) {
+                    dismiss()
+                    tienda.cancelar(partidoId, cortarFijo: true)
+                }
+            }
             // cancel solo cierra el cartel.
             Button("Volver", role: .cancel) { }
         } message: {
             if !tienda.esMio(partido) && tienda.baja(partido) == .tarde {
                 Text("Faltan menos de \(Int(Partido.horasAviso)) horas: si te bajás, queda anotado como baja tarde y baja tu reputación.")
+            } else if tienda.esMio(partido) && partido.fijo {
+                Text("Es un partido fijo: si cancelás solo esta semana, el de la que viene se arma igual.")
             }
+        }
+        .confirmationDialog("¿Armar el mismo partido el \(Fechas.dia(tienda.proximaSemana(partido)))?", isPresented: $repitiendo, titleVisibility: .visible) {
+            Button("Armarlo") {
+                if let nuevo = tienda.repetir(partidoId) { abrir(.detalle(nuevo)) }
+            }
+            Button("Volver", role: .cancel) { }
+        } message: {
+            Text("Misma cancha, hora y puestos. Los que jugaron quedan con su lugar guardado hasta que confirman, y les avisamos.")
         }
     }
 
@@ -380,6 +419,7 @@ struct EditarPartidoView: View {
     @State private var tipo: TipoPartido = .abierto
     @State private var alias: String = ""
     @State private var esperaAutomatica: Bool = false
+    @State private var fijo: Bool = false
     @State private var cargado: Bool = false
 
     // Aceptados por puesto: el mínimo de cada contador.
@@ -444,12 +484,18 @@ struct EditarPartidoView: View {
                     }
                 }
                 Toggle("Lista de espera automática", isOn: $esperaAutomatica).tint(Tema.lima)
+                if !partido.esVs {
+                    Toggle("Partido fijo: todas las semanas", isOn: $fijo).tint(Tema.lima)
+                    if partido.fijo && !fijo {
+                        Text("Este es el último: la semana que viene no se arma solo.").font(.footnote).foregroundStyle(Tema.tenue)
+                    }
+                }
                 if let pendiente {
                     Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
                 }
                 BotonPrincipal(texto: "Guardar cambios", activo: pendiente == nil && !tienda.sinConexion) {
                     let cupos = partido.formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
-                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: Int(precio) ?? 0, nota: nota, nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica) {
+                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: Int(precio) ?? 0, nota: nota, nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica, fijo: fijo) {
                         dismiss()
                     }
                 }
@@ -471,6 +517,7 @@ struct EditarPartidoView: View {
             tipo = partido.tipo
             alias = partido.alias
             esperaAutomatica = partido.esperaAutomatica
+            fijo = partido.fijo
             for cupo in partido.cupos { cantidades[cupo.posicion] = cupo.cantidad }
         }
     }

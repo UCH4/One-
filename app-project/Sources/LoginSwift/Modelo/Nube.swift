@@ -40,6 +40,8 @@ enum Novedad {
     case mensajesGrupo(String, [Mensaje])
     // Ideas y quejas de los testers.
     case ideas([Idea])
+    // Gente sin la app que se anotó por el link en mis partidos.
+    case anotadosWeb([AnotadoWeb])
     case problema(String)
     // true si los datos están al día con el servidor, false si son los guardados en el teléfono.
     case conexion(Bool)
@@ -110,6 +112,15 @@ enum Cambio {
     case yaPague(String)
     /// Problema reportado desde Configurar.
     case problema(Problema)
+    /// "Falta gente": quien organiza pide que les avisen a los jugadores de la zona (id del partido).
+    /// No se guarda nada: el servidor comprueba, avisa una sola vez y lo anota en el partido.
+    case urgente(String)
+    /// Quien organiza cambia los lugares guardados: id del partido, todos los guardados y el puesto que se liberó ("" si ninguno).
+    case guardados(String, [String: String], String)
+    /// Respuesta a alguien que se anotó por el link: con los guardados nuevos si se acepta, nil si no.
+    case anotadoWeb(AnotadoWeb, [String: String]?)
+    /// Quien organiza corta el partido fijo: no se arma más solo cada semana (id del partido).
+    case cortarFijo(String)
 }
 
 /// Lee y escribe en Firestore. Quién puede hacer qué lo deciden las reglas de `firestore.rules`.
@@ -169,6 +180,8 @@ enum Cambio {
     private var resultados: CollectionReference { base.collection("one_resultados") }
     // Problemas reportados desde la app: se leen solo desde la consola de Firebase.
     private var problemas: CollectionReference { base.collection("one_problemas") }
+    // Gente sin la app que se anotó desde el link de un partido. Los escribe el servidor de avisos.
+    private var anotadosWeb: CollectionReference { base.collection("one_anotados_web") }
 
     /// El resultado de un partido y sus validaciones (nil si todavía no se cargó).
     func traerResultado(_ partidoId: String) async throws -> ResultadoCargado? {
@@ -214,6 +227,19 @@ enum Cambio {
         try? await tokens.document(uid).updateData(["tokens": FieldValue.arrayRemove([miToken])])
     }
 
+    /// "Falta uno cerca": anota este teléfono en los temas de su zona y lo saca de los que ya no van.
+    /// Se vuelve a anotar en todos cada vez, por si la vez anterior no había internet.
+    func anotarCerca(_ nuevos: [String], antes: [String]) async {
+        #if SKIP
+        for tema in antes {
+            if !nuevos.contains(tema) { try? await Messaging.messaging().unsubscribe(fromTopic: tema) }
+        }
+        for tema in nuevos {
+            try? await Messaging.messaging().subscribe(toTopic: tema)
+        }
+        #endif
+    }
+
     /// Le pide al servidor que avise a los demás de lo que acabo de hacer. Si falla, no pasa nada grave.
     /// Qué le cuenta al servidor cada cambio. Puede ser más de una cosa (sacar a alguien también libera su lugar).
     static func eventos(_ cambio: Cambio, uid: String) -> [[String: String]] {
@@ -235,6 +261,9 @@ enum Cambio {
         // Partido nuevo: les avisa a mis amigos.
         case .partido(let p): return [["tipo": "partidoNuevo", "partidoId": p.id]]
         case .yaPague(let partidoId): return [["tipo": "yaPague", "partidoId": partidoId]]
+        case .urgente(let partidoId): return [["tipo": "urgente", "partidoId": partidoId]]
+        // Si se liberó un lugar guardado, puede entrar el primero de la lista de espera.
+        case .guardados(let partidoId, _, let liberado): return liberado.isEmpty ? [] : [["tipo": "lugarLibre", "partidoId": partidoId, "posicion": liberado]]
         default: return []
         }
     }
@@ -295,6 +324,8 @@ enum Cambio {
         escuchar(solicitudes.whereField("jugadorId", isEqualTo: uid), conConexion: false) { .misPedidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
         // Pedidos para mis partidos.
         escuchar(solicitudes.whereField("organizadorId", isEqualTo: uid), conConexion: false) { .pedidosRecibidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
+        // Los que se anotaron por el link en mis partidos, sin tener la app.
+        escuchar(anotadosWeb.whereField("organizadorId", isEqualTo: uid), conConexion: false) { .anotadosWeb($0.compactMap { Fichas.anotadoWeb($0.id, $0.datos) }) }
         // Torneos de los últimos 90 días en adelante.
         let hace90: Double = Date().timeIntervalSince1970 - 90.0 * 86400.0
         escuchar(torneos.whereField("fecha", isGreaterThan: hace90), conConexion: false) { .torneos($0.compactMap { Fichas.torneo($0.id, $0.datos) }) }
@@ -730,7 +761,7 @@ enum Cambio {
         case .edicion(let partido):
             let completo = Fichas.datos(partido)
             var cambios: [String: Any] = [:]
-            for clave in ["fecha", "direccion", "cupos", "precio", "nota", "nivel", "tipo", "alias", "esperaAutomatica"] { cambios[clave] = completo[clave] }
+            for clave in ["fecha", "direccion", "cupos", "precio", "nota", "nivel", "tipo", "alias", "esperaAutomatica", "fijo"] { cambios[clave] = completo[clave] }
             try await partidos.document(partido.id).updateData(cambios)
         case .falta(let falta):
             try await faltas.document(falta.id).setData(Fichas.datos(falta))
@@ -813,6 +844,19 @@ enum Cambio {
             break
         case .problema(let p):
             try await problemas.document(p.id).setData(Fichas.datos(p))
+        case .urgente(_):
+            // No hay nada que guardar: el servidor avisa y lo anota en el partido.
+            break
+        case .guardados(let partidoId, let guardados, _):
+            try await partidos.document(partidoId).updateData(["reservados": guardados])
+        case .anotadoWeb(let anotado, let guardados):
+            // Si se acepta, su lugar queda guardado; en los dos casos se borra el pedido.
+            let lote = base.batch()
+            if let guardados { lote.updateData(["reservados": guardados], forDocument: partidos.document(anotado.partidoId)) }
+            lote.deleteDocument(anotadosWeb.document(anotado.id))
+            try await lote.commit()
+        case .cortarFijo(let partidoId):
+            try await partidos.document(partidoId).updateData(["fijo": false])
         }
     }
 }
@@ -853,6 +897,14 @@ enum Fichas {
         }
         perfil.bloqueados = bloqueados.isEmpty ? nil : bloqueados
         return perfil
+    }
+
+    static func anotadoWeb(_ id: String, _ datos: [String: Any]) -> AnotadoWeb? {
+        guard let partidoId = datos["partidoId"] as? String, let organizadorId = datos["organizadorId"] as? String,
+              let nombre = datos["nombre"] as? String, !nombre.isEmpty,
+              let posicion = Posicion(rawValue: texto(datos["posicion"])) else { return nil }
+        return AnotadoWeb(id: id, partidoId: partidoId, organizadorId: organizadorId, nombre: nombre, posicion: posicion,
+                          fecha: Date(timeIntervalSince1970: numero(datos["fecha"]) ?? 0.0))
     }
 
     static func datos(_ p: Problema) -> [String: Any] {
@@ -988,7 +1040,7 @@ enum Fichas {
             "vsId": partido.vsId, "equipo": partido.equipo, "grupoId": partido.grupoId,
             "reservados": partido.reservados, "invitados": partido.invitados,
             "nivel": partido.nivel.rawValue, "tipo": partido.tipo.rawValue,
-            "alias": partido.alias, "esperaAutomatica": partido.esperaAutomatica
+            "alias": partido.alias, "esperaAutomatica": partido.esperaAutomatica, "fijo": partido.fijo
         ]
     }
 
@@ -1024,7 +1076,8 @@ enum Fichas {
             // Los partidos de antes no tienen nivel ni tipo: quedan como los más comunes.
             nivel: Nivel(rawValue: texto(datos["nivel"])) ?? .intermedio,
             tipo: TipoPartido(rawValue: texto(datos["tipo"])) ?? .abierto,
-            alias: texto(datos["alias"]), esperaAutomatica: datos["esperaAutomatica"] as? Bool ?? false
+            alias: texto(datos["alias"]), esperaAutomatica: datos["esperaAutomatica"] as? Bool ?? false,
+            fijo: datos["fijo"] as? Bool ?? false, urgente: numero(datos["urgente"]) ?? 0.0
         )
     }
 

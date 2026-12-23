@@ -213,14 +213,14 @@ El proyecto también es para aprender Swift, así que el código está comentado
 La app está en beta. Estas son las ideas para más adelante:
 
 - [ ] iPhone: avisos y App Store (necesitan la cuenta paga de Apple)
-- [ ] Salir de la beta en Google Play
-- [ ] Aviso de "falta uno" a los que juegan cerca
-- [ ] Partido fijo de todas las semanas, que se arma solo
-- [ ] Confirmar desde el link, sin tener la app
-- [ ] Agregar el partido al calendario
+- [ ] Salir de la beta en Google Play: firma definitiva, página para pedir que te borren la cuenta y política de privacidad con un mail de contacto
 - [ ] Un dominio propio para los links
+- [ ] Partidos privados y de grupo más protegidos en las reglas (hoy se esconden en la app)
+- [ ] "Estoy libre", calificar puntualidad y fair play, rachas y resumen del año
 
-Ya están: avisos en Android, links que abren el partido, entrar con Google, nivel de cada partido, historial con resultados validados y lista de espera automática.
+Ya están: avisos en Android, links que abren el partido, entrar con Google, nivel de cada partido, historial con resultados validados, lista de espera automática, aviso de "falta uno cerca", partido fijo de todas las semanas, anotarse desde el link sin la app y agregar al calendario.
+
+Si probás la beta, en [PROBAR.md](PROBAR.md) está la lista de qué mirar.
 
 ¿Encontraste un error o se te ocurre algo? [Contalo en un issue](https://github.com/UCH4/One-/issues).
 

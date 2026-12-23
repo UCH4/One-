@@ -64,6 +64,10 @@ import Observation
     // Ranking de partidos jugados. Se carga al abrirlo.
     private(set) var ranking: [Puntaje] = []
     private(set) var cargandoRanking: Bool = false
+    /// Gente sin la app que se anotó por el link en mis partidos.
+    private(set) var anotadosWeb: [AnotadoWeb] = []
+    /// Partidos en los que ya pedí ayuda a los de la zona, mientras el servidor lo anota en el partido.
+    private(set) var urgentesPedidos: Set<String> = []
 
     // true si usa Firebase.
     var conCuenta: Bool { nube != nil }
@@ -97,8 +101,11 @@ import Observation
             datos.perfil.tester = true
             nube.enviar(.perfil(datos.perfil))
         }
-        // Avisos push de este teléfono (por ahora, solo Android).
-        Task { @MainActor in await nube.registrarNotificaciones() }
+        // Avisos push de este teléfono (por ahora, solo Android) y, si lo activó, los de "falta uno cerca".
+        Task { @MainActor in
+            await nube.registrarNotificaciones()
+            self.actualizarCerca()
+        }
         // Los perfiles de antes no tienen código de amigo: se les crea uno.
         if perfil.codigo.isEmpty {
             datos.perfil.codigo = Tienda.nuevoCodigo()
@@ -121,6 +128,7 @@ import Observation
     /// Este teléfono deja de recibir avisos de la cuenta.
     func olvidarTelefono() async {
         await nube?.olvidarTelefono()
+        await olvidarCerca()
     }
 
     func desconectar() {
@@ -175,6 +183,8 @@ import Observation
             mensajesPorGrupo[grupoId] = mensajes
         case .ideas(let lista):
             ideas = lista
+        case .anotadosWeb(let lista):
+            anotadosWeb = lista
         }
     }
 
@@ -507,6 +517,7 @@ import Observation
             aviso = Moderacion.aviso
             return
         }
+        let otraZona = nuevo.punto != perfil.punto
         // Si cambió de zona, el mapa vuelve a la nueva.
         if nuevo.punto != perfil.punto { filtros.lugar = nil }
         // Otra zona u otro radio: escucha los partidos de la zona nueva.
@@ -518,6 +529,8 @@ import Observation
         datos.perfil = nuevo
         // ...y después los guarda.
         guardar(.perfil(nuevo))
+        // Los avisos de "falta uno cerca" pasan a la zona nueva.
+        if otraZona { actualizarCerca() }
     }
 
     // Elige o saca un puesto.
@@ -529,7 +542,7 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool) -> Bool {
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool, fijo: Bool) -> Bool {
         guard puedeCambiar() else { return false }
         // El alias se copia tal cual para pagar: sin espacios.
         let aliasLimpio = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
@@ -540,7 +553,9 @@ import Observation
             aviso = Moderacion.aviso
             return false
         }
-        for semana in 0..<max(1, min(4, semanas)) {
+        // Un partido fijo se crea de a uno: el servidor arma el de cada semana siguiente.
+        let repeticiones = fijo && !esVs ? 1 : max(1, min(4, semanas))
+        for semana in 0..<repeticiones {
             if esVs {
                 // Dos partidos enlazados: yo juego en el primero, si juego.
                 let dia = fecha.addingTimeInterval(Double(semana) * 7.0 * 86400.0)
@@ -582,19 +597,24 @@ import Observation
                 precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
                 puestoOrganizador: puesto?.rawValue ?? "", privado: privado, grupoId: grupoId,
                 reservados: reservados, invitados: invitados,
-                nivel: nivel, tipo: tipo, alias: aliasLimpio, esperaAutomatica: esperaAutomatica
+                nivel: nivel, tipo: tipo, alias: aliasLimpio, esperaAutomatica: esperaAutomatica, fijo: fijo
             )
             datos.partidos.append(partido)
             guardar(.partido(partido))
         }
-        Metricas.evento("partido_creado", ["formato": "\(formato.rawValue)", "nivel": nivel.rawValue, "tipo": tipo.rawValue, "vs": esVs ? "si" : "no"])
+        Metricas.evento("partido_creado", ["formato": "\(formato.rawValue)", "nivel": nivel.rawValue, "tipo": tipo.rawValue, "vs": esVs ? "si" : "no", "fijo": fijo && !esVs ? "si" : "no"])
         return true
     }
 
     // Cancela un partido, solo si es mío.
-    func cancelar(_ partidoId: String) {
+    /// cortarFijo: en un partido fijo, además deja de armarse solo cada semana.
+    func cancelar(_ partidoId: String, cortarFijo: Bool = false) {
         guard puedeCambiar() else { return }
         guard let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
+        if cortarFijo && datos.partidos[indice].fijo {
+            datos.partidos[indice].fijo = false
+            guardar(.cortarFijo(partidoId))
+        }
         // No se borra: quienes se sumaron tienen que ver que se canceló.
         datos.partidos[indice].cancelado = true
         guardar(.cancelacion(partidoId))
@@ -1028,7 +1048,9 @@ import Observation
 
     /// Pide los perfiles de los aceptados que todavía no se trajeron.
     func traerJugadoresDe(_ partido: Partido) {
-        for id in partido.aceptados.keys where id != perfil.id && !jugadoresPedidos.contains(id) {
+        // Los que juegan y los que tienen el lugar guardado (menos los que no tienen la app).
+        let ids: [String] = Array(partido.aceptados.keys) + partido.reservados.keys.filter { !$0.hasPrefix("ext:") }
+        for id in ids where id != perfil.id && !jugadoresPedidos.contains(id) {
             jugadoresPedidos.insert(id)
             nube?.traerJugador(id)
         }
@@ -1050,7 +1072,7 @@ import Observation
     }
 
     /// Cambia fecha, cancha, cupos, precio o nota. No deja bajar un puesto por debajo de los ya aceptados.
-    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String, nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool) -> Bool {
+    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String, nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool, fijo: Bool) -> Bool {
         guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return false }
         let limpia = String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
         let notaLimpia = String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
@@ -1079,6 +1101,8 @@ import Observation
         datos.partidos[indice].tipo = tipo
         datos.partidos[indice].alias = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
         datos.partidos[indice].esperaAutomatica = esperaAutomatica
+        // Un vs no puede ser fijo: son dos partidos enlazados.
+        datos.partidos[indice].fijo = fijo && !datos.partidos[indice].esVs
         guardar(.edicion(datos.partidos[indice]))
         // En un vs, el rival juega en la misma cancha y a la misma hora.
         let rivalId = datos.partidos[indice].vsId
@@ -1104,6 +1128,130 @@ import Observation
         // El enlace abre One en este partido; si no la tienen, lleva a bajarla.
         texto += "\n\nSumate desde One: \(Tienda.paginaPartido)\(partido.id)"
         return texto
+    }
+
+    // MARK: Partido fijo, repetir y lugares guardados
+
+    /// La misma hora una semana después o, si eso ya pasó, la primera semana que todavía no llegó.
+    func proximaSemana(_ partido: Partido, desde ahora: Date = Date()) -> Date {
+        var fecha = partido.fecha.addingTimeInterval(7.0 * 86400.0)
+        while fecha < ahora.addingTimeInterval(3600.0) { fecha = fecha.addingTimeInterval(7.0 * 86400.0) }
+        return fecha
+    }
+
+    /// Los lugares guardados para repetir un partido: los que ya los tenían y los que jugaron (menos quien organiza).
+    static func guardadosParaRepetir(_ partido: Partido) -> [String: String] {
+        var guardados: [String: String] = partido.reservados
+        for (id, puesto) in partido.aceptados {
+            if id != partido.organizadorId { guardados[id] = puesto }
+        }
+        // Las reglas aceptan hasta 22.
+        if guardados.count > 22 {
+            var recortados: [String: String] = [:]
+            for id in guardados.keys.sorted().prefix(22) { recortados[id] = guardados[id] }
+            return recortados
+        }
+        return guardados
+    }
+
+    /// Arma el mismo partido otra semana, con lugar guardado para los que jugaron. Devuelve el id del nuevo.
+    @discardableResult func repetir(_ partidoId: String) -> String? {
+        guard puedeCambiar(), let viejo = partido(partidoId), esMio(viejo), !viejo.esVs else { return nil }
+        let nuevo = Partido(
+            id: UUID().uuidString, formato: viejo.formato, direccion: viejo.direccion, zona: viejo.zona, lugar: viejo.lugar,
+            fecha: proximaSemana(viejo), organizadorId: perfil.id, organizadorNombre: perfil.nombre,
+            cupos: viejo.cupos, aceptados: [:], cancelado: false, precio: viejo.precio, nota: viejo.nota,
+            puestoOrganizador: viejo.puestoOrganizador, privado: viejo.privado, grupoId: viejo.grupoId,
+            reservados: Tienda.guardadosParaRepetir(viejo), invitados: [:],
+            nivel: viejo.nivel, tipo: viejo.tipo, alias: viejo.alias, esperaAutomatica: viejo.esperaAutomatica
+        )
+        datos.partidos.append(nuevo)
+        guardar(.partido(nuevo))
+        Metricas.evento("partido_repetido", ["formato": "\(viejo.formato.rawValue)"])
+        return nuevo.id
+    }
+
+    /// Quien organiza libera un lugar guardado que nadie confirmó (por ejemplo, uno del partido fijo que esta semana no viene).
+    func liberarGuardado(_ partidoId: String, _ id: String) {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]),
+              let puesto = datos.partidos[indice].reservados[id], datos.partidos[indice].aceptados[id] == nil else { return }
+        var guardados = datos.partidos[indice].reservados
+        guardados.removeValue(forKey: id)
+        datos.partidos[indice].reservados = guardados
+        guardar(.guardados(partidoId, guardados, puesto))
+    }
+
+    /// Los que se anotaron por el link en un partido mío, del primero al último.
+    func anotadosWeb(de partidoId: String) -> [AnotadoWeb] {
+        anotadosWeb.filter { $0.partidoId == partidoId }.sorted { $0.fecha < $1.fecha }
+    }
+
+    /// Acepta (queda con su lugar guardado, como un amigo sin la app) o no a alguien que se anotó por el link.
+    func responderAnotado(_ anotado: AnotadoWeb, aceptar: Bool) {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == anotado.partidoId }), esMio(datos.partidos[indice]) else { return }
+        guard aceptar else {
+            anotadosWeb = anotadosWeb.filter { $0.id != anotado.id }
+            guardar(.anotadoWeb(anotado, nil))
+            return
+        }
+        let partido = datos.partidos[indice]
+        let clave = "ext:\(anotado.nombre)"
+        if partido.reservados[clave] == nil {
+            // Si se llenó mientras tanto, queda el pedido: puede sumar un lugar y aceptarlo después.
+            guard libres(partido, anotado.posicion) > 0 else {
+                aviso = "Ya no queda lugar de \(anotado.posicion.nombre.lowercased()). Sumá uno en Editar partido y aceptalo."
+                return
+            }
+            guard partido.reservados.count < 22 else {
+                aviso = "Ya hay muchos lugares guardados en este partido."
+                return
+            }
+        }
+        var guardados = partido.reservados
+        guardados[clave] = anotado.posicion.rawValue
+        datos.partidos[indice].reservados = guardados
+        anotadosWeb = anotadosWeb.filter { $0.id != anotado.id }
+        guardar(.anotadoWeb(anotado, guardados))
+    }
+
+    // MARK: Falta uno cerca
+
+    /// Quien organiza puede pedir ayuda a los de la zona: falta gente, empieza en menos de 3 días y es abierto a todos.
+    func puedeAvisarUrgente(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        let horas = partido.horasParaEmpezar(ahora)
+        return !esVisitante && esMio(partido) && !partido.cancelado && !partido.privado && partido.grupoId.isEmpty
+            && horas > 0 && horas < 72 && lugaresLibres(partido) > 0
+    }
+
+    /// Ya pidió ayuda: lo anota el servidor en el partido y, mientras tanto, lo recuerda la app.
+    func yaAvisoUrgente(_ partido: Partido) -> Bool {
+        partido.urgente > 0 || urgentesPedidos.contains(partido.id)
+    }
+
+    /// Les avisa a los jugadores de la zona que falta gente. Una sola vez por partido.
+    func avisarUrgente(_ partidoId: String) {
+        guard puedeCambiar(), let partido = partido(partidoId), puedeAvisarUrgente(partido), !yaAvisoUrgente(partido) else { return }
+        urgentesPedidos.insert(partidoId)
+        guardar(.urgente(partidoId))
+        Metricas.evento("aviso_urgente", ["formato": "\(partido.formato.rawValue)"])
+    }
+
+    /// Anota o saca este teléfono de los avisos de su zona, según lo que eligió en Configurar.
+    /// Se llama al entrar, al cambiar de zona y al prenderlo o apagarlo.
+    func actualizarCerca() {
+        guard let nube, !esVisitante else { return }
+        let antes = Cerca.anotados
+        let nuevos = Cerca.activado ? Cerca.temas(perfil.punto) : [String]()
+        Cerca.anotados = nuevos
+        Task { @MainActor in await nube.anotarCerca(nuevos, antes: antes) }
+    }
+
+    /// Al cerrar sesión, este teléfono deja de recibir los avisos de la zona.
+    func olvidarCerca() async {
+        let antes = Cerca.anotados
+        guard !antes.isEmpty else { return }
+        Cerca.anotados = []
+        await nube?.anotarCerca([String](), antes: antes)
     }
 
     // MARK: Faltas y reputación
@@ -1669,7 +1817,13 @@ import Observation
         (mensajesPorAmigo[amigoId] ?? []).sorted { $0.fecha < $1.fecha }
     }
 
-    func nombreAmigo(_ id: String) -> String { perfil.amigos?[id] ?? "Amigo" }
+    func nombreAmigo(_ id: String) -> String {
+        if let nombre = perfil.amigos?[id] { return nombre }
+        // Los del partido fijo o de un partido repetido pueden no ser amigos: el nombre sale de su perfil o de su pedido.
+        if let jugador = jugador(id), !jugador.nombre.isEmpty { return jugador.nombre }
+        if let pedido = datos.solicitudes.first(where: { $0.jugadorId == id }), !pedido.jugadorNombre.isEmpty { return pedido.jugadorNombre }
+        return "Amigo"
+    }
 
     /// Solo entre amigos, y nunca con alguien bloqueado.
     func enviarAmigo(_ texto: String, a amigoId: String) {

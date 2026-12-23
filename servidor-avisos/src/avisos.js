@@ -23,6 +23,27 @@ export function cuando(segundos) {
 }
 
 const corto = (texto, largo) => (texto.length > largo ? texto.slice(0, largo - 1) + '…' : texto);
+
+/// Puestos que todavía faltan: los pedidos menos los ocupados y los guardados para amigos.
+/// clave es el nombre interno del puesto ("arquero") y puesto, el que se lee ("arquero", "volante central").
+export function faltantes(p) {
+  const lista = [];
+  const ocupados = {};
+  for (const puesto of Object.values(p.aceptados ?? {})) ocupados[puesto] = (ocupados[puesto] ?? 0) + 1;
+  for (const [id, puesto] of Object.entries(p.reservados ?? {})) {
+    if (!(p.aceptados ?? {})[id]) ocupados[puesto] = (ocupados[puesto] ?? 0) + 1;
+  }
+  for (const [puesto, cantidad] of Object.entries(p.cupos ?? {})) {
+    const libres = Number(cantidad) - (ocupados[puesto] ?? 0);
+    if (libres > 0) lista.push({ clave: puesto, puesto: POSICIONES[puesto] ?? puesto, libres });
+  }
+  return lista;
+}
+
+// "Falta uno cerca": el mapa se divide en casillas de unos 5 km y cada teléfono que lo activa se anota en la suya
+// y en las 8 de alrededor. Tiene que dar lo mismo que Cerca.swift en la app.
+export const PASO_CERCA = 0.05;
+export const temaCerca = (latitud, longitud) => `cerca_${Math.floor((latitud + 90) / PASO_CERCA)}_${Math.floor((longitud + 180) / PASO_CERCA)}`;
 // Todos los del partido menos quien hizo el cambio.
 const delPartido = (partido, menos) => [partido.organizadorId, ...Object.keys(partido.aceptados ?? {})].filter((id) => id && id !== menos);
 
@@ -171,6 +192,26 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
         titulo: `${s?.jugadorNombre ?? 'Alguien'} dice que ya te pagó`,
         texto: `$${p.precio} de ${p.direccion}. Entrá al partido para marcarlo.`,
         unaVez: `pago-${evento.partidoId}-${uid}`,
+        partidoId: evento.partidoId,
+      };
+    }
+    case 'urgente': {
+      // "Falta gente": quien organiza les avisa a los jugadores de la zona que lo activaron. Una sola vez por partido:
+      // el servidor lo anota en el partido (urgente) antes de mandarlo.
+      if (!idValido(evento.partidoId)) return null;
+      const p = await leer(`one_partidos/${evento.partidoId}`);
+      if (!p || p.organizadorId !== uid || p.cancelado || p.privado || p.grupoId || p.urgente) return null;
+      // Para los que empiezan en menos de 3 días.
+      if (!(p.fecha > ahora) || p.fecha > ahora + 72 * 3600) return null;
+      if (typeof p.latitud !== 'number' || typeof p.longitud !== 'number') return null;
+      const faltan = faltantes(p);
+      const total = faltan.reduce((n, f) => n + f.libres, 0);
+      if (total === 0) return null;
+      return {
+        tema: temaCerca(p.latitud, p.longitud),
+        marcarUrgente: evento.partidoId,
+        titulo: total === 1 ? `Falta 1 ${faltan[0].puesto} cerca` : `Faltan ${total} jugadores cerca`,
+        texto: `Fútbol ${p.formato} en ${p.direccion}, ${cuando(p.fecha)}. Tocá para pedir tu lugar.`,
         partidoId: evento.partidoId,
       };
     }

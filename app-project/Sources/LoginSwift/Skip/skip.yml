@@ -6,8 +6,9 @@ build:
   contents:
     - block: 'dependencies'
       contents:
-        # Mapa de Android: MapLibre con el estilo de OpenFreeMap, sin clave de API
-        - 'implementation("org.maplibre.gl:android-sdk:13.8.1")'
+        # Mapa de Android: MapLibre con el estilo de OpenFreeMap, sin clave de API.
+        # La versión con OpenGL anda en todos los teléfonos; la común usa Vulkan y se cierra en los que no lo tienen.
+        - 'implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")'
         # Entrar con Google en Android: Credential Manager
         - 'implementation("androidx.credentials:credentials:1.5.0")'
         - 'implementation("androidx.credentials:credentials-play-services-auth:1.5.0")'

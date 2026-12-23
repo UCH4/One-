@@ -11,6 +11,11 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
+        LoNuevo(version: 20, icono: "calendar", titulo: "Partido fijo", texto: "El de todas las semanas: cuando termina, se arma solo el siguiente y los que jugaron tienen su lugar guardado."),
+        LoNuevo(version: 20, icono: "bell.fill", titulo: "Falta uno cerca", texto: "Prendelo en Configurar y te avisamos cuando a alguien de tu zona le falta un jugador. Si organizás, lo pedís con un toque."),
+        LoNuevo(version: 20, icono: "square.and.arrow.up", titulo: "Anotarse sin la app", texto: "Desde el link del partido, los que no tienen One se anotan con su nombre. Vos los aceptás."),
+        LoNuevo(version: 20, icono: "calendar", titulo: "Agregar al calendario", texto: "En el partido, un toque y queda agendado."),
+        LoNuevo(version: 20, icono: "checkmark.circle.fill", titulo: "Repetir un partido", texto: "El mismo partido otra semana con los que jugaron, en un toque. Y si alguien no viene, liberás su lugar."),
         LoNuevo(version: 19, icono: "person.2.fill", titulo: "Lista de espera automática", texto: "Si alguien se baja, entra solo el primero que esperaba y le avisamos. Se prende al crear el partido."),
         LoNuevo(version: 19, icono: "map.fill", titulo: "Nivel y quiénes juegan", texto: "Cada partido dice si es tranqui, intermedio o competitivo, y si es femenino o mixto. Filtralo en el mapa."),
         LoNuevo(version: 19, icono: "checkmark.circle.fill", titulo: "Alias para pagar", texto: "Quien organiza pone su alias: lo copiás con un toque y le avisás que ya pagaste."),

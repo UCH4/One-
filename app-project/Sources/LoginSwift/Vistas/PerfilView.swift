@@ -142,6 +142,7 @@ struct AjustesView: View {
     @State private var confirmarReinicio: Bool = false
     @State private var elegirZona: Bool = false
     @State private var recordatorios: Bool = Recordatorios.activados
+    @State private var cerca: Bool = Cerca.activado
     // Ventana para borrar la cuenta abierta.
     @State private var borrarCuenta: Bool = false
     // Ventana para contar un problema de la app.
@@ -212,6 +213,19 @@ struct AjustesView: View {
                     tienda.agendarRecordatorios(forzar: true)
                 }))
                 .tint(Tema.lima)
+                // Avisos push de la zona: por ahora solo en Android.
+                if Cerca.disponible {
+                    Toggle("Avisarme si falta uno cerca", isOn: Binding(get: { cerca }, set: {
+                        cerca = $0
+                        Cerca.activado = $0
+                        Cerca.preguntado = true
+                        tienda.actualizarCerca()
+                    }))
+                    .tint(Tema.lima)
+                    Text("Te llega cuando a alguien de tu zona le falta un jugador. Como mucho, un aviso por partido.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                }
             }
             .listRowBackground(Tema.panel)
             Section("Cómo llegar") {

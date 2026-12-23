@@ -8,8 +8,13 @@
 
 import { armarAviso } from './avisos.js';
 import { paginaInvitacion } from './invitar.js';
-import { paginaPartido } from './partido.js';
+import { paginaPartido, paginaAnotado, calendarioPartido } from './partido.js';
 import { avanzarEspera } from './espera.js';
+import { anotarDesdeLink } from './web.js';
+import { siguienteFijo, avisosDelFijo } from './fijo.js';
+import { valor, campos } from './valores.js';
+
+export { valor, campos };
 
 export default {
   async fetch(pedido, entorno) {
@@ -30,10 +35,18 @@ export default {
     if (pedido.method === 'GET' && (camino === '/bajar' || camino === '/beta') && entorno.DESCARGA_ANDROID) {
       return Response.redirect(entorno.DESCARGA_ANDROID, 302);
     }
-    // Enlace de un partido para compartir por WhatsApp.
-    if (pedido.method === 'GET' && camino.startsWith('/p/')) {
-      const id = decodeURIComponent(camino.slice(3));
-      if (!/^[A-Za-z0-9_-]{1,160}$/.test(id)) return new Response('No existe', { status: 404 });
+    // Enlace de un partido para compartir por WhatsApp: /p/ID, su calendario (/p/ID.ics)
+    // y el formulario para anotarse sin la app (/p/ID/voy).
+    if (camino.startsWith('/p/')) {
+      const partes = camino.match(/^\/p\/([A-Za-z0-9_-]{1,160})(\.ics|\/voy)?$/);
+      if (!partes) return new Response('No existe', { status: 404 });
+      const [, id, extra] = partes;
+      if (extra === '/voy') {
+        if (pedido.method !== 'POST') return Response.redirect(new URL(`/p/${id}`, pedido.url).toString(), 303);
+        return anotarse(pedido, entorno, id);
+      }
+      if (pedido.method !== 'GET') return new Response('No existe', { status: 404 });
+      if (extra === '.ics') return calendario(pedido, entorno, id);
       // La página se guarda un minuto: muchas visitas al mismo link no leen la base cada vez.
       const guardada = await caches.default.match(pedido);
       if (guardada) return guardada;
@@ -80,12 +93,18 @@ export default {
           if (await caches.default.match(clave)) continue;
           await caches.default.put(clave, new Response('1', { headers: { 'Cache-Control': 'max-age=1800' } }));
         }
+        // "Falta uno cerca": un solo aviso al tema de la zona. Antes se anota en el partido, así sale una sola vez.
+        if (aviso.tema) {
+          if (aviso.marcarUrgente && !(await marcarUrgente(entorno.PROYECTO, acceso, aviso.marcarUrgente))) continue;
+          if (await enviar(entorno.PROYECTO, acceso, { topic: aviso.tema }, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
+          continue;
+        }
         for (const destino of aviso.para) {
           if (personas >= 15) break;
           personas++;
           const tokens = (await leer(`one_tokens/${destino}`))?.tokens ?? [];
           for (const token of tokens.slice(-2)) {
-            if (await enviar(entorno.PROYECTO, acceso, token, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
+            if (await enviar(entorno.PROYECTO, acceso, { token }, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
           }
         }
       }
@@ -95,7 +114,165 @@ export default {
       return new Response('Error', { status: 500 });
     }
   },
+
+  // Cada hora (ver wrangler.toml): arma la semana siguiente de los partidos fijos que ya se jugaron.
+  async scheduled(_evento, entorno, contexto) {
+    contexto.waitUntil(armarFijos(entorno).catch((error) => console.error('Fallaron los partidos fijos', error)));
+  },
 };
+
+// ---------- Página del partido: calendario y anotarse sin la app ----------
+
+async function calendario(pedido, entorno, id) {
+  const guardada = await caches.default.match(pedido);
+  if (guardada) return guardada;
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const partido = await leerDocumento(entorno.PROYECTO, acceso, `one_partidos/${id}`);
+  const enlace = new URL(`/p/${id}`, pedido.url).toString();
+  const texto = calendarioPartido(id, partido, enlace);
+  if (!texto) return new Response('Este partido no está disponible', { status: 404 });
+  const respuesta = new Response(texto, { headers: {
+    'Content-Type': 'text/calendar; charset=utf-8',
+    'Content-Disposition': 'inline; filename="partido-one.ics"',
+    'Cache-Control': 'public, max-age=300',
+  } });
+  await caches.default.put(pedido, respuesta.clone());
+  return respuesta;
+}
+
+// Un resumen de la IP: sirve para frenar a quien se anota muchas veces, sin guardar la IP.
+async function huella(texto) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`one-web:${texto}`));
+  return [...new Uint8Array(bytes)].slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function anotarse(pedido, entorno, id) {
+  const descarga = entorno.DESCARGA_ANDROID ?? '';
+  let formulario;
+  try {
+    formulario = await pedido.formData();
+  } catch {
+    return paginaAnotado(id, { error: 'No entendimos el formulario. Volvé a intentarlo.' }, descarga);
+  }
+  // Como mucho 5 por hora desde la misma conexión (se anota en la caché de Cloudflare).
+  const clave = new Request(`https://avisos.one/web/${await huella(pedido.headers.get('CF-Connecting-IP') ?? '')}`);
+  const previa = await caches.default.match(clave);
+  const veces = previa ? Number(await previa.text()) || 0 : 0;
+  if (veces >= 5) return paginaAnotado(id, { error: 'Ya te anotaste varias veces. Probá en un rato.' }, descarga);
+  await caches.default.put(clave, new Response(String(veces + 1), { headers: { 'Cache-Control': 'max-age=3600' } }));
+  try {
+    const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+    const resultado = await anotarDesdeLink(id, { nombre: formulario.get('nombre'), puesto: formulario.get('puesto') }, {
+      leer: (camino) => leerDocumento(entorno.PROYECTO, acceso, camino),
+      contarAnotados: (partidoId) => contarAnotados(entorno.PROYECTO, acceso, partidoId),
+      crearAnotado: (docId, datos) => crearAnotado(entorno.PROYECTO, acceso, docId, datos),
+    }, Date.now() / 1000);
+    // A quien organiza le llega el aviso para aceptarlo.
+    if (resultado.aviso) {
+      const tokens = (await leerDocumento(entorno.PROYECTO, acceso, `one_tokens/${resultado.aviso.para[0]}`))?.tokens ?? [];
+      for (const token of tokens.slice(-2)) {
+        await enviar(entorno.PROYECTO, acceso, { token }, resultado.aviso.titulo, resultado.aviso.texto, resultado.aviso.partidoId);
+      }
+    }
+    return paginaAnotado(id, resultado, descarga);
+  } catch (error) {
+    console.error('Falló anotarse por el link', error);
+    return paginaAnotado(id, { error: 'Algo falló. Probá de nuevo en un rato.' }, descarga);
+  }
+}
+
+// ---------- Partidos fijos ----------
+
+async function armarFijos(entorno) {
+  const proyecto = entorno.PROYECTO;
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const ahora = Date.now() / 1000;
+  // Cloudflare gratis permite 50 pedidos a internet por corrida: se cuentan y lo que no entra queda para la próxima hora.
+  let quedan = 46;
+  const fijos = await partidosFijosTerminados(proyecto, acceso, ahora);
+  quedan -= 1;
+  const raiz = `projects/${proyecto}/databases/(default)/documents`;
+  for (const documento of fijos) {
+    if (quedan < 26) break;
+    const plan = siguienteFijo(documento.id, documento.campos, ahora);
+    if (!plan) continue;
+    // Las dos cosas juntas: el partido nuevo (si no existe) y el viejo deja de ser fijo (si nadie lo tocó mientras tanto).
+    const escrituras = [];
+    if (!plan.cortar) {
+      escrituras.push({ update: { name: `${raiz}/one_partidos/${plan.nuevoId}`, fields: plan.campos }, currentDocument: { exists: false } });
+    }
+    escrituras.push({
+      update: { name: `${raiz}/one_partidos/${documento.id}`, fields: { fijo: { booleanValue: false } } },
+      updateMask: { fieldPaths: ['fijo'] },
+      currentDocument: { updateTime: documento.actualizado },
+    });
+    const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}:commit`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: escrituras }),
+    });
+    quedan -= 1;
+    if (!r.ok) {
+      console.error('No se pudo armar el partido fijo', documento.id, r.status, await r.text());
+      continue;
+    }
+    if (plan.cortar) continue;
+    const avisos = avisosDelFijo(plan);
+    const tokens = await tokensDe(proyecto, acceso, [...new Set(avisos.flatMap((a) => a.para))]);
+    quedan -= 1;
+    for (const aviso of avisos) {
+      for (const uid of aviso.para) {
+        for (const token of (tokens[uid] ?? []).slice(-2)) {
+          if (quedan <= 0) break;
+          quedan -= 1;
+          await enviar(proyecto, acceso, { token }, aviso.titulo, aviso.texto, aviso.partidoId);
+        }
+      }
+    }
+  }
+}
+
+// Partidos fijos que ya terminaron (dos horas después de empezar), los más viejos primero.
+async function partidosFijosTerminados(proyecto, acceso, ahora) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'one_partidos' }],
+      where: { compositeFilter: { op: 'AND', filters: [
+        { fieldFilter: { field: { fieldPath: 'fijo' }, op: 'EQUAL', value: { booleanValue: true } } },
+        { fieldFilter: { field: { fieldPath: 'fecha' }, op: 'LESS_THAN', value: { doubleValue: ahora - 2 * 3600 } } },
+      ] } },
+      orderBy: [{ field: { fieldPath: 'fecha' }, direction: 'ASCENDING' }],
+      limit: 10,
+    } }),
+  });
+  if (!r.ok) {
+    console.error('No se pudieron buscar los partidos fijos', r.status, await r.text());
+    return [];
+  }
+  return (await r.json()).filter((x) => x.document).map((x) => ({
+    id: x.document.name.split('/').pop(), campos: x.document.fields ?? {}, actualizado: x.document.updateTime,
+  }));
+}
+
+// Los teléfonos de varias personas, en un solo pedido: uid -> tokens.
+async function tokensDe(proyecto, acceso, uids) {
+  const raiz = `projects/${proyecto}/databases/(default)/documents`;
+  const validos = uids.filter((uid) => /^[A-Za-z0-9_-]{1,128}$/.test(uid));
+  if (!validos.length) return {};
+  const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}:batchGet`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ documents: validos.map((uid) => `${raiz}/one_tokens/${uid}`) }),
+  });
+  if (!r.ok) return {};
+  const tokens = {};
+  for (const x of await r.json()) {
+    if (x.found) tokens[x.found.name.split('/').pop()] = campos(x.found.fields).tokens ?? [];
+  }
+  return tokens;
+}
 
 // ---------- Quién llama: token de Firebase Auth ----------
 
@@ -174,22 +351,6 @@ async function tokenDeGoogle(cuenta) {
 
 // ---------- Firestore por REST ----------
 
-// Firestore manda cada valor con su tipo: { stringValue: "x" }. Esto lo pasa a JavaScript común.
-export function valor(v) {
-  if (v === undefined || v === null) return null;
-  if ('stringValue' in v) return v.stringValue;
-  if ('integerValue' in v) return Number(v.integerValue);
-  if ('doubleValue' in v) return v.doubleValue;
-  if ('booleanValue' in v) return v.booleanValue;
-  if ('nullValue' in v) return null;
-  if ('timestampValue' in v) return v.timestampValue;
-  if ('arrayValue' in v) return (v.arrayValue.values ?? []).map(valor);
-  if ('mapValue' in v) return campos(v.mapValue.fields);
-  return null;
-}
-
-export const campos = (fields) => Object.fromEntries(Object.entries(fields ?? {}).map(([k, v]) => [k, valor(v)]));
-
 async function leerDocumento(proyecto, acceso, camino) {
   const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents/${camino}`, {
     headers: { Authorization: `Bearer ${acceso}` },
@@ -254,6 +415,64 @@ async function confirmar(proyecto, acceso, partidoId, actualizadoPartido, pedido
   return r.ok;
 }
 
+// Anota en el partido que ya se pidió ayuda a la zona, solo si nadie lo hizo antes y nadie lo tocó mientras tanto.
+async function marcarUrgente(proyecto, acceso, partidoId) {
+  const documento = await leerConHora(proyecto, acceso, `one_partidos/${partidoId}`);
+  if (!documento || documento.datos.urgente) return false;
+  const raiz = `projects/${proyecto}/databases/(default)/documents`;
+  const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}:commit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [{
+      update: { name: `${raiz}/one_partidos/${partidoId}`, fields: { urgente: { doubleValue: Date.now() / 1000 } } },
+      updateMask: { fieldPaths: ['urgente'] },
+      currentDocument: { updateTime: documento.actualizado },
+    }] }),
+  });
+  if (!r.ok) console.error('No se pudo anotar el aviso urgente', r.status, await r.text());
+  return r.ok;
+}
+
+// Cuántos se anotaron por el link en un partido y esperan respuesta (se cuentan hasta 10).
+async function contarAnotados(proyecto, acceso, partidoId) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'one_anotados_web' }],
+      where: { fieldFilter: { field: { fieldPath: 'partidoId' }, op: 'EQUAL', value: { stringValue: partidoId } } },
+      select: { fields: [{ fieldPath: '__name__' }] },
+      limit: 10,
+    } }),
+  });
+  if (!r.ok) throw new Error(`Firestore ${r.status}`);
+  return (await r.json()).filter((x) => x.document).length;
+}
+
+// Guarda a quien se anotó por el link. false si ya estaba anotado con ese nombre.
+async function crearAnotado(proyecto, acceso, docId, datos) {
+  if (!/^[A-Za-z0-9_-]{1,200}$/.test(docId)) return false;
+  const raiz = `projects/${proyecto}/databases/(default)/documents`;
+  const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}:commit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [{
+      update: { name: `${raiz}/one_anotados_web/${docId}`, fields: {
+        partidoId: { stringValue: datos.partidoId },
+        organizadorId: { stringValue: datos.organizadorId },
+        nombre: { stringValue: datos.nombre },
+        posicion: { stringValue: datos.posicion },
+        fecha: { doubleValue: datos.fecha },
+      } },
+      currentDocument: { exists: false },
+    }] }),
+  });
+  if (r.ok) return true;
+  // Ya existía: la misma persona se anotó dos veces.
+  if (r.status === 409 || r.status === 400) return false;
+  throw new Error(`Firestore ${r.status}`);
+}
+
 // Ids de los documentos de una colección (hasta 300).
 async function listarDocumentos(proyecto, acceso, camino) {
   const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents/${camino}?pageSize=300&mask.fieldPaths=nombre`, {
@@ -265,13 +484,15 @@ async function listarDocumentos(proyecto, acceso, camino) {
 
 // ---------- Mandar la notificación ----------
 
-async function enviar(proyecto, acceso, token, titulo, texto, partidoId) {
+// destino: { token } para un teléfono, o { topic } para todos los anotados en una zona ("falta uno cerca").
+async function enviar(proyecto, acceso, destino, titulo, texto, partidoId) {
+  if (destino.topic && !/^cerca_\d{1,5}_\d{1,5}$/.test(destino.topic)) return false;
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${proyecto}/messages:send`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
     // Canal "avisos" de importancia alta (lo crea la app): suena, vibra y se ve con la pantalla bloqueada.
     // Si el aviso es de un partido, lleva su id: al tocarlo, la app abre ese partido.
-    body: JSON.stringify({ message: { token, notification: { title: titulo, body: texto }, ...(partidoId ? { data: { partidoId } } : {}), android: {
+    body: JSON.stringify({ message: { ...destino, notification: { title: titulo, body: texto }, ...(partidoId ? { data: { partidoId } } : {}), android: {
       priority: 'high',
       notification: { channel_id: 'avisos', default_sound: true, default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH', visibility: 'PUBLIC' },
     } } }),

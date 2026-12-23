@@ -66,6 +66,8 @@ struct ReservadosView: View {
     let partido: Partido
     @Environment(Tienda.self) var tienda
 
+    private var puedeLiberar: Bool { tienda.esMio(partido) && !partido.cancelado && partido.fecha > Date() }
+
     var body: some View {
         let pendientes = partido.reservados.keys.sorted().filter { partido.aceptados[$0] == nil }
         if !pendientes.isEmpty {
@@ -76,10 +78,18 @@ struct ReservadosView: View {
                         Text(id.hasPrefix("ext:") || tienda.esMio(partido) ? SumarJugadoresView.nombre(id, tienda: tienda) : "Amigo de \(partido.organizadorNombre)")
                         Spacer()
                         Text(Posicion(rawValue: partido.reservados[id] ?? "")?.nombre ?? "").font(.footnote).foregroundStyle(Tema.tenue)
+                        // Quien organiza libera el lugar de alguien que no viene: lo puede tomar otro.
+                        if puedeLiberar {
+                            Button("Liberar") { tienda.liberarGuardado(partido.id, id) }
+                                .font(.footnote)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Tema.lima)
+                                .frame(minWidth: 44, minHeight: 36)
+                        }
                     }
                     .frame(minHeight: 36)
                 }
-                Text("Falta que confirmen. Si no tienen la app, el lugar igual queda guardado.").font(.footnote).foregroundStyle(Tema.tenue)
+                Text(puedeLiberar ? "Falta que confirmen. Si alguien no viene, liberá su lugar y lo puede tomar otro." : "Falta que confirmen. Si no tienen la app, el lugar igual queda guardado.").font(.footnote).foregroundStyle(Tema.tenue)
             }
         }
     }
@@ -460,6 +470,83 @@ struct SumarseSinCuentaView: View {
                     .foregroundStyle(Tema.tenue)
                 BotonPrincipal(texto: "Crear cuenta y sumarme") { sesion.crearCuentaDesdeVisitante(partido: partido.id) }
             }
+        }
+    }
+}
+
+/// "Falta gente": quien organiza les avisa a los jugadores de la zona que activaron el aviso. Una vez por partido.
+struct UrgenteView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    @State private var confirmar: Bool = false
+
+    var body: some View {
+        if tienda.puedeAvisarUrgente(partido) {
+            VStack(alignment: .leading, spacing: 8) {
+                if tienda.yaAvisoUrgente(partido) {
+                    HStack(spacing: 10) {
+                        Icono(nombre: "bell.fill", tamano: 20.0, color: Tema.lima)
+                        Text("Ya les avisamos a los de la zona").fontWeight(.semibold)
+                    }
+                    Text("Les llegó a los jugadores cerca de la cancha que tienen prendido el aviso. Se puede una vez por partido.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                } else {
+                    Text("¿Te falta gente?").font(.headline)
+                    Text("Avisales a los jugadores que están cerca de la cancha. Les llega a los que lo activaron, una sola vez por partido.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                    BotonSecundario(texto: "Avisar a los de la zona") { confirmar = true }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .confirmationDialog("¿Avisar a los de la zona?", isPresented: $confirmar, titleVisibility: .visible) {
+                Button("Avisar ahora") { tienda.avisarUrgente(partido.id) }
+                Button("Volver", role: .cancel) { }
+            } message: {
+                Text("Les llega qué puesto falta, el día y la cancha. Se puede una sola vez por partido.")
+            }
+        }
+    }
+}
+
+/// Los que se anotaron por el link del partido sin tener la app. Quien organiza los acepta (queda su lugar guardado) o no.
+struct AnotadosWebView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        let lista = tienda.anotadosWeb(de: partido.id)
+        if tienda.esMio(partido) && !partido.cancelado && !lista.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Se anotaron por el link").font(.headline)
+                ForEach(lista) { anotado in
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(anotado.nombre).fontWeight(.semibold)
+                            Text(anotado.posicion.nombre).font(.footnote).foregroundStyle(Tema.tenue)
+                        }
+                        Spacer()
+                        Button("No") { tienda.responderAnotado(anotado, aceptar: false) }
+                            .foregroundStyle(Tema.tenue)
+                            .frame(minWidth: 44, minHeight: 44)
+                        Button("Aceptar") { tienda.responderAnotado(anotado, aceptar: true) }
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Tema.lima)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                }
+                Text("No tienen la app: si los aceptás, su lugar queda guardado con su nombre.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
         }
     }
 }
