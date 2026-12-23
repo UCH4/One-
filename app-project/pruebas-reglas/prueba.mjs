@@ -108,6 +108,8 @@ const partido = { formato: 5, direccion: 'Cancha', zona: 'Palermo', latitud: -34
   await t('crear partido privado jugando de arquero', si(setDoc(doc(ana, 'one_partidos/pp'), { ...partido, privado: true, puestoOrganizador: 'arquero' })));
   await t('privado: amigo pide lugar', si(setDoc(doc(beto, 'one_solicitudes/pp_beto'), pedidoPP('beto'))));
   await t('privado: no amigo no pide', no(setDoc(doc(caro, 'one_solicitudes/pp_caro'), pedidoPP('caro'))));
+  await t('crear partido vs', si(setDoc(doc(ana, 'one_partidos/vs1'), { ...partido, vsId: 'vs2', equipo: 'Los Pibes' })));
+  await t('nombre de equipo muy largo', no(setDoc(doc(ana, 'one_partidos/vs3'), { ...partido, vsId: 'vs4', equipo: 'x'.repeat(31) })));
   await t('privado tiene que ser sí o no', no(setDoc(doc(ana, 'one_partidos/pp2'), { ...partido, privado: 'si' })));
 }
 await t('crear partido', si(setDoc(doc(ana, 'one_partidos/p'), partido)));

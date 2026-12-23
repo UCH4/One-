@@ -789,7 +789,8 @@ enum Fichas {
             "organizadorId": partido.organizadorId, "organizadorNombre": partido.organizadorNombre,
             "cupos": cupos, "aceptados": partido.aceptados, "cancelado": partido.cancelado,
             "precio": partido.precio, "nota": partido.nota,
-            "puestoOrganizador": partido.puestoOrganizador, "privado": partido.privado
+            "puestoOrganizador": partido.puestoOrganizador, "privado": partido.privado,
+            "vsId": partido.vsId, "equipo": partido.equipo
         ]
     }
 
@@ -818,7 +819,8 @@ enum Fichas {
             organizadorId: organizadorId, organizadorNombre: texto(datos["organizadorNombre"]),
             cupos: cupos, aceptados: aceptados, cancelado: datos["cancelado"] as? Bool ?? false,
             precio: Int(numero(datos["precio"]) ?? 0.0), nota: texto(datos["nota"]),
-            puestoOrganizador: texto(datos["puestoOrganizador"]), privado: datos["privado"] as? Bool ?? false
+            puestoOrganizador: texto(datos["puestoOrganizador"]), privado: datos["privado"] as? Bool ?? false,
+            vsId: texto(datos["vsId"]), equipo: texto(datos["equipo"])
         )
     }
 

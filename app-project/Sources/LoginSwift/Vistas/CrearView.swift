@@ -30,6 +30,12 @@ struct CrearView: View {
     @State private var elegiPuesto: Bool = false
     // Solo lo ven mis amigos.
     @State private var privado: Bool = false
+    // Partido vs: dos equipos enlazados, con sus nombres.
+    @State private var vs: Bool = false
+    @State private var equipo1: String = ""
+    @State private var equipo2: String = ""
+    // Si cambió los contadores a mano, no se vuelven a completar solos.
+    @State private var tocoCantidades: Bool = false
 
     var body: some View {
         ScrollView {
@@ -57,12 +63,13 @@ struct CrearView: View {
         // Revisa en orden y muestra lo primero que falta.
         if lugar == nil { return "Falta marcar dónde se juega." }
         if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }
-        if Moderacion.ofensivo(direccion + " " + nota) { return Moderacion.aviso }
+        if Moderacion.ofensivo(direccion + " " + nota + " " + equipo1 + " " + equipo2) { return Moderacion.aviso }
         if !precio.isEmpty && Int(precio) == nil { return "El precio va en números, sin puntos." }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         if total == 0 { return "Elegí al menos un jugador." }
         // Si juego, mi lugar ya está ocupado.
-        let maximo = formato.jugadores - (miPuesto == nil ? 0 : 1)
+        // En un vs, cada equipo tiene la mitad.
+        let maximo = (vs ? formato.rawValue : formato.jugadores) - (miPuesto == nil ? 0 : 1)
         if total > maximo { return "Para \(formato.nombre) podés buscar hasta \(maximo) jugadores." }
         return nil
     }
@@ -116,6 +123,20 @@ struct CrearView: View {
                 DatePicker("Fecha y hora", selection: $fecha, displayedComponents: [.date, .hourAndMinute])
             }
             VStack(alignment: .leading, spacing: 8) {
+                Toggle("Partido vs: dos equipos", isOn: $vs).tint(Tema.lima).font(.headline)
+                if vs {
+                    Text("Se arman dos equipos enlazados, cada uno con sus puestos y su chat. Cada uno ve la plantilla del otro. Vos jugás en el primero.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                    TextField("Tu equipo", text: $equipo1, prompt: Text("Tu equipo: \"Los Pibes\"").foregroundStyle(Tema.tenue))
+                        .textFieldStyle(.plain)
+                        .enCampo()
+                    TextField("Rival", text: $equipo2, prompt: Text("Rival: \"Los del Barrio\"").foregroundStyle(Tema.tenue))
+                        .textFieldStyle(.plain)
+                        .enCampo()
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
                 Text("¿De qué jugás vos?").font(.headline)
                 Text("Arranca con tu puesto del perfil. Cambialo si en este partido jugás de otra cosa.")
                     .font(.footnote)
@@ -136,15 +157,27 @@ struct CrearView: View {
                     }
                 }
             }
-            .onAppear { if !elegiPuesto { miPuesto = tienda.perfil.puesto(formato) } }
+            .onAppear {
+                if !elegiPuesto { miPuesto = tienda.perfil.puesto(formato) }
+                completar()
+            }
+            // Arranca con todo el equipo por buscar, menos yo.
+            .onChange(of: miPuesto) { _, _ in completar() }
+            .onChange(of: vs) { _, _ in completar() }
             .onChange(of: formato) { _, nuevo in
                 // Con otro formato cambian los puestos: vuelve al del perfil.
                 if !elegiPuesto || !(miPuesto.map { nuevo.posiciones.contains($0) } ?? true) {
                     miPuesto = tienda.perfil.puesto(nuevo)
                 }
+                // Otro formato: los contadores viejos ya no sirven.
+                tocoCantidades = false
+                completar()
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("¿A quién buscás?").font(.headline)
+                Text(vs ? "¿A quién busca cada equipo?" : "¿A quién buscás?").font(.headline)
+                Text("Viene completo con todo lo que falta. Bajá los puestos que ya tengas cubiertos.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
                 // Un contador por cada puesto del formato.
                 ForEach(formato.posiciones) { posicion in
                     contador(posicion)
@@ -183,9 +216,15 @@ struct CrearView: View {
             Text(posicion.nombre)
             Spacer()
             // max evita bajar de cero.
-            botonContador("-", nombre: "Quitar \(posicion.nombre.lowercased())") { cantidades[posicion] = max(0, cantidad - 1) }
+            botonContador("-", nombre: "Quitar \(posicion.nombre.lowercased())") {
+                tocoCantidades = true
+                cantidades[posicion] = max(0, cantidad - 1)
+            }
             Text("\(cantidad)").font(.headline).frame(width: 34)
-            botonContador("+", nombre: "Agregar \(posicion.nombre.lowercased())") { cantidades[posicion] = cantidad + 1 }
+            botonContador("+", nombre: "Agregar \(posicion.nombre.lowercased())") {
+                tocoCantidades = true
+                cantidades[posicion] = cantidad + 1
+            }
         }
     }
 
@@ -201,6 +240,12 @@ struct CrearView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(nombre)
+    }
+
+    /// Pone en los contadores todo lo que falta para el partido, si la persona no los cambió.
+    private func completar() {
+        guard !tocoCantidades else { return }
+        cantidades = formato.faltan(equipos: vs ? 1 : 2, sinContar: miPuesto)
     }
 
     // Botón de un puesto: lima si está elegido.
@@ -231,7 +276,8 @@ struct CrearView: View {
             zona: String(lugar.zona.prefix(60)), lugar: lugar.punto, fecha: fecha,
             cupos: formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) },
             precio: Int(precio) ?? 0, nota: nota, semanas: semanas,
-            puesto: miPuesto, privado: privado
+            puesto: miPuesto, privado: privado,
+            equipos: vs ? [equipo1, equipo2] : [String]()
         )
         guard publicado else { return }
         // Deja el formulario vacío para el próximo.
@@ -239,13 +285,17 @@ struct CrearView: View {
         sugerido = ""
         self.lugar = nil
         publicados += 1
-        cantidades = [:]
+        tocoCantidades = false
         precio = ""
         nota = ""
         semanas = 1
         privado = false
+        vs = false
+        equipo1 = ""
+        equipo2 = ""
         elegiPuesto = false
         miPuesto = tienda.perfil.puesto(formato)
+        completar()
         // Pasa a "Mis partidos".
         solapa = 1
     }

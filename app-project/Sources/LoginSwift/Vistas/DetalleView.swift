@@ -51,6 +51,7 @@ struct DetalleView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(estado(partido)).font(.headline).foregroundStyle(Tema.lima)
                 Text(partido.direccion).font(Tema.titular(36))
+                if partido.esVs { versus(partido) }
                 VStack(spacing: 0) {
                     dato("Cuándo", "\(Fechas.dia(partido.fecha)), \(Fechas.hora(partido.fecha))")
                     if !partido.zona.isEmpty { dato("Zona", partido.zona) }
@@ -180,6 +181,40 @@ struct DetalleView: View {
                 }
             }
         }
+    }
+
+    // Partido vs: este equipo contra el otro, con la plantilla del rival.
+    @ViewBuilder private func versus(_ partido: Partido) -> some View {
+        let rival = tienda.rival(partido)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(partido.equipo).font(.headline).foregroundStyle(Tema.lima)
+                Text("vs").font(.subheadline).foregroundStyle(Tema.tenue)
+                Text(rival?.equipo ?? "Equipo rival").font(.headline)
+            }
+            if let rival {
+                let jugadores = tienda.jugadoresDe(rival)
+                Text(jugadores.isEmpty ? "Todavía no se sumó nadie al rival." : jugadores.map { $0.nombre }.joined(separator: ", "))
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+                let faltan = tienda.lugaresLibres(rival)
+                Button {
+                    abrir(.detalle(rival.id))
+                } label: {
+                    Text(faltan > 0 ? "Ver \(rival.equipo): faltan \(faltan)" : "Ver \(rival.equipo)")
+                        .font(.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Tema.lima)
+                        .frame(minHeight: 40)
+                }
+                .buttonStyle(.plain)
+                .task { tienda.traerJugadoresDe(rival) }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
     // Estado del partido, visto por mí.

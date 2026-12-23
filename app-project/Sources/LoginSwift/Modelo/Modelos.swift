@@ -112,6 +112,23 @@ enum Formato: Int, CaseIterable, Codable, Identifiable, Hashable {
     // Jugadores en total, contando los dos equipos.
     var jugadores: Int { rawValue * 2 }
 
+    /// Un equipo completo: cuántos de cada puesto.
+    var alineacion: [Posicion: Int] {
+        switch self {
+        case .cinco: return [.arquero: 1, .cierre: 1, .ala: 2, .pivot: 1]
+        case .siete: return [.arquero: 1, .central: 1, .lateral: 2, .mediocampista: 1, .volante: 1, .delantero: 1]
+        case .once: return [.arquero: 1, .central: 2, .lateralDerecho: 1, .lateralIzquierdo: 1, .volanteCentral: 1, .volanteDerecho: 1, .volanteIzquierdo: 1, .enganche: 1, .delantero: 2]
+        }
+    }
+
+    /// Lo que falta para completar: los dos equipos (o uno, en un vs), menos el puesto de quien organiza.
+    func faltan(equipos: Int, sinContar puesto: Posicion?) -> [Posicion: Int] {
+        var lista: [Posicion: Int] = [:]
+        for (posicion, cantidad) in alineacion { lista[posicion] = cantidad * equipos }
+        if let puesto, let actual = lista[puesto] { lista[puesto] = max(0, actual - 1) }
+        return lista
+    }
+
     /// El primero de cada línea es el más común: se usa para pasar los perfiles viejos.
     var posiciones: [Posicion] {
         switch self {
@@ -192,6 +209,12 @@ struct Partido: Identifiable, Codable, Hashable {
     var puestoOrganizador: String = ""
     /// Privado: solo lo ven y lo pueden pedir los amigos de quien organiza.
     var privado: Bool = false
+    /// Partido "vs": id del partido del equipo rival ("" si es un partido común).
+    var vsId: String = ""
+    /// Nombre de este equipo en un partido vs.
+    var equipo: String = ""
+
+    var esVs: Bool { !vsId.isEmpty }
 
     /// Desde cuántas horas antes ya no se puede bajar gratis ni sacar a nadie.
     static let horasAviso: Double = 3.0

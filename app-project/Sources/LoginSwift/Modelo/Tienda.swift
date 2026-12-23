@@ -436,13 +436,43 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool) -> Bool {
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String]) -> Bool {
         guard puedeCambiar() else { return false }
-        if Moderacion.ofensivo(direccion + " " + nota) {
+        // Partido vs: dos nombres de equipo. Vacío: partido común.
+        let nombres = equipos.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)) }
+        let esVs = nombres.count == 2
+        if Moderacion.ofensivo(direccion + " " + nota + " " + nombres.joined(separator: " ")) {
             aviso = Moderacion.aviso
             return false
         }
         for semana in 0..<max(1, min(4, semanas)) {
+            if esVs {
+                // Dos partidos enlazados: yo juego en el primero, si juego.
+                let dia = fecha.addingTimeInterval(Double(semana) * 7.0 * 86400.0)
+                let ids = [UUID().uuidString, UUID().uuidString]
+                for i in 0..<2 {
+                    // El rival no me tiene a mí: busca uno más en mi puesto.
+                    var buscados = cupos
+                    if i == 1, let puesto {
+                        if let j = buscados.firstIndex(where: { $0.posicion == puesto }) {
+                            buscados[j].cantidad += 1
+                        } else {
+                            buscados.append(Cupo(posicion: puesto, cantidad: 1))
+                        }
+                    }
+                    let equipo = Partido(
+                        id: ids[i], formato: formato, direccion: direccion, zona: zona, lugar: lugar,
+                        fecha: dia, organizadorId: perfil.id, organizadorNombre: perfil.nombre,
+                        cupos: buscados.filter { $0.cantidad > 0 }, aceptados: [:], cancelado: false,
+                        precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
+                        puestoOrganizador: i == 0 ? (puesto?.rawValue ?? "") : "", privado: privado,
+                        vsId: ids[1 - i], equipo: nombres[i].isEmpty ? "Equipo \(i + 1)" : nombres[i]
+                    )
+                    datos.partidos.append(equipo)
+                    guardar(.partido(equipo))
+                }
+                continue
+            }
             // Cada repetición, 7 días después de la anterior.
             let dia = fecha.addingTimeInterval(Double(semana) * 7.0 * 86400.0)
             let partido = Partido(
@@ -468,6 +498,17 @@ import Observation
         // No se borra: quienes se sumaron tienen que ver que se canceló.
         datos.partidos[indice].cancelado = true
         guardar(.cancelacion(partidoId))
+        // En un vs se cancelan los dos equipos.
+        let rivalId = datos.partidos[indice].vsId
+        if let otro = datos.partidos.firstIndex(where: { $0.id == rivalId }), esMio(datos.partidos[otro]), !datos.partidos[otro].cancelado {
+            datos.partidos[otro].cancelado = true
+            guardar(.cancelacion(rivalId))
+        }
+    }
+
+    /// El equipo rival de un partido vs, si ya está cargado.
+    func rival(_ partido: Partido) -> Partido? {
+        partido.esVs ? self.partido(partido.vsId) : nil
     }
 
     // Pide un lugar. El guard controla que se pueda.
@@ -933,6 +974,15 @@ import Observation
         datos.partidos[indice].precio = max(0, min(1_000_000, precio))
         datos.partidos[indice].nota = notaLimpia
         guardar(.edicion(datos.partidos[indice]))
+        // En un vs, el rival juega en la misma cancha y a la misma hora.
+        let rivalId = datos.partidos[indice].vsId
+        if let otro = datos.partidos.firstIndex(where: { $0.id == rivalId }), esMio(datos.partidos[otro]) {
+            datos.partidos[otro].fecha = fecha
+            datos.partidos[otro].direccion = limpia
+            datos.partidos[otro].precio = max(0, min(1_000_000, precio))
+            datos.partidos[otro].nota = notaLimpia
+            guardar(.edicion(datos.partidos[otro]))
+        }
         return true
     }
 

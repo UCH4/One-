@@ -134,8 +134,14 @@ struct RaizView: View {
             // Un botón por pestaña.
             ForEach(Pestana.allCases) { opcion in
                 Button {
+                    #if SKIP
+                    // En Android la animación también movía los botones de la barra: ahí cambia directo
+                    // (la página igual se desliza sola).
+                    pestana = opcion
+                    #else
                     // withAnimation hace el cambio deslizando.
                     withAnimation { pestana = opcion }
+                    #endif
                 } label: {
                     VStack(spacing: 3) {
                         // El número rojo: pedidos por responder y mensajes sin leer.
