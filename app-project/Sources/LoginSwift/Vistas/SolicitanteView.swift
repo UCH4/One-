@@ -37,30 +37,38 @@ struct SolicitanteView: View {
             if let reputacion = tienda.reputacion(solicitud.jugadorId) {
                 FichaReputacion(reputacion: reputacion)
             }
+            // Lo que pide, marcado en la cancha del formato del partido.
+            let partido = tienda.partido(solicitud.partidoId)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Pide jugar de \(solicitud.posicion.nombre.lowercased())").font(.headline)
+                if let partido {
+                    Text("\(partido.formato.nombre) · \(partido.direccion), \(Fechas.dia(partido.fecha)) \(Fechas.hora(partido.fecha))")
+                        .foregroundStyle(Tema.tenue)
+                    CanchaView(formato: partido.formato, elegida: solicitud.posicion, soloLectura: true)
+                }
+            }
             if let jugador {
                 if !jugador.presentacion.isEmpty { Text(jugador.presentacion) }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("De qué juega").font(.headline)
-                    // Puesto en cada formato.
+                    Text("En su perfil").font(.headline)
+                    // Puesto preferido en cada formato; el del partido, resaltado.
                     ForEach(Formato.allCases) { formato in
+                        let esEste = formato == partido?.formato
                         HStack {
-                            Text(formato.nombre).foregroundStyle(Tema.tenue)
+                            Text(formato.nombre).foregroundStyle(esEste ? Color.white : Tema.tenue)
                             Spacer()
                             // ?? muestra ese texto si no eligió puesto.
-                            Text(jugador.puesto(formato)?.nombre ?? "No marcó").fontWeight(.semibold)
+                            Text(jugador.puesto(formato)?.nombre ?? "No marcó")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(esEste ? Tema.lima : Color.white)
                         }
                     }
-                    // Dibuja su puesto en el formato de este partido.
-                    if let formato = tienda.partido(solicitud.partidoId)?.formato, let puesto = jugador.puesto(formato) {
-                        CanchaView(formato: formato, elegida: puesto, soloLectura: true)
+                    // Avisa si pide un puesto distinto al que suele jugar.
+                    if let partido, let suyo = jugador.puesto(partido.formato), suyo != solicitud.posicion {
+                        Text("En \(partido.formato.nombre) suele jugar de \(suyo.nombre.lowercased()), pero para este partido pide \(solicitud.posicion.nombre.lowercased()).")
+                            .font(.footnote)
+                            .foregroundStyle(Tema.tenue)
                     }
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Pide jugar de \(solicitud.posicion.nombre.lowercased())").font(.headline)
-                if let partido = tienda.partido(solicitud.partidoId) {
-                    Text("\(partido.direccion), \(Fechas.dia(partido.fecha)) \(Fechas.hora(partido.fecha))")
-                        .foregroundStyle(Tema.tenue)
                 }
             }
             // Según el estado, muestra los botones o la respuesta que ya se dio.
