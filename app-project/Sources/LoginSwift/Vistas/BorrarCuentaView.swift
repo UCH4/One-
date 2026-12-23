@@ -8,7 +8,9 @@ struct BorrarCuentaView: View {
     @State private var clave: String = ""
 
     // Hace falta internet y la contraseña, y que no se esté borrando ya.
-    private var listo: Bool { !clave.isEmpty && !sesion.ocupada && !tienda.sinConexion }
+    // Una cuenta solo de Google se confirma entrando con Google, sin contraseña.
+    private var soloGoogle: Bool { sesion.tieneGoogle && !sesion.tieneClave }
+    private var listo: Bool { (soloGoogle || !clave.isEmpty) && !sesion.ocupada && !tienda.sinConexion }
 
     var body: some View {
         ScrollView {
@@ -27,10 +29,14 @@ struct BorrarCuentaView: View {
                 }
                 Text("Se borran tu perfil, tus pedidos y tus mensajes. Dejás los partidos a los que te uniste, y los que creaste se cancelan.")
                 Text("No se puede deshacer.").fontWeight(.semibold).foregroundStyle(Tema.aviso)
-                Text("Para confirmar, escribí la contraseña de \(sesion.mail).").foregroundStyle(Tema.tenue)
-                SecureField("Contraseña", text: $clave, prompt: Text("Contraseña").foregroundStyle(Tema.tenue))
-                    .textFieldStyle(.plain)
-                    .enCampo()
+                if soloGoogle {
+                    Text("Para confirmar, vas a tener que elegir de nuevo tu cuenta de Google (\(sesion.mail)).").foregroundStyle(Tema.tenue)
+                } else {
+                    Text("Para confirmar, escribí la contraseña de \(sesion.mail).").foregroundStyle(Tema.tenue)
+                    SecureField("Contraseña", text: $clave, prompt: Text("Contraseña").foregroundStyle(Tema.tenue))
+                        .textFieldStyle(.plain)
+                        .enCampo()
+                }
                 if tienda.sinConexion {
                     Text("Necesitás internet para borrar la cuenta.").font(.footnote).foregroundStyle(Tema.aviso)
                 }

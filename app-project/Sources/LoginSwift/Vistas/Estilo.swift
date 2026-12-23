@@ -126,7 +126,7 @@ struct FilaLista: View {
                         if !detalle.isEmpty { Text(detalle).font(.footnote).foregroundStyle(Tema.tenue) }
                     }
                     Spacer()
-                    if !icono.isEmpty { Image(systemName: icono).foregroundStyle(Tema.lima) }
+                    if !icono.isEmpty { Icono(nombre: icono, tamano: 16.0, color: Tema.lima) }
                 }
                 .frame(minHeight: 54)
                 Rectangle().fill(Tema.linea).frame(height: 1)
@@ -330,4 +330,24 @@ extension View {
     // En iPhone, pide al campo activo que deje de escribir.
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     #endif
+}
+
+/// "Continuar con Google": botón blanco, como pide Google, con su G dibujada en colores.
+struct BotonGoogle: View {
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            HStack(spacing: 10) {
+                Text("G").font(.title3).fontWeight(.bold).foregroundStyle(Color(red: 0.26, green: 0.52, blue: 0.96))
+                Text("Continuar con Google").fontWeight(.semibold).foregroundStyle(Color(red: 0.12, green: 0.12, blue: 0.12))
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: Tema.altoCampo)
+            .background(Color.white)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Continuar con Google")
+    }
 }

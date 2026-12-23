@@ -33,7 +33,27 @@ import kotlin.math.ln
 
 /// Estilo oscuro de OpenFreeMap: gratis, sin clave y sin límite, con los datos de OpenStreetMap.
 /// Combina con el modo oscuro de la app y con el mapa del iPhone.
-private const val ESTILO = "https://tiles.openfreemap.org/styles/dark"
+// Estilo claro de OpenFreeMap; después se pinta en tonos crema (ver pintarCrema).
+private const val ESTILO = "https://tiles.openfreemap.org/styles/positron"
+
+/// Pasa el mapa gris a tonos crema, cálidos, que combinan con el verde y el lima de la app.
+private fun pintarCrema(estilo: Style) {
+    fun relleno(capa: String, color: String) {
+        estilo.getLayer(capa)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.fillColor(color))
+    }
+    fun linea(capa: String, color: String) {
+        estilo.getLayer(capa)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.lineColor(color))
+    }
+    estilo.getLayer("background")?.setProperties(org.maplibre.android.style.layers.PropertyFactory.backgroundColor("#F5EFE2"))
+    relleno("landuse_residential", "#F0E8D8")
+    relleno("building", "#E7DDC9")
+    relleno("park", "#DDE8C6")
+    relleno("landcover_wood", "#D5E3BC")
+    relleno("water", "#BCD9D3")
+    linea("waterway", "#BCD9D3")
+    for (capa in listOf("highway_minor", "highway_major_inner", "highway_motorway_inner", "highway_path")) linea(capa, "#FFFFFF")
+    for (capa in listOf("highway_major_casing", "highway_motorway_casing")) linea(capa, "#E2D6BF")
+}
 
 /// MapView que no le cede el arrastre al paginador de pestañas, o que ignora los toques si es fijo.
 private class MapaConGestos(context: Context, val interactivo: Boolean) : MapView(context) {
@@ -102,7 +122,8 @@ internal fun MapaOSM(
                         vista.puntoDe[marcador.id]?.let { tocarPunto(it) }
                         true
                     }
-                    m.setStyle(Style.Builder().fromUri(ESTILO)) {
+                    m.setStyle(Style.Builder().fromUri(ESTILO)) { estilo ->
+                        pintarCrema(estilo)
                         vista.mapa = m
                         vista.pendiente?.invoke()
                         vista.pendiente = null

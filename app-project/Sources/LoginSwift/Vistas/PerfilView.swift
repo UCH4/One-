@@ -139,6 +139,9 @@ struct AjustesView: View {
     @State private var recordatorios: Bool = Recordatorios.activados
     // Ventana para borrar la cuenta abierta.
     @State private var borrarCuenta: Bool = false
+    // Cuenta de Google que quiere poder entrar también con mail y contraseña.
+    @State private var agregandoClave: Bool = false
+    @State private var claveNueva: String = ""
 
     // Muestra el borrador o, si no se cambió nada, el perfil guardado.
     private var perfil: Perfil { borrador ?? tienda.perfil }
@@ -215,6 +218,24 @@ struct AjustesView: View {
             if tienda.conCuenta {
                 Section("Cuenta") {
                     Text(sesion.mail)
+                    // Formas de entrar: mail y contraseña, Google, o las dos.
+                    HStack {
+                        Text("Google")
+                        Spacer()
+                        if sesion.tieneGoogle {
+                            Text("Vinculada").foregroundStyle(Tema.lima)
+                        } else {
+                            Button("Vincular") { Task { await sesion.vincularGoogle() } }.foregroundStyle(Tema.lima).disabled(sesion.ocupada)
+                        }
+                    }
+                    if sesion.tieneClave {
+                        Button("Cambiar contraseña") { Task { await sesion.recuperarClave(mail: sesion.mail) } }
+                    } else if sesion.tieneGoogle {
+                        Button("Agregar contraseña") { agregandoClave = true }
+                    }
+                    if !sesion.mensaje.isEmpty && !borrarCuenta {
+                        Text(sesion.mensaje).font(.footnote).foregroundStyle(Tema.tenue)
+                    }
                     Button("Cerrar sesión") { sesion.salir() }
                     Button {
                         sesion.mensaje = ""
@@ -254,6 +275,17 @@ struct AjustesView: View {
             }
         }
         .sheet(isPresented: $borrarCuenta) { BorrarCuentaView() }
+        .alert("Agregar contraseña", isPresented: $agregandoClave) {
+            SecureField("Contraseña (mínimo 6)", text: $claveNueva)
+            Button("Guardar") {
+                let clave = claveNueva
+                claveNueva = ""
+                Task { await sesion.agregarClave(clave) }
+            }
+            Button("Cancelar", role: .cancel) { claveNueva = "" }
+        } message: {
+            Text("Así también podés entrar con \(sesion.mail) y esta contraseña.")
+        }
         // Botones de la barra de arriba.
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

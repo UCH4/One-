@@ -26,6 +26,8 @@ import FirebaseAuth
     private(set) var ocupada: Bool = false
     // Texto para mostrarle a la persona, casi siempre un error.
     var mensaje: String = ""
+    // Con qué se puede entrar a esta cuenta: "password" (mail y contraseña) y/o "google.com".
+    private(set) var formasDeEntrar: [String] = []
 
     // Conexión con los datos de Firebase.
     private var nube: Nube? = nil
@@ -57,6 +59,8 @@ import FirebaseAuth
             // Código único de la cuenta. Es nil si no hay nadie.
             let uid: String? = usuario?.uid
             let correo: String = usuario?.email ?? ""
+            let formas: [String] = (usuario?.providerData ?? []).map { $0.providerID }
+            Task { @MainActor in self.formasDeEntrar = formas }
             // Task lanza trabajo asíncrono. @MainActor: en el hilo que dibuja la pantalla.
             Task { @MainActor in await self.cambiarUsuario(uid, correo) }
         }
@@ -136,6 +140,52 @@ import FirebaseAuth
         await intentar { _ = try await Auth.auth().createUser(withEmail: self.limpiar(mail), password: clave) }
     }
 
+    /// Entrar (o crear la cuenta) con Google. Si ya había una cuenta con ese mail, entra a la misma.
+    func entrarConGoogle() async {
+        await intentar {
+            guard let credencial = try await self.credencialGoogle() else { return }
+            _ = try await Auth.auth().signIn(with: credencial)
+        }
+    }
+
+    /// Suma Google a la cuenta abierta: después se puede entrar con cualquiera de las dos.
+    func vincularGoogle() async {
+        await intentar {
+            guard let usuario = Auth.auth().currentUser, let credencial = try await self.credencialGoogle() else { return }
+            _ = try await usuario.link(with: credencial)
+            self.leerFormas()
+            self.mensaje = "Listo: ahora también podés entrar con Google."
+        }
+    }
+
+    /// Suma mail y contraseña a una cuenta que entró con Google.
+    func agregarClave(_ clave: String) async {
+        await intentar {
+            guard let usuario = Auth.auth().currentUser, !self.mail.isEmpty else { return }
+            _ = try await usuario.link(with: EmailAuthProvider.credential(withEmail: self.mail, password: clave))
+            self.leerFormas()
+            self.mensaje = "Listo: ahora también podés entrar con tu mail y esta contraseña."
+        }
+    }
+
+    var tieneGoogle: Bool { formasDeEntrar.contains("google.com") }
+    var tieneClave: Bool { formasDeEntrar.contains("password") }
+
+    private func leerFormas() {
+        formasDeEntrar = (Auth.auth().currentUser?.providerData ?? []).map { $0.providerID }
+    }
+
+    /// Pide los tokens a Google; nil si la persona cerró la ventana.
+    private func credencialGoogle() async throws -> AuthCredential? {
+        do {
+            guard let tokens = try await EntradaGoogle.pedir() else { return nil }
+            return GoogleAuthProvider.credential(withIDToken: tokens.idToken, accessToken: tokens.accessToken)
+        } catch ErrorGoogle.sinConfigurar {
+            self.mensaje = "Entrar con Google todavía no está activado. Usá tu mail por ahora."
+            return nil
+        }
+    }
+
     // Pide a Firebase el mail para cambiar la contraseña.
     func recuperarClave(mail: String) async {
         await intentar {
@@ -149,8 +199,14 @@ import FirebaseAuth
     func borrarCuenta(clave: String) async {
         guard let nube else { return }
         await intentar {
-            // Vuelve a entrar: comprueba la contraseña, y Firebase lo exige para borrar la cuenta.
-            _ = try await Auth.auth().signIn(withEmail: self.mail, password: clave)
+            // Vuelve a entrar: comprueba quién es, y Firebase lo exige para borrar la cuenta.
+            if self.tieneClave || !self.tieneGoogle {
+                _ = try await Auth.auth().signIn(withEmail: self.mail, password: clave)
+            } else {
+                // Cuenta solo de Google: se confirma entrando con Google de nuevo.
+                guard let usuario = Auth.auth().currentUser, let credencial = try await self.credencialGoogle() else { return }
+                try await usuario.reauthenticate(with: credencial)
+            }
             // Primero los datos: sin la cuenta ya no habría permiso para borrarlos.
             try await nube.borrarTodo()
             try await Auth.auth().currentUser?.delete()
@@ -210,6 +266,10 @@ import FirebaseAuth
         case 17010: return "Demasiados intentos. Esperá unos minutos."
         case 17020: return "No hay conexión. Revisá internet y probá de nuevo."
         case 17026: return "La contraseña es muy corta: usá al menos 6 caracteres."
+        case 17015: return "Esa forma de entrar ya está en tu cuenta."
+        case 17025: return "Esa cuenta de Google ya es de otro usuario de One."
+        case 17012: return "Ya tenés una cuenta con ese mail: entrá con tu contraseña y vinculá Google desde Configurar."
+        case 17024: return "Volvé a entrar a tu cuenta y probá de nuevo."
         default: return "Algo salió mal. Probá de nuevo."
         }
     }

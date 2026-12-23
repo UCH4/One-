@@ -92,6 +92,14 @@ struct CuentaView: View {
                 BotonPrincipal(texto: solapa == 0 ? "Entrar" : "Crear cuenta") { confirmar() }
                     // No se puede tocar mientras espera.
                     .disabled(sesion.ocupada)
+                // Google: sirve para entrar y para crear la cuenta.
+                HStack(spacing: 10) {
+                    Rectangle().fill(Tema.linea).frame(height: 1)
+                    Text("o").font(.footnote).foregroundStyle(Tema.tenue)
+                    Rectangle().fill(Tema.linea).frame(height: 1)
+                }
+                BotonGoogle { Task { await sesion.entrarConGoogle() } }
+                    .disabled(sesion.ocupada)
                 if solapa == 0 {
                     Button {
                         // Para cambiar la contraseña hace falta el mail.

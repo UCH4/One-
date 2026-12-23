@@ -48,7 +48,11 @@ object PermisoAvisos {
     private var espera: CompletableDeferred<Boolean>? = null
 
     /// Hay que llamarla al crear la actividad, como la de la ubicación.
+    /// La pantalla abierta: la necesita la ventana de "Entrar con Google".
+    internal var actividadActual: java.lang.ref.WeakReference<ComponentActivity>? = null
+
     fun registrar(actividad: ComponentActivity) {
+        actividadActual = java.lang.ref.WeakReference(actividad)
         lanzador = actividad.registerForActivityResult(ActivityResultContracts.RequestPermission()) { dado ->
             espera?.complete(dado)
             espera = null

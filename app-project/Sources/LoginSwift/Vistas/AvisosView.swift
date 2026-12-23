@@ -57,18 +57,39 @@ struct AvisosView: View {
         }
     }
 
-    // Un chat por partido.
+    // Todos los chats juntos: partidos, amigos y grupos.
     @ViewBuilder private var chats: some View {
-        if tienda.conChat.isEmpty {
-            Vacio(titulo: "No hay chats", detalle: "Se abre uno por cada partido que creás o en el que te aceptan.")
+        if tienda.conChat.isEmpty && tienda.amigos.isEmpty && tienda.grupos.isEmpty {
+            Vacio(titulo: "No hay chats", detalle: "Se abre uno por cada partido que creás o en el que te aceptan, y uno con cada amigo y cada grupo.")
         } else {
-            VStack(spacing: 10) {
-                ForEach(tienda.conChat) { partido in
-                    let nuevos = tienda.sinLeer(partido.id)
-                    fila(nuevos > 0 ? "\(partido.direccion) (\(nuevos))" : partido.direccion, ultimo(partido.id), nuevo: nuevos > 0) { abrir(.chat(partido.id)) }
+            VStack(alignment: .leading, spacing: 10) {
+                if !tienda.conChat.isEmpty {
+                    Text("Partidos").font(.headline)
+                    ForEach(tienda.conChat) { partido in
+                        let nuevos = tienda.sinLeer(partido.id)
+                        fila(nuevos > 0 ? "\(partido.direccion) (\(nuevos))" : partido.direccion, ultimo(partido.id), nuevo: nuevos > 0) { abrir(.chat(partido.id)) }
+                    }
+                }
+                if !tienda.grupos.isEmpty {
+                    Text("Grupos").font(.headline).padding(.top, 6)
+                    ForEach(tienda.grupos, id: \.id) { grupo in
+                        fila(grupo.nombre, vistaPrevia(tienda.mensajesGrupo(grupo.id), "\(grupo.miembros.count) integrantes"), nuevo: false) { abrir(.chatGrupo(grupo.id)) }
+                    }
+                }
+                if !tienda.amigos.isEmpty {
+                    Text("Amigos").font(.headline).padding(.top, 6)
+                    ForEach(tienda.amigos) { amigo in
+                        fila(amigo.nombre, vistaPrevia(tienda.mensajesAmigo(amigo.id), "Chat privado"), nuevo: false) { abrir(.chatAmigo(amigo.id)) }
+                    }
                 }
             }
         }
+    }
+
+    // Último mensaje de un chat de amigo o grupo; si todavía no se abrió, un texto fijo.
+    private func vistaPrevia(_ mensajes: [Mensaje], _ siNoHay: String) -> String {
+        guard let mensaje = mensajes.last else { return siNoHay }
+        return "\(mensaje.autorId == tienda.perfil.id ? "Vos" : mensaje.autorNombre): \(mensaje.texto)"
     }
 
     // Nombre del partido.
