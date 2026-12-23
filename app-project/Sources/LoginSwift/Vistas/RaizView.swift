@@ -75,6 +75,10 @@ struct RaizView: View {
         }
         // Comparte la Tienda con todas las pantallas de adentro.
         .environment(tienda)
+        // La primera vez, tres pasos para entender la app.
+        .sheet(isPresented: Binding(get: { tienda.mostrarBienvenida }, set: { if !$0 { tienda.cerrarBienvenida() } })) {
+            BienvenidaView { tienda.cerrarBienvenida() }
+        }
         // Cartel de error: se ve cuando aviso tiene texto, y al cerrarlo lo vacía.
         .alert(tienda.sinConexion ? "Sin conexión" : "Algo falló", isPresented: Binding(get: { !tienda.aviso.isEmpty }, set: { if !$0 { tienda.aviso = "" } })) {
             Button("Entendido") { tienda.aviso = "" }
@@ -125,8 +129,21 @@ struct RaizView: View {
                     withAnimation { pestana = opcion }
                 } label: {
                     VStack(spacing: 3) {
-                        Image(systemName: opcion.icono).font(.title3)
-                        Text(texto(opcion)).font(.footnote).fontWeight(.semibold)
+                        // El número rojo: pedidos por responder y mensajes sin leer.
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: opcion.icono).font(.title3).frame(width: 34, height: 26)
+                            if opcion == .avisos && tienda.avisosPendientes > 0 {
+                                Text(tienda.avisosPendientes > 99 ? "99+" : "\(tienda.avisosPendientes)")
+                                    .font(.caption2)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(Color.white)
+                                    .padding(.horizontal, 5)
+                                    .frame(minWidth: 18, minHeight: 18)
+                                    .background(Color.red)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        Text(opcion.nombre).font(.footnote).fontWeight(.semibold)
                     }
                     .foregroundStyle(pestana == opcion ? Tema.lima : Tema.tenue)
                     .frame(maxWidth: .infinity)
@@ -142,10 +159,4 @@ struct RaizView: View {
         .background(Tema.barra, ignoresSafeAreaEdges: .bottom)
     }
 
-    private func texto(_ opcion: Pestana) -> String {
-        // Pedidos que todavía no respondí.
-        let pendientes = tienda.pedidosPorResponder.count
-        // Agrega la cantidad: "Avisos (2)".
-        return opcion == .avisos && pendientes > 0 ? "\(opcion.nombre) (\(pendientes))" : opcion.nombre
-    }
 }

@@ -19,6 +19,11 @@ struct CrearView: View {
     @State private var fecha: Date = Date().addingTimeInterval(86400.0)
     // Cuántos jugadores se buscan de cada puesto.
     @State private var cantidades: [Posicion: Int] = [:]
+    // Precio por jugador, como texto para el campo. Vacío es "no dice".
+    @State private var precio: String = ""
+    @State private var nota: String = ""
+    // Cuántas semanas seguidas se repite (1 es solo este).
+    @State private var semanas: Int = 1
 
     var body: some View {
         ScrollView {
@@ -46,7 +51,8 @@ struct CrearView: View {
         // Revisa en orden y muestra lo primero que falta.
         if lugar == nil { return "Falta marcar dónde se juega." }
         if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }
-        if Moderacion.ofensivo(direccion) { return Moderacion.aviso }
+        if Moderacion.ofensivo(direccion + " " + nota) { return Moderacion.aviso }
+        if !precio.isEmpty && Int(precio) == nil { return "El precio va en números, sin puntos." }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         if total == 0 { return "Elegí al menos un jugador." }
         // Tiene que quedar al menos un lugar para quien organiza.
@@ -109,6 +115,18 @@ struct CrearView: View {
                     contador(posicion)
                 }
             }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Detalles (opcional)").font(.headline)
+                TextField("Precio por jugador", text: $precio, prompt: Text("Precio por jugador, en pesos").foregroundStyle(Tema.tenue))
+                    .textFieldStyle(.plain)
+                    .campoNumero()
+                    .enCampo()
+                TextField("Nota", text: $nota, prompt: Text("Nota: \"llevar remera blanca\"").foregroundStyle(Tema.tenue))
+                    .textFieldStyle(.plain)
+                    .enCampo()
+                // Para los que juegan siempre el mismo día.
+                Stepper(semanas == 1 ? "Solo este partido" : "Repetir \(semanas) semanas seguidas", onIncrement: { semanas = min(4, semanas + 1) }, onDecrement: { semanas = max(1, semanas - 1) })
+            }
             if let pendiente {
                 Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
             }
@@ -154,7 +172,8 @@ struct CrearView: View {
             // Limpia el texto y lo corta en el máximo que aceptan las reglas.
             direccion: String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)),
             zona: String(lugar.zona.prefix(60)), lugar: lugar.punto, fecha: fecha,
-            cupos: formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
+            cupos: formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) },
+            precio: Int(precio) ?? 0, nota: nota, semanas: semanas
         )
         guard publicado else { return }
         // Deja el formulario vacío para el próximo.
@@ -163,6 +182,9 @@ struct CrearView: View {
         self.lugar = nil
         publicados += 1
         cantidades = [:]
+        precio = ""
+        nota = ""
+        semanas = 1
         // Pasa a "Mis partidos".
         solapa = 1
     }

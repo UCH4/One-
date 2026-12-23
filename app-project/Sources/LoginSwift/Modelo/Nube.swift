@@ -45,6 +45,15 @@ enum Cambio {
     case cancelacion(String)
     case pedido(Solicitud)
     case baja(Solicitud)
+    // Baja entre 3 y 2 horas antes: va junto con la falta.
+    case bajaTarde(Solicitud, Falta)
+    // El organizador saca a un aceptado (más de 3 horas antes).
+    case sacar(Solicitud)
+    // El organizador cambia fecha, cancha, cupos, precio o nota.
+    case edicion(Partido)
+    // El organizador marca o desmarca que alguien no fue.
+    case falta(Falta)
+    case bajaFalta(Falta)
     case respuesta(Solicitud)
     case mensaje(Mensaje)
     // Torneo nuevo, o cambios del organizador (fixture, resultados, estado).
@@ -117,6 +126,8 @@ enum Cambio {
     // Avisos de amistad: "de" agregó a "para".
     private var amistades: CollectionReference { base.collection("one_amistades") }
     private var ideas: CollectionReference { base.collection("one_ideas") }
+    // Bajas tarde y "no vino": de acá sale la reputación.
+    private var faltas: CollectionReference { base.collection("one_faltas") }
     private func invitaciones(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("invitaciones") }
     private func mensajesTorneo(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("mensajes") }
     // Ideas abiertas en pantalla.
@@ -226,7 +237,21 @@ enum Cambio {
             guard let perfil = Fichas.perfil(documento.documentID, documento.data()) else { return nil }
             return FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona)
         }
-        return Ranking.calcular(partidos: lista, perfiles: fichas)
+        let marcadas = try await faltas.whereField("tipo", isEqualTo: TipoFalta.noVino.rawValue).getDocuments()
+        let noVinieron: Set<String> = Set(marcadas.documents.compactMap { Fichas.falta($0.data())?.id })
+        return Ranking.calcular(partidos: lista, perfiles: fichas, noVinieron: noVinieron)
+    }
+
+    /// Las faltas de alguien, para su reputación.
+    func traerFaltas(_ jugadorId: String) async throws -> [Falta] {
+        let encontradas = try await faltas.whereField("jugadorId", isEqualTo: jugadorId).getDocuments()
+        return encontradas.documents.compactMap { Fichas.falta($0.data()) }
+    }
+
+    /// Las faltas que marqué en un partido mío.
+    func traerFaltasDe(partido partidoId: String) async throws -> [Falta] {
+        let encontradas = try await faltas.whereField("partidoId", isEqualTo: partidoId).getDocuments()
+        return encontradas.documents.compactMap { Fichas.falta($0.data()) }
     }
 
     // Deja de escuchar todo, al cerrar la sesión.
@@ -372,9 +397,7 @@ enum Cambio {
         // 3. Sus pedidos. Si estaba aceptado, también libera el lugar.
         let pedidos = try await solicitudes.whereField("jugadorId", isEqualTo: uid).getDocuments(source: .server)
         let mios: [Solicitud] = pedidos.documents.compactMap { Fichas.solicitud($0.documentID, $0.data()) }
-        for solicitud in mios where solicitud.estado != .rechazada {
-            try await escribir(.baja(solicitud))
-        }
+        // Las bajas van al final, ya sin perfil: así se puede aunque falte poco para el partido.
         // 4. Torneos: sale de todos, y los que organiza se cancelan sin su nombre. El nombre de su equipo queda.
         let todos = try await torneos.getDocuments(source: .server)
         for documento in todos.documents {
@@ -397,9 +420,15 @@ enum Cambio {
         // 6. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
         try await privados.document(uid).delete()
         try await perfiles.document(uid).delete()
+        for solicitud in mios where solicitud.estado != .rechazada {
+            try await escribir(.baja(solicitud))
+        }
         for solicitud in mios where solicitud.estado == .rechazada {
             try await solicitudes.document(solicitud.id).delete()
         }
+        // Sus faltas también se borran.
+        let misFaltas = try await faltas.whereField("jugadorId", isEqualTo: uid).getDocuments(source: .server)
+        for documento in misFaltas.documents { try await documento.reference.delete() }
     }
 
     // Guarda un cambio. Si Firestore lo rechaza, muestra un aviso.
@@ -437,6 +466,26 @@ enum Cambio {
                 lote.updateData(["aceptados.\(uid)": FieldValue.delete()], forDocument: partidos.document(solicitud.partidoId))
             }
             try await lote.commit()
+        case .bajaTarde(let solicitud, let falta):
+            let lote = base.batch()
+            lote.deleteDocument(solicitudes.document(solicitud.id))
+            lote.updateData(["aceptados.\(uid)": FieldValue.delete()], forDocument: partidos.document(solicitud.partidoId))
+            lote.setData(Fichas.datos(falta), forDocument: faltas.document(falta.id))
+            try await lote.commit()
+        case .sacar(let solicitud):
+            let lote = base.batch()
+            lote.updateData(["estado": EstadoSolicitud.rechazada.rawValue], forDocument: solicitudes.document(solicitud.id))
+            lote.updateData(["aceptados.\(solicitud.jugadorId)": FieldValue.delete()], forDocument: partidos.document(solicitud.partidoId))
+            try await lote.commit()
+        case .edicion(let partido):
+            let completo = Fichas.datos(partido)
+            var cambios: [String: Any] = [:]
+            for clave in ["fecha", "direccion", "cupos", "precio", "nota"] { cambios[clave] = completo[clave] }
+            try await partidos.document(partido.id).updateData(cambios)
+        case .falta(let falta):
+            try await faltas.document(falta.id).setData(Fichas.datos(falta))
+        case .bajaFalta(let falta):
+            try await faltas.document(falta.id).delete()
         case .respuesta(let solicitud):
             let lote = base.batch()
             // Guarda la respuesta en el pedido.
@@ -640,7 +689,8 @@ enum Fichas {
             // La fecha se guarda como segundos desde 1970: un número igual en iOS y Android.
             "fecha": partido.fecha.timeIntervalSince1970,
             "organizadorId": partido.organizadorId, "organizadorNombre": partido.organizadorNombre,
-            "cupos": cupos, "aceptados": partido.aceptados, "cancelado": partido.cancelado
+            "cupos": cupos, "aceptados": partido.aceptados, "cancelado": partido.cancelado,
+            "precio": partido.precio, "nota": partido.nota
         ]
     }
 
@@ -667,7 +717,8 @@ enum Fichas {
             id: id, formato: formato, direccion: texto(datos["direccion"]), zona: texto(datos["zona"]),
             lugar: Coordenada(latitud: latitud, longitud: longitud), fecha: Date(timeIntervalSince1970: fecha),
             organizadorId: organizadorId, organizadorNombre: texto(datos["organizadorNombre"]),
-            cupos: cupos, aceptados: aceptados, cancelado: datos["cancelado"] as? Bool ?? false
+            cupos: cupos, aceptados: aceptados, cancelado: datos["cancelado"] as? Bool ?? false,
+            precio: Int(numero(datos["precio"]) ?? 0.0), nota: texto(datos["nota"])
         )
     }
 
@@ -687,6 +738,16 @@ enum Fichas {
               let posicion = Posicion(rawValue: texto(datos["posicion"])),
               let estado = EstadoSolicitud(rawValue: texto(datos["estado"])) else { return nil }
         return Solicitud(id: id, partidoId: partidoId, organizadorId: organizadorId, jugadorId: jugadorId, jugadorNombre: texto(datos["jugadorNombre"]), posicion: posicion, estado: estado)
+    }
+
+    static func datos(_ falta: Falta) -> [String: Any] {
+        return ["partidoId": falta.partidoId, "jugadorId": falta.jugadorId, "tipo": falta.tipo.rawValue, "fecha": falta.fecha.timeIntervalSince1970]
+    }
+
+    static func falta(_ datos: [String: Any]) -> Falta? {
+        guard let partidoId = datos["partidoId"] as? String, let jugadorId = datos["jugadorId"] as? String,
+              let tipo = TipoFalta(rawValue: texto(datos["tipo"])), let fecha = numero(datos["fecha"]) else { return nil }
+        return Falta(partidoId: partidoId, jugadorId: jugadorId, tipo: tipo, fecha: Date(timeIntervalSince1970: fecha))
     }
 
     static func datos(_ invitacion: Invitacion) -> [String: Any] {

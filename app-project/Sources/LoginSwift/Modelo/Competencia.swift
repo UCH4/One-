@@ -169,13 +169,14 @@ struct FichaRanking: Hashable {
 
 enum Ranking {
     /// Cada partido ya jugado y no cancelado suma uno al organizador y a cada aceptado.
-    static func calcular(partidos: [Partido], perfiles: [FichaRanking], ahora: Date = Date()) -> [Puntaje] {
+    /// noVinieron: "partido_jugador" de quienes el organizador marcó que faltaron. Esos no suman.
+    static func calcular(partidos: [Partido], perfiles: [FichaRanking], noVinieron: Set<String>, ahora: Date = Date()) -> [Puntaje] {
         var cuenta: [String: Int] = [:]
         // Cuántas veces jugó cada posición: "uid|posicion" -> veces.
         var veces: [String: Int] = [:]
         for partido in partidos where !partido.cancelado && partido.fecha < ahora {
             cuenta[partido.organizadorId] = (cuenta[partido.organizadorId] ?? 0) + 1
-            for (jugador, posicion) in partido.aceptados where jugador != partido.organizadorId {
+            for (jugador, posicion) in partido.aceptados where jugador != partido.organizadorId && !noVinieron.contains(partido.id + "_" + jugador) {
                 cuenta[jugador] = (cuenta[jugador] ?? 0) + 1
                 let clave = "\(jugador)|\(posicion)"
                 veces[clave] = (veces[clave] ?? 0) + 1
@@ -216,4 +217,50 @@ struct Invitacion: Identifiable, Hashable {
     var nombreEquipo: String
 
     var id: String { equipo + "_" + jugador }
+}
+
+/// Por qué se anota una falta.
+enum TipoFalta: String, Hashable {
+    // Se bajó entre 3 y 2 horas antes.
+    case tarde
+    // El organizador marcó que no fue.
+    case noVino
+}
+
+/// Una falta de un jugador en un partido. Una sola por par: el id es partido_jugador.
+struct Falta: Identifiable, Hashable {
+    var partidoId: String
+    var jugadorId: String
+    var tipo: TipoFalta
+    var fecha: Date
+
+    var id: String { partidoId + "_" + jugadorId }
+}
+
+/// Lo que ven los organizadores antes de aceptar a alguien.
+struct Reputacion: Hashable {
+    var tarde: Int = 0
+    var noVino: Int = 0
+
+    init(_ faltas: [Falta]) {
+        tarde = faltas.filter { $0.tipo == .tarde }.count
+        noVino = faltas.filter { $0.tipo == .noVino }.count
+    }
+
+    /// Un "no fue" pesa el doble que una baja tarde.
+    var puntos: Int { tarde + 2 * noVino }
+
+    var titulo: String {
+        if puntos == 0 { return "Siempre cumple" }
+        if puntos <= 2 { return "Cumple casi siempre" }
+        return "Falla seguido"
+    }
+
+    var detalle: String {
+        if puntos == 0 { return "Nunca se bajó tarde ni faltó." }
+        var partes: [String] = []
+        if tarde > 0 { partes.append(tarde == 1 ? "1 baja tarde" : "\(tarde) bajas tarde") }
+        if noVino > 0 { partes.append(noVino == 1 ? "1 vez no fue" : "\(noVino) veces no fue") }
+        return partes.joined(separator: " · ")
+    }
 }

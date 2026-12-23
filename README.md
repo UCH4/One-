@@ -167,6 +167,13 @@ La app muestra lo último que se cargó: tus partidos creados, a los que te unis
 - Tus amigos y la gente que bloqueaste están en un documento que solo podés leer vos.
 - Los permisos se controlan en el servidor, en [`firestore.rules`](app-project/firestore.rules), y no solo en la app.
 
+### Cumplir con el partido
+
+- Hasta 3 horas antes te bajás sin problema. Entre 3 y 2 horas antes te podés bajar, pero queda anotado como baja tarde. Con menos de 2 horas, ya no.
+- Quien organiza puede sacar a alguien hasta 3 horas antes, y después del partido marcar quién no fue.
+- Las bajas tarde y los "no fue" arman la reputación que ve el organizador antes de aceptarte. Los que no fueron tampoco suman en el ranking.
+- Todo esto lo controla también el servidor, en las reglas de Firebase.
+
 ### Convivencia
 
 - Desde un partido, un pedido, un torneo o el nombre de alguien en el chat podés **reportar** o **bloquear**.
@@ -205,9 +212,10 @@ El proyecto también es para aprender Swift, así que el código está comentado
 
 La app está en beta. Estas son las ideas para más adelante:
 
-- [ ] Notificaciones cuando te aceptan o te escriben
+- [ ] Notificaciones push cuando te aceptan o te escriben (necesitan la cuenta paga de Apple y Firebase en plan Blaze)
+- [ ] Abrir un partido o agregar un amigo tocando un link (necesita una página web propia)
 - [ ] Entrar con Google
-- [ ] Nivel de juego y estrellitas de buena onda
+- [ ] Nivel de juego de cada partido
 - [ ] Historial de partidos, con comentarios moderados
 
 ¿Encontraste un error o se te ocurre algo? [Contalo en un issue](https://github.com/UCH4/One-/issues).

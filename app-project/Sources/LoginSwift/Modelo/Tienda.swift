@@ -31,6 +31,14 @@ import Observation
     private(set) var mensajesPorTorneo: [String: [Mensaje]] = [:]
     // Ideas y quejas de los testers.
     private(set) var ideas: [Idea] = []
+    // Reputación de cada jugador que se consultó.
+    private(set) var reputaciones: [String: Reputacion] = [:]
+    // Faltas marcadas en cada partido mío que ya se jugó.
+    private(set) var faltasPorPartido: [String: [Falta]] = [:]
+    // Sin cuenta, las faltas quedan en el teléfono.
+    private(set) var faltasLocales: [Falta] = []
+    /// Hasta cuándo leí cada chat: id -> segundos desde 1970. Se guarda en el teléfono.
+    private var leidos: [String: Double] = Tienda.leerLeidos()
     private(set) var torneos: [Torneo] = []
     private(set) var equiposPorTorneo: [String: [Equipo]] = [:]
     private(set) var inscriptosPorTorneo: [String: [Inscripto]] = [:]
@@ -404,21 +412,28 @@ import Observation
 
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo]) -> Bool {
+    /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int) -> Bool {
         guard puedeCambiar() else { return false }
-        if Moderacion.ofensivo(direccion) {
+        if Moderacion.ofensivo(direccion + " " + nota) {
             aviso = Moderacion.aviso
             return false
         }
-        let partido = Partido(
-            // UUID genera un código único.
-            id: UUID().uuidString, formato: formato, direccion: direccion, zona: zona, lugar: lugar,
-            fecha: fecha, organizadorId: perfil.id, organizadorNombre: perfil.nombre,
-            // Guarda solo los puestos donde se busca alguien.
-            cupos: cupos.filter { $0.cantidad > 0 }
-        )
-        datos.partidos.append(partido)
-        guardar(.partido(partido))
+        for semana in 0..<max(1, min(4, semanas)) {
+            // Cada repetición, 7 días después de la anterior.
+            let dia = fecha.addingTimeInterval(Double(semana) * 7.0 * 86400.0)
+            let partido = Partido(
+                // UUID genera un código único.
+                id: UUID().uuidString, formato: formato, direccion: direccion, zona: zona, lugar: lugar,
+                fecha: dia, organizadorId: perfil.id, organizadorNombre: perfil.nombre,
+                // Guarda solo los puestos donde se busca alguien.
+                cupos: cupos.filter { $0.cantidad > 0 },
+                aceptados: [:], cancelado: false,
+                precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
+            )
+            datos.partidos.append(partido)
+            guardar(.partido(partido))
+        }
         return true
     }
 
@@ -442,16 +457,39 @@ import Observation
     }
 
     // Retira el pedido o se baja del partido.
+    /// Cómo me puedo bajar de un partido ahora.
+    enum Baja { case libre, tarde, cerrada }
+
+    func baja(_ partido: Partido, ahora: Date = Date()) -> Baja {
+        // Un pedido que no aceptaron todavía se retira cuando sea.
+        if partido.cancelado || miSolicitud(partido.id)?.estado != .aceptada { return .libre }
+        let horas = partido.horasParaEmpezar(ahora)
+        if horas > Partido.horasAviso { return .libre }
+        return horas > Partido.horasCierre ? .tarde : .cerrada
+    }
+
     func bajarme(_ partidoId: String) {
         guard puedeCambiar() else { return }
-        guard let solicitud = miSolicitud(partidoId), solicitud.estado != .rechazada else { return }
+        guard let solicitud = miSolicitud(partidoId), solicitud.estado != .rechazada, let partido = partido(partidoId) else { return }
+        let modo = baja(partido)
+        if modo == .cerrada {
+            aviso = "Falta menos de \(Int(Partido.horasCierre)) horas: ya no te podés bajar. Avisale al organizador por el chat."
+            return
+        }
         // Borra mi pedido.
         datos.solicitudes.removeAll(where: { $0.id == solicitud.id })
         // Libera el lugar.
         if let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }) {
             datos.partidos[indice].aceptados[perfil.id] = nil
         }
-        guardar(.baja(solicitud))
+        if modo == .tarde {
+            // La baja tarde queda anotada y baja la reputación.
+            let falta = Falta(partidoId: partidoId, jugadorId: perfil.id, tipo: .tarde, fecha: Date())
+            if nube == nil { faltasLocales.append(falta) }
+            guardar(.bajaTarde(solicitud, falta))
+        } else {
+            guardar(.baja(solicitud))
+        }
     }
 
     /// Acepta o rechaza un pedido. Devuelve false si ya no quedan lugares en esa posición.
@@ -632,7 +670,7 @@ import Observation
             }
         } else {
             let gente = [FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona)] + datos.jugadores.map { FichaRanking(id: $0.id, nombre: $0.nombre, zona: $0.zona) }
-            ranking = Ranking.calcular(partidos: datos.partidos, perfiles: gente)
+            ranking = Ranking.calcular(partidos: datos.partidos, perfiles: gente, noVinieron: Set(faltasLocales.filter { $0.tipo == .noVino }.map { $0.id }))
         }
         cargandoRanking = false
     }
@@ -796,6 +834,166 @@ import Observation
         guard puedeCambiar(), var torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado != .terminado else { return }
         torneo.estado = .cancelado
         cambiarTorneo(torneo)
+    }
+
+    // MARK: Organizar un partido
+
+    /// Quiénes juegan, con su nombre si ya llegó su perfil.
+    func jugadoresDe(_ partido: Partido) -> [Persona] {
+        partido.aceptados.keys.sorted().map { id in
+            let nombre = id == perfil.id ? "Vos" : (jugador(id)?.nombre ?? datos.solicitudes.first(where: { $0.jugadorId == id })?.jugadorNombre ?? "Jugador")
+            return Persona(id: id, nombre: nombre)
+        }
+    }
+
+    /// Pide los perfiles de los aceptados que todavía no se trajeron.
+    func traerJugadoresDe(_ partido: Partido) {
+        for id in partido.aceptados.keys where id != perfil.id && !jugadoresPedidos.contains(id) {
+            jugadoresPedidos.insert(id)
+            nube?.traerJugador(id)
+        }
+    }
+
+    /// Saco a un aceptado. Solo con más de 3 horas de anticipación.
+    func sacar(_ partidoId: String, jugadorId: String) {
+        guard puedeCambiar(), let partido = partido(partidoId), esMio(partido), partido.aceptados[jugadorId] != nil else { return }
+        guard partido.horasParaEmpezar() > Partido.horasAviso else {
+            aviso = "Falta menos de \(Int(Partido.horasAviso)) horas: ya no podés sacar a nadie. Si no viene, marcalo después del partido."
+            return
+        }
+        guard let indice = datos.solicitudes.firstIndex(where: { $0.partidoId == partidoId && $0.jugadorId == jugadorId && $0.estado == .aceptada }) else { return }
+        datos.solicitudes[indice].estado = .rechazada
+        if let lugar = datos.partidos.firstIndex(where: { $0.id == partidoId }) {
+            datos.partidos[lugar].aceptados[jugadorId] = nil
+        }
+        guardar(.sacar(datos.solicitudes[indice]))
+    }
+
+    /// Cambia fecha, cancha, cupos, precio o nota. No deja bajar un puesto por debajo de los ya aceptados.
+    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String) -> Bool {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return false }
+        let limpia = String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        let notaLimpia = String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
+        guard !limpia.isEmpty, fecha > Date() else { return false }
+        if Moderacion.ofensivo(limpia + " " + notaLimpia) {
+            aviso = Moderacion.aviso
+            return false
+        }
+        let actual = datos.partidos[indice]
+        let nuevos = cupos.filter { $0.cantidad > 0 }
+        for posicion in Set(actual.aceptados.values) {
+            let ocupados = actual.aceptados.values.filter { $0 == posicion }.count
+            let lugares = nuevos.filter { $0.posicion.rawValue == posicion }.reduce(0) { $0 + $1.cantidad }
+            if lugares < ocupados {
+                aviso = "Ya hay \(ocupados) aceptados de \(Posicion(rawValue: posicion)?.nombre.lowercased() ?? posicion): no podés dejar menos lugares."
+                return false
+            }
+        }
+        guard !nuevos.isEmpty else { return false }
+        datos.partidos[indice].fecha = fecha
+        datos.partidos[indice].direccion = limpia
+        datos.partidos[indice].cupos = nuevos
+        datos.partidos[indice].precio = max(0, min(1_000_000, precio))
+        datos.partidos[indice].nota = notaLimpia
+        guardar(.edicion(datos.partidos[indice]))
+        return true
+    }
+
+    /// Texto para compartir un partido por WhatsApp.
+    func textoParaCompartir(_ partido: Partido) -> String {
+        var texto = "⚽ \(titulo(partido)) para \(partido.formato.nombre)"
+        texto += "\n📍 \(partido.direccion)\(partido.zona.isEmpty ? "" : ", \(partido.zona)")"
+        texto += "\n🗓 \(Fechas.dia(partido.fecha)) a las \(Fechas.hora(partido.fecha))"
+        if partido.precio > 0 { texto += "\n💵 $\(partido.precio) por jugador" }
+        texto += "\nBuscalo en el mapa de One y pedí tu lugar. Mi código de amigo: \(perfil.codigo)"
+        return texto
+    }
+
+    // MARK: Faltas y reputación
+
+    /// Después de empezar, el organizador marca quién no fue.
+    func puedoMarcarFaltas(_ partido: Partido) -> Bool {
+        esMio(partido) && !partido.cancelado && partido.fecha < Date()
+    }
+
+    func noVino(_ partidoId: String, _ jugadorId: String) -> Bool {
+        let lista = nube == nil ? faltasLocales : (faltasPorPartido[partidoId] ?? [])
+        return lista.contains(where: { $0.partidoId == partidoId && $0.jugadorId == jugadorId && $0.tipo == .noVino })
+    }
+
+    func cargarFaltasDe(_ partidoId: String) async {
+        guard let nube else { return }
+        do {
+            faltasPorPartido[partidoId] = try await nube.traerFaltasDe(partido: partidoId)
+        } catch {
+            logger.error("No se pudieron leer las faltas: \(error)")
+        }
+    }
+
+    /// Marca o desmarca que alguien no fue.
+    func alternarNoVino(_ partidoId: String, _ jugadorId: String) {
+        guard puedeCambiar(), let partido = partido(partidoId), puedoMarcarFaltas(partido), partido.aceptados[jugadorId] != nil else { return }
+        let falta = Falta(partidoId: partidoId, jugadorId: jugadorId, tipo: .noVino, fecha: Date())
+        let marcada = noVino(partidoId, jugadorId)
+        if nube == nil {
+            faltasLocales.removeAll(where: { $0.id == falta.id })
+            if !marcada { faltasLocales.append(falta) }
+            return
+        }
+        var lista = (faltasPorPartido[partidoId] ?? []).filter { $0.id != falta.id }
+        if !marcada { lista.append(falta) }
+        faltasPorPartido[partidoId] = lista
+        nube?.enviar(marcada ? .bajaFalta(falta) : .falta(falta))
+    }
+
+    func reputacion(_ jugadorId: String) -> Reputacion? {
+        if nube == nil { return Reputacion(faltasLocales.filter { $0.jugadorId == jugadorId }) }
+        return reputaciones[jugadorId]
+    }
+
+    func cargarReputacion(_ jugadorId: String) async {
+        guard let nube else { return }
+        do {
+            reputaciones[jugadorId] = Reputacion(try await nube.traerFaltas(jugadorId))
+        } catch {
+            logger.error("No se pudo leer la reputación: \(error)")
+        }
+    }
+
+    // MARK: Sin leer y bienvenida
+
+    /// Mensajes de otros que llegaron después de la última vez que abrí ese chat.
+    func sinLeer(_ partidoId: String) -> Int {
+        let desde = leidos[partidoId] ?? 0.0
+        return mensajes(partidoId).filter { $0.autorId != perfil.id && $0.fecha.timeIntervalSince1970 > desde }.count
+    }
+
+    var chatsSinLeer: Int { conChat.reduce(0) { $0 + sinLeer($1.id) } }
+
+    /// El número rojo de la pestaña Avisos.
+    var avisosPendientes: Int { pedidosPorResponder.count + chatsSinLeer }
+
+    func marcarLeido(_ partidoId: String) {
+        let ultimo = mensajes(partidoId).last?.fecha.timeIntervalSince1970 ?? Date().timeIntervalSince1970
+        guard ultimo > (leidos[partidoId] ?? 0.0) else { return }
+        leidos[partidoId] = ultimo
+        if let data = try? JSONEncoder().encode(leidos), let texto = String(data: data, encoding: .utf8) {
+            UserDefaults.standard.set(texto, forKey: "one_leidos")
+        }
+    }
+
+    private static func leerLeidos() -> [String: Double] {
+        guard let texto = UserDefaults.standard.string(forKey: "one_leidos"), let data = texto.data(using: .utf8),
+              let leidos = try? JSONDecoder().decode([String: Double].self, from: data) else { return [:] }
+        return leidos
+    }
+
+    /// La pantalla de bienvenida se muestra una sola vez por teléfono.
+    var mostrarBienvenida: Bool = !UserDefaults.standard.bool(forKey: "one_bienvenida")
+
+    func cerrarBienvenida() {
+        mostrarBienvenida = false
+        UserDefaults.standard.set(true, forKey: "one_bienvenida")
     }
 
     // MARK: Invitaciones y chat del torneo

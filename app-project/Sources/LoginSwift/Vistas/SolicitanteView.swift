@@ -18,6 +18,9 @@ struct SolicitanteView: View {
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
         .navigationTitle("Solicitud")
         .tituloChico()
+        .task {
+            if let solicitud = tienda.solicitud(solicitudId) { await tienda.cargarReputacion(solicitud.jugadorId) }
+        }
     }
 
     // Jugador? porque el perfil puede tardar en llegar.
@@ -29,6 +32,10 @@ struct SolicitanteView: View {
                     Text(jugador.zona).foregroundStyle(Tema.tenue)
                 }
                 MenuModeracion(usuarioId: solicitud.jugadorId, nombre: solicitud.jugadorNombre, contexto: "partido:\(solicitud.partidoId)", etiqueta: "Agregar de amigo, reportar o bloquear")
+            }
+            // Si cumple: bajas tarde y veces que no fue.
+            if let reputacion = tienda.reputacion(solicitud.jugadorId) {
+                FichaReputacion(reputacion: reputacion)
             }
             if let jugador {
                 if !jugador.presentacion.isEmpty { Text(jugador.presentacion) }

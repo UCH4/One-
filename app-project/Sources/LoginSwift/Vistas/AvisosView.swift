@@ -11,7 +11,7 @@ struct AvisosView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Avisos y chats").font(Tema.titular(36))
-                Solapas(nombres: ["Avisos", "Chats (\(tienda.conChat.count))", "Ideas"], elegida: $solapa)
+                Solapas(nombres: ["Avisos", tienda.chatsSinLeer > 0 ? "Chats (\(tienda.chatsSinLeer))" : "Chats", "Ideas"], elegida: $solapa)
                 if solapa == 0 { avisos } else if solapa == 1 { chats } else { IdeasView() }
             }
             .foregroundStyle(Color.white)
@@ -58,7 +58,8 @@ struct AvisosView: View {
         } else {
             VStack(spacing: 10) {
                 ForEach(tienda.conChat) { partido in
-                    fila(partido.direccion, ultimo(partido.id), nuevo: false) { abrir(.chat(partido.id)) }
+                    let nuevos = tienda.sinLeer(partido.id)
+                    fila(nuevos > 0 ? "\(partido.direccion) (\(nuevos))" : partido.direccion, ultimo(partido.id), nuevo: nuevos > 0) { abrir(.chat(partido.id)) }
                 }
             }
         }
@@ -125,6 +126,8 @@ struct ChatView: View {
                 }
                 // Cuando llega uno nuevo, baja hasta el final.
                 .onChange(of: mensajes.count) { _, _ in
+                    // Lo que llega con el chat abierto ya está leído.
+                    if !esTorneo { tienda.marcarLeido(partidoId) }
                     if let ultimo = mensajes.last {
                         withAnimation { lector.scrollTo(ultimo.id) }
                     }
@@ -164,7 +167,7 @@ struct ChatView: View {
         .navigationTitle(esTorneo ? (tienda.torneo(partidoId)?.nombre ?? "Torneo") : (tienda.partido(partidoId)?.direccion ?? "Chat"))
         .tituloChico()
         // El chat del torneo se escucha solo mientras está abierto.
-        .onAppear { if esTorneo { tienda.abrirChatTorneo(partidoId) } }
+        .onAppear { if esTorneo { tienda.abrirChatTorneo(partidoId) } else { tienda.marcarLeido(partidoId) } }
         .onDisappear { if esTorneo { tienda.cerrarChatTorneo(partidoId) } }
     }
 

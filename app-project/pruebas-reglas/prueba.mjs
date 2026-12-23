@@ -83,6 +83,55 @@ await setDoc(doc(ana, 'one_privados/ana'), { amigos: ['beto'], bloqueados: { car
 await t('bloqueado no pide lugar', no(setDoc(doc(caro, 'one_solicitudes/p_caro'), { partidoId: 'p', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: 'ala', estado: 'pendiente' })));
 await t('vieja cerrada', no(getDocs(collection(ana, 'Jugadores'))));
 
+// --- Precio, nota y edición
+await t('partido con precio y nota', si(setDoc(doc(ana, 'one_partidos/pn'), { ...partido, precio: 5000, nota: 'Remera blanca' })));
+await t('precio negativo', no(setDoc(doc(ana, 'one_partidos/px'), { ...partido, precio: -5 })));
+await t('nota larguísima', no(setDoc(doc(ana, 'one_partidos/px'), { ...partido, nota: 'x'.repeat(141) })));
+await t('org edita', si(updateDoc(doc(ana, 'one_partidos/p'), { fecha: ahora + 90000, direccion: 'Otra cancha', precio: 4000, nota: 'Puntual', cupos: { ala: 2 } })));
+await t('edita sin el puesto de un aceptado', no(updateDoc(doc(ana, 'one_partidos/p'), { cupos: { arquero: 1 } })));
+await t('edita a una fecha pasada', no(updateDoc(doc(ana, 'one_partidos/p'), { fecha: ahora - 86400 })));
+await t('otro edita', no(updateDoc(doc(beto, 'one_partidos/p'), { direccion: 'X' })));
+
+// --- Horarios: bajarse y sacar
+const conBeto = (fecha) => ({ ...partido, fecha, aceptados: { beto: 'ala' } });
+const pedidoBeto = (id) => ({ partidoId: id, organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: 'ala', estado: 'aceptada' });
+await env.withSecurityRulesDisabled(async (x) => {
+  const f = x.firestore();
+  for (const [id, horas] of [['h25', 2.5], ['h1', 1], ['h5', 5], ['pas', -1]]) {
+    await setDoc(doc(f, `one_partidos/${id}`), conBeto(ahora + horas * 3600));
+    await setDoc(doc(f, `one_solicitudes/${id}_beto`), pedidoBeto(id));
+  }
+});
+const bajarse = (id, conFalta) => {
+  const l = writeBatch(beto);
+  l.delete(doc(beto, `one_solicitudes/${id}_beto`));
+  l.update(doc(beto, `one_partidos/${id}`), { 'aceptados.beto': deleteField() });
+  if (conFalta) l.set(doc(beto, `one_faltas/${id}_beto`), { partidoId: id, jugadorId: 'beto', tipo: 'tarde', fecha: ahora });
+  return l.commit();
+};
+await t('bajarse a 2,5 h sin falta', no(bajarse('h25', false)));
+await t('bajarse a 1 h', no(bajarse('h1', true)));
+await t('bajarse a 2,5 h con falta', si(bajarse('h25', true)));
+const sacar = (id) => {
+  const l = writeBatch(ana);
+  l.update(doc(ana, `one_solicitudes/${id}_beto`), { estado: 'rechazada' });
+  l.update(doc(ana, `one_partidos/${id}`), { 'aceptados.beto': deleteField() });
+  return l.commit();
+};
+await t('sacar a 1 h', no(sacar('h1')));
+await t('sacar sin rechazar', no(updateDoc(doc(ana, 'one_partidos/h5'), { 'aceptados.beto': deleteField() })));
+await t('sacar a 5 h', si(sacar('h5')));
+
+// --- Faltas: "no vino" después del partido
+const noVino = (id) => ({ partidoId: id, jugadorId: 'beto', tipo: 'noVino', fecha: ahora });
+await t('org marca no vino', si(setDoc(doc(ana, 'one_faltas/pas_beto'), noVino('pas'))));
+await t('otro marca no vino', no(setDoc(doc(caro, 'one_faltas/h1_beto'), noVino('h1'))));
+await t('no vino antes del partido', no(setDoc(doc(ana, 'one_faltas/h1_beto'), noVino('h1'))));
+await t('falta con id falso', no(setDoc(doc(ana, 'one_faltas/otro'), noVino('pas'))));
+await t('leer faltas', si(getDocs(query(collection(caro, 'one_faltas'), where('jugadorId', '==', 'beto')))));
+await t('jugador borra su falta', no(deleteDoc(doc(beto, 'one_faltas/pas_beto'))));
+await t('org corrige no vino', si(deleteDoc(doc(ana, 'one_faltas/pas_beto'))));
+
 // --- Torneos
 const torneo = { nombre: 'Copa', formato: 5, zona: 'Palermo', latitud: -34.58, longitud: -58.43, fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', maxEquipos: 4, estado: 'inscripcion', partidos: {} };
 await t('crear torneo', si(setDoc(doc(ana, 'one_torneos/t'), torneo)));

@@ -82,7 +82,7 @@ import Foundation
         let puesto = try #require(t.posicionesLibres(libre).first)
         let pedido = try #require(t.pedidosPorResponder.first)
         t.cambiarConexion(false)
-        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(3600.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)])
+        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(3600.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 1)
         t.pedirLugar(libre.id, posicion: puesto)
         #expect(!t.responder(pedido.id, aceptar: true))
         #expect(!t.aviso.isEmpty)
@@ -180,7 +180,7 @@ import Foundation
         let almacen = AlmacenLocal(nombre: "prueba-\(UUID().uuidString).json")
         let t = Tienda(almacen: almacen)
         let lugar = Coordenada(latitud: -34.6, longitud: -58.4)
-        t.crear(formato: Formato.siete, direccion: "Cancha nueva", zona: "Almagro", lugar: lugar, fecha: Date().addingTimeInterval(7200.0), cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1), Cupo(posicion: Posicion.defensor, cantidad: 0)])
+        t.crear(formato: Formato.siete, direccion: "Cancha nueva", zona: "Almagro", lugar: lugar, fecha: Date().addingTimeInterval(7200.0), cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1), Cupo(posicion: Posicion.defensor, cantidad: 0)], precio: 0, nota: "", semanas: 1)
         t.enviar("  hola  ", a: "p1")
         let otra = Tienda(almacen: almacen)
         let creado = try #require(otra.creados.first(where: { $0.direccion == "Cancha nueva" }))
@@ -265,7 +265,7 @@ import Foundation
             Partido(id: "4", formato: Formato.cinco, direccion: "", zona: "", lugar: Coordenada.inicial, fecha: antes, organizadorId: "ana", organizadorNombre: "Ana", cupos: [], aceptados: ["caro": "ala"], cancelado: true)
         ]
         let perfiles = [FichaRanking(id: "ana", nombre: "Ana", zona: "Burzaco"), FichaRanking(id: "beto", nombre: "Beto", zona: "Palermo"), FichaRanking(id: "caro", nombre: "Caro", zona: "Palermo")]
-        let ranking = Ranking.calcular(partidos: partidos, perfiles: perfiles, ahora: ahora)
+        let ranking = Ranking.calcular(partidos: partidos, perfiles: perfiles, noVinieron: Set<String>(), ahora: ahora)
         #expect(ranking.map { $0.id } == ["beto", "caro", "ana"])
         #expect(ranking.map { $0.partidos } == [2, 2, 1])
         #expect(ranking.first(where: { $0.id == "caro" })?.posicion == Posicion.ala)
@@ -334,5 +334,57 @@ import Foundation
         #expect(t.ideasVisibles.first?.texto == "Modo oscuro")
         t.votar(segunda.id)
         #expect(t.ideasVisibles.first?.votos.isEmpty == true)
+    }
+
+    @Test func bajarseTieneLimiteDeHoras() throws {
+        // p1: estoy aceptado. Lo muevo a 2 y media horas.
+        var datos = DatosDePrueba.crear()
+        let i = try #require(datos.partidos.firstIndex(where: { $0.id == "p1" }))
+        datos.partidos[i].fecha = Date().addingTimeInterval(2.5 * 3600.0)
+        let t = Tienda(almacen: AlmacenEnMemoria(datos: datos))
+        let partido = try #require(t.partido("p1"))
+        #expect(t.baja(partido) == Tienda.Baja.tarde)
+        #expect(t.baja(partido, ahora: Date().addingTimeInterval(3600.0)) == Tienda.Baja.cerrada)
+        #expect(t.baja(partido, ahora: Date().addingTimeInterval(-3600.0)) == Tienda.Baja.libre)
+        t.bajarme("p1")
+        #expect(t.miSolicitud("p1") == nil)
+        #expect(t.reputacion("yo")?.tarde == 1)
+        #expect(t.reputacion("yo")?.titulo == "Cumple casi siempre")
+    }
+
+    @Test func conMenosDeDosHorasNoSePuedeBajar() throws {
+        var datos = DatosDePrueba.crear()
+        let i = try #require(datos.partidos.firstIndex(where: { $0.id == "p1" }))
+        datos.partidos[i].fecha = Date().addingTimeInterval(3600.0)
+        let t = Tienda(almacen: AlmacenEnMemoria(datos: datos))
+        t.bajarme("p1")
+        #expect(t.miSolicitud("p1")?.estado == EstadoSolicitud.aceptada)
+        #expect(!t.aviso.isEmpty)
+    }
+
+    @Test func elOrganizadorSacaEditaYMarcaFaltas() throws {
+        let t = tienda()
+        #expect(t.responder("s3", aceptar: true))
+        // Más de 3 horas antes: lo puede sacar.
+        t.sacar("p7", jugadorId: "bruno")
+        #expect(t.partido("p7")?.aceptados["bruno"] == nil)
+        #expect(t.solicitud("s3")?.estado == EstadoSolicitud.rechazada)
+        // Con Sofi aceptada de cierre, no puede dejar el cierre sin lugar.
+        #expect(t.responder("s4", aceptar: true))
+        let partido = try #require(t.partido("p7"))
+        #expect(!t.editar("p7", fecha: partido.fecha, direccion: "Otra", cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1)], precio: 0, nota: ""))
+        #expect(t.editar("p7", fecha: partido.fecha, direccion: "Otra", cupos: [Cupo(posicion: Posicion.cierre, cantidad: 2)], precio: 3500, nota: "Remera blanca"))
+        #expect(t.partido("p7")?.precio == 3500)
+        #expect(t.textoParaCompartir(try #require(t.partido("p7"))).contains("$3500"))
+    }
+
+    @Test func repetirCreaUnPartidoPorSemana() throws {
+        let t = tienda()
+        let antes = t.creados.count
+        let fecha = Date().addingTimeInterval(86400.0)
+        t.crear(formato: Formato.cinco, direccion: "Los Martes", zona: "Centro", lugar: Coordenada.inicial, fecha: fecha, cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 3)
+        let nuevos = t.creados.filter { $0.direccion == "Los Martes" }
+        #expect(t.creados.count == antes + 3)
+        #expect(abs(nuevos[2].fecha.timeIntervalSince(nuevos[0].fecha) - 14.0 * 86400.0) < 1.0)
     }
 }

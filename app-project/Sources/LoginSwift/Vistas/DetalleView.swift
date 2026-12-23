@@ -10,6 +10,9 @@ struct DetalleView: View {
     @Environment(\.openURL) var openURL
     // true muestra la confirmación.
     @State private var confirmar: Bool = false
+    // Jugador que el organizador quiere sacar, mientras se confirma.
+    @State private var sacando: Persona? = nil
+    @State private var editando: Bool = false
 
     var body: some View {
         ScrollView {
@@ -23,6 +26,15 @@ struct DetalleView: View {
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
         .navigationTitle("Partido")
         .tituloChico()
+        .task {
+            // Nombres de los que juegan y, si ya se jugó, las faltas marcadas.
+            guard let partido = tienda.partido(partidoId) else { return }
+            tienda.traerJugadoresDe(partido)
+            if tienda.puedoMarcarFaltas(partido) { await tienda.cargarFaltasDe(partidoId) }
+        }
+        .sheet(isPresented: $editando) {
+            if let partido = tienda.partido(partidoId) { EditarPartidoView(partido: partido) }
+        }
     }
 
     // Todo el contenido de la pantalla.
@@ -42,6 +54,10 @@ struct DetalleView: View {
                     if !partido.zona.isEmpty { dato("Zona", partido.zona) }
                     dato("Formato", partido.formato.nombre)
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
+                    if partido.precio > 0 { dato("Precio", "$\(partido.precio) por jugador") }
+                }
+                if !partido.nota.isEmpty {
+                    Text(partido.nota).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Tema.panel).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 MenuModeracion(usuarioId: partido.organizadorId, nombre: partido.organizadorNombre, contexto: "partido:\(partido.id)", etiqueta: "Agregar de amigo, reportar o bloquear")
                 // Abre la app de mapas preferida.
@@ -57,6 +73,17 @@ struct DetalleView: View {
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
                 lugares(partido)
+                juegan(partido)
+                // Mandarlo por WhatsApp para completarlo.
+                if !partido.cancelado && partido.fecha > Date() {
+                    ShareLink(item: tienda.textoParaCompartir(partido)) {
+                        Label("Compartir partido", systemImage: "square.and.arrow.up")
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Tema.lima)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 44)
+                    }
+                }
                 // Si se canceló, no hay nada para hacer.
                 if !partido.cancelado { acciones(partido) }
             }
@@ -64,6 +91,18 @@ struct DetalleView: View {
         }
         .foregroundStyle(Color.white)
         // Confirmación para cancelar o bajarse.
+        .confirmationDialog(
+            sacando.map { "¿Sacar a \($0.nombre)?" } ?? "",
+            isPresented: Binding(get: { sacando != nil }, set: { if !$0 { sacando = nil } }), titleVisibility: .visible
+        ) {
+            Button("Sacar del partido", role: .destructive) {
+                if let persona = sacando { tienda.sacar(partidoId, jugadorId: persona.id) }
+                sacando = nil
+            }
+            Button("Volver", role: .cancel) { sacando = nil }
+        } message: {
+            Text("Su lugar vuelve a quedar libre. Hasta \(Int(Partido.horasAviso)) horas antes podés hacerlo.")
+        }
         .confirmationDialog(
             tienda.esMio(partido) ? "¿Cancelar este partido?" : "¿Bajarte de este partido?",
             isPresented: $confirmar, titleVisibility: .visible
@@ -79,6 +118,48 @@ struct DetalleView: View {
             }
             // cancel solo cierra el cartel.
             Button("Volver", role: .cancel) { }
+        } message: {
+            if !tienda.esMio(partido) && tienda.baja(partido) == .tarde {
+                Text("Faltan menos de \(Int(Partido.horasAviso)) horas: si te bajás, queda anotado como baja tarde y baja tu reputación.")
+            }
+        }
+    }
+
+    // Quiénes ya están confirmados. El organizador puede sacarlos antes, o marcar quién no fue después.
+    @ViewBuilder private func juegan(_ partido: Partido) -> some View {
+        let jugadores = tienda.jugadoresDe(partido)
+        if !jugadores.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Juegan (\(jugadores.count))").font(.headline)
+                if tienda.puedoMarcarFaltas(partido) {
+                    Text("Tocá a quien no fue: baja su reputación.").font(.footnote).foregroundStyle(Tema.tenue)
+                }
+                ForEach(jugadores) { persona in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(persona.nombre)
+                            Text(Posicion(rawValue: partido.aceptados[persona.id] ?? "")?.nombre ?? "").font(.footnote).foregroundStyle(Tema.tenue)
+                        }
+                        Spacer()
+                        if tienda.puedoMarcarFaltas(partido) {
+                            let falto = tienda.noVino(partido.id, persona.id)
+                            Button {
+                                tienda.alternarNoVino(partido.id, persona.id)
+                            } label: {
+                                Text(falto ? "No vino" : "Vino").fontWeight(.semibold).foregroundStyle(falto ? Tema.aviso : Tema.lima).frame(minHeight: 40)
+                            }
+                            .buttonStyle(.plain)
+                        } else if tienda.esMio(partido) && !partido.cancelado && partido.horasParaEmpezar() > Partido.horasAviso {
+                            Button {
+                                sacando = persona
+                            } label: {
+                                Text("Sacar").font(.footnote).foregroundStyle(Tema.aviso).frame(minHeight: 40)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -173,10 +254,99 @@ struct DetalleView: View {
                 BotonSecundario(texto: "Abrir chat") { abrir(.chat(partidoId)) }
             }
             if tienda.esMio(partido) {
+                if partido.fecha > Date() { BotonSecundario(texto: "Editar partido") { editando = true } }
                 BotonSecundario(texto: "Cancelar partido", color: Tema.aviso) { confirmar = true }
-            } else if let solicitud = tienda.miSolicitud(partidoId), solicitud.estado != .rechazada {
-                BotonSecundario(texto: solicitud.estado == .aceptada ? "Bajarme del partido" : "Retirar pedido", color: Tema.aviso) { confirmar = true }
+            } else if let solicitud = tienda.miSolicitud(partidoId), solicitud.estado != .rechazada, partido.fecha > Date() {
+                if tienda.baja(partido) == .cerrada {
+                    Text("Falta menos de \(Int(Partido.horasCierre)) horas: ya no te podés bajar. Si no podés ir, avisá por el chat.")
+                        .font(.footnote).foregroundStyle(Tema.tenue)
+                } else {
+                    BotonSecundario(texto: solicitud.estado == .aceptada ? "Bajarme del partido" : "Retirar pedido", color: Tema.aviso) { confirmar = true }
+                }
             }
+        }
+    }
+}
+
+/// El organizador corrige su partido. Los puestos con aceptados no pueden quedar con menos lugares.
+struct EditarPartidoView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    @Environment(\.dismiss) var dismiss
+    @State private var fecha: Date = Date()
+    @State private var direccion: String = ""
+    @State private var cantidades: [Posicion: Int] = [:]
+    @State private var precio: String = ""
+    @State private var nota: String = ""
+    @State private var cargado: Bool = false
+
+    // Aceptados por puesto: el mínimo de cada contador.
+    private func ocupados(_ posicion: Posicion) -> Int {
+        partido.aceptados.values.filter { $0 == posicion.rawValue }.count
+    }
+
+    private var pendiente: String? {
+        if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }
+        if fecha <= Date() { return "La fecha tiene que ser futura." }
+        if Moderacion.ofensivo(direccion + " " + nota) { return Moderacion.aviso }
+        if !precio.isEmpty && Int(precio) == nil { return "El precio va en números, sin puntos." }
+        if partido.formato.posiciones.reduce(0, { $0 + (cantidades[$1] ?? 0) }) == 0 { return "Tiene que quedar al menos un lugar." }
+        return nil
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Editar partido").font(Tema.titular(32))
+                TextField("Nombre de la cancha", text: $direccion, prompt: Text("Nombre de la cancha").foregroundStyle(Tema.tenue))
+                    .textFieldStyle(.plain)
+                    .enCampo()
+                DatePicker("Fecha y hora", selection: $fecha, displayedComponents: [.date, .hourAndMinute])
+                Text("Lugares").font(.headline)
+                ForEach(partido.formato.posiciones) { posicion in
+                    let cantidad = cantidades[posicion] ?? 0
+                    let minimo = ocupados(posicion)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(posicion.nombre)
+                            if minimo > 0 { Text("\(minimo) ya aceptado\(minimo == 1 ? "" : "s")").font(.footnote).foregroundStyle(Tema.tenue) }
+                        }
+                        Spacer()
+                        Stepper("\(cantidad)", onIncrement: { cantidades[posicion] = min(partido.formato.jugadores - 1, cantidad + 1) }, onDecrement: { cantidades[posicion] = max(minimo, cantidad - 1) })
+                            .fixedSize()
+                    }
+                }
+                TextField("Precio por jugador", text: $precio, prompt: Text("Precio por jugador, en pesos").foregroundStyle(Tema.tenue))
+                    .textFieldStyle(.plain)
+                    .campoNumero()
+                    .enCampo()
+                TextField("Nota", text: $nota, prompt: Text("Nota para los que juegan").foregroundStyle(Tema.tenue))
+                    .textFieldStyle(.plain)
+                    .enCampo()
+                if let pendiente {
+                    Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
+                }
+                BotonPrincipal(texto: "Guardar cambios", activo: pendiente == nil && !tienda.sinConexion) {
+                    let cupos = partido.formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
+                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: Int(precio) ?? 0, nota: nota) {
+                        dismiss()
+                    }
+                }
+                BotonSecundario(texto: "Volver") { dismiss() }
+            }
+            .foregroundStyle(Color.white)
+            .padding(20)
+        }
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        .onAppear {
+            // Arranca con los datos actuales, una sola vez.
+            guard !cargado else { return }
+            cargado = true
+            fecha = partido.fecha
+            direccion = partido.direccion
+            precio = partido.precio > 0 ? "\(partido.precio)" : ""
+            nota = partido.nota
+            for cupo in partido.cupos { cantidades[cupo.posicion] = cupo.cantidad }
         }
     }
 }

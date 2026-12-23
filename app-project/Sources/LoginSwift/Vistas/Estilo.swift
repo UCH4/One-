@@ -293,6 +293,15 @@ extension View {
         #endif
     }
 
+    /// Teclado de números, para precios.
+    func campoNumero() -> some View {
+        #if SKIP || os(iOS)
+        return keyboardType(.numberPad)
+        #else
+        return self
+        #endif
+    }
+
     /// Teclado de mail, sin mayúsculas ni correcciones.
     func campoMail() -> some View {
         #if SKIP || os(iOS)

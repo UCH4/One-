@@ -17,6 +17,10 @@ struct PerfilView: View {
                         Text(tienda.perfil.nombre).font(Tema.titular(36))
                         Text("\(tienda.perfil.zona), hasta \(tienda.perfil.radioKm) km")
                             .foregroundStyle(Tema.tenue)
+                        // Cómo te ven los organizadores.
+                        if let reputacion = tienda.reputacion(tienda.perfil.id) {
+                            Text(reputacion.titulo).font(.footnote).fontWeight(.semibold).foregroundStyle(reputacion.puntos <= 2 ? Tema.lima : Tema.aviso)
+                        }
                     }
                     Spacer()
                     // Amigos: código, invitar y lista.
@@ -55,6 +59,7 @@ struct PerfilView: View {
             .padding(20)
         }
         .background(Tema.fondo)
+        .task { await tienda.cargarReputacion(tienda.perfil.id) }
     }
 
     // Lista según la solapa elegida.

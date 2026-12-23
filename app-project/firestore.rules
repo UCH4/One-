@@ -27,6 +27,25 @@ service cloud.firestore {
         && datos.longitud is number && datos.longitud >= -180 && datos.longitud <= 180;
     }
 
+    // Ya borró su perfil: está borrando la cuenta, y ahí todo se puede.
+    function sinPerfil() {
+      return !exists(/databases/$(database)/documents/one_perfiles/$(currentUID()));
+    }
+
+    // Horas que faltan para un partido (negativo si ya empezó).
+    function horasPara(partido) {
+      return (partido.fecha - request.time.toMillis() / 1000) / 3600;
+    }
+
+    // Puedo bajarme de un partido en el que estoy aceptado: con más de 3 horas, libre;
+    // entre 3 y 2, solo anotando la baja tarde en la misma operación; con menos, no.
+    // Si el partido se canceló, siempre.
+    function puedoBajarme(partidoId, partido) {
+      let falta = /databases/$(database)/documents/one_faltas/$(partidoId + '_' + currentUID());
+      return sinPerfil() || partido.cancelado == true || horasPara(partido) > 3
+        || (horasPara(partido) > 2 && existsAfter(falta) && getAfter(falta).data.tipo == 'tarde');
+    }
+
     // true si quien organiza bloqueó a quien hace el pedido.
     function meBloqueo(organizadorId) {
       let privado = /databases/$(database)/documents/one_privados/$(organizadorId);
@@ -115,6 +134,32 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: faltas, de donde sale la reputación. El id es partido_jugador.
+    // "tarde" la anota el propio jugador al bajarse entre 3 y 2 horas antes;
+    // "noVino" la marca el organizador después del partido.
+    // ==========================================================
+    match /one_faltas/{faltaId} {
+      function partidoDe(id) {
+        return get(/databases/$(database)/documents/one_partidos/$(id)).data;
+      }
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['partidoId', 'jugadorId', 'tipo', 'fecha'])
+        && faltaId == request.resource.data.partidoId + '_' + request.resource.data.jugadorId
+        && request.resource.data.fecha is number
+        && ((request.resource.data.tipo == 'tarde' && request.resource.data.jugadorId == currentUID())
+            || (request.resource.data.tipo == 'noVino'
+                && partidoDe(request.resource.data.partidoId).organizadorId == currentUID()
+                && request.resource.data.jugadorId in partidoDe(request.resource.data.partidoId).aceptados
+                && partidoDe(request.resource.data.partidoId).cancelado == false
+                && horasPara(partidoDe(request.resource.data.partidoId)) < 0));
+      // El organizador puede corregir un "no vino"; cada uno borra las suyas solo al borrar la cuenta.
+      allow delete: if isAuthenticated()
+        && ((resource.data.tipo == 'noVino' && partidoDe(resource.data.partidoId).organizadorId == currentUID())
+            || (resource.data.jugadorId == currentUID() && sinPerfil()));
+    }
+
+    // ==========================================================
     // ONE: reportes. Se crean desde la app y nadie los lee desde ella:
     // se revisan en la consola de Firebase.
     // ==========================================================
@@ -146,7 +191,33 @@ service cloud.firestore {
       function meBajo() {
         return cambios().hasOnly(['aceptados'])
           && cambiosDeJugadores().hasOnly([currentUID()])
-          && !(currentUID() in request.resource.data.aceptados);
+          && !(currentUID() in request.resource.data.aceptados)
+          && puedoBajarme(partidoId, resource.data);
+      }
+
+      // El organizador saca a un aceptado, con más de 3 horas de anticipación, y rechaza su pedido a la vez.
+      function saco() {
+        let antes = resource.data.aceptados;
+        let ahora = request.resource.data.aceptados;
+        let quitados = antes.keys().removeAll(ahora.keys());
+        return cambios().hasOnly(['aceptados'])
+          && ahora.diff(antes).affectedKeys().size() == 1
+          && quitados.size() == 1
+          && horasPara(resource.data) > 3
+          && getAfter(/databases/$(database)/documents/one_solicitudes/$(partidoId + '_' + quitados[0])).data.estado == 'rechazada';
+      }
+
+      // El organizador corrige fecha, cancha, cupos, precio o nota. Los puestos de los aceptados no se pueden sacar.
+      function edito() {
+        let d = request.resource.data;
+        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota'])
+          && textoEntre(d.direccion, 1, 100)
+          && d.fecha is number
+          && d.fecha > request.time.toMillis() / 1000 - 300
+          && d.fecha < request.time.toMillis() / 1000 + 31622400
+          && d.cupos is map && d.cupos.size() > 0 && d.cupos.size() <= 11
+          && d.cupos.keys().hasAll(resource.data.aceptados.values())
+          && extrasValidos(d);
       }
 
       // El organizador suma de a un jugador, y solo si en la misma operación acepta su pedido.
@@ -163,10 +234,17 @@ service cloud.firestore {
         return cambios().hasOnly(['cancelado']) && request.resource.data.cancelado == true;
       }
 
+      // Precio por jugador en pesos y una nota corta.
+      function extrasValidos(d) {
+        return d.get('precio', 0) is int && d.get('precio', 0) >= 0 && d.get('precio', 0) <= 1000000
+          && textoEntre(d.get('nota', ''), 0, 140);
+      }
+
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
-                                                 'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado'])
+                                                 'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota'])
+        && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)
         && textoEntre(request.resource.data.direccion, 1, 100)
@@ -191,7 +269,7 @@ service cloud.firestore {
       allow update: if isAuthenticated() && (
         meBajo()
         || (resource.data.organizadorId == currentUID() && borroMiCuenta())
-        || (resource.data.organizadorId == currentUID() && resource.data.cancelado == false && (acepto() || cancelo())));
+        || (resource.data.organizadorId == currentUID() && resource.data.cancelado == false && (acepto() || cancelo() || saco() || edito())));
 
       // Chat: solo quien organiza y los aceptados.
       match /mensajes/{mensajeId} {
@@ -241,16 +319,22 @@ service cloud.firestore {
         && request.resource.data.estado == 'pendiente'
         && pedidoValido(request.resource.data);
       // Solo quien organiza responde, una vez. Al aceptar, también tiene que anotarlo en el partido.
+      // Sacar a un aceptado: pasa a rechazado y sale del partido en la misma operación.
       allow update: if isAuthenticated()
         && resource.data.organizadorId == currentUID()
-        && resource.data.estado == 'pendiente'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado'])
-        && (request.resource.data.estado == 'rechazada'
-            || (request.resource.data.estado == 'aceptada'
-                && getAfter(ruta(resource.data.partidoId)).data.aceptados[resource.data.jugadorId] == resource.data.posicion));
+        && ((resource.data.estado == 'pendiente'
+             && (request.resource.data.estado == 'rechazada'
+                 || (request.resource.data.estado == 'aceptada'
+                     && getAfter(ruta(resource.data.partidoId)).data.aceptados[resource.data.jugadorId] == resource.data.posicion)))
+            || (resource.data.estado == 'aceptada' && request.resource.data.estado == 'rechazada'
+                && !(resource.data.jugadorId in getAfter(ruta(resource.data.partidoId)).data.aceptados)));
       // Un pedido rechazado no se puede borrar para volver a insistir, salvo al borrar la cuenta: ya sin perfil.
+      // Un pedido aceptado sigue el límite de horas.
       allow delete: if isAuthenticated() && resource.data.jugadorId == currentUID()
-        && (resource.data.estado != 'rechazada' || !exists(/databases/$(database)/documents/one_perfiles/$(currentUID())));
+        && (sinPerfil()
+            || resource.data.estado == 'pendiente'
+            || (resource.data.estado == 'aceptada' && puedoBajarme(resource.data.partidoId, get(ruta(resource.data.partidoId)).data)));
     }
 
     // ==========================================================

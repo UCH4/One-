@@ -184,6 +184,20 @@ struct Partido: Identifiable, Codable, Hashable {
     var aceptados: [String: String] = [:]
     // Arranca en false: un partido nuevo no está cancelado.
     var cancelado: Bool = false
+    /// Cuánto paga cada jugador, en pesos. 0 es "no dice".
+    var precio: Int = 0
+    /// Algo para avisar: "llevar remera blanca".
+    var nota: String = ""
+
+    /// Desde cuántas horas antes ya no se puede bajar gratis ni sacar a nadie.
+    static let horasAviso: Double = 3.0
+    /// Desde cuántas horas antes ya no se puede bajar.
+    static let horasCierre: Double = 2.0
+
+    /// Horas que faltan para que empiece (negativo si ya empezó).
+    func horasParaEmpezar(_ ahora: Date = Date()) -> Double {
+        fecha.timeIntervalSince(ahora) / 3600.0
+    }
 
     // condición ? a : b devuelve a si se cumple y b si no.
     var resumen: String { zona.isEmpty ? formato.nombre : "\(formato.nombre) en \(zona)" }
