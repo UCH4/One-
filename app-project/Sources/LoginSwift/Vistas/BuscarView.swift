@@ -166,6 +166,17 @@ struct BuscarView: View {
                 } label: {
                     chip(tienda.filtros.tipo?.nombre ?? "Quiénes juegan", activo: tienda.filtros.tipo != nil)
                 }
+                // Partidos de amigos: solo si tengo alguno.
+                if !tienda.amigos.isEmpty {
+                    Menu {
+                        Button("Todos los partidos") { tienda.filtros.amigos = nil }
+                        ForEach(FiltroAmigos.allCases) { opcion in
+                            Button(opcion.rawValue) { tienda.filtros.amigos = opcion }
+                        }
+                    } label: {
+                        chip(tienda.filtros.amigos?.rawValue ?? "Amigos", activo: tienda.filtros.amigos != nil)
+                    }
+                }
             }
         }
     }

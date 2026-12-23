@@ -46,8 +46,18 @@ enum Moderacion {
         "puto", "puta", "trolo", "trola", "maricon", "marica", "pelotudo", "pelotuda",
         "forro", "forra", "mogolico", "mogolica", "sorete", "conchudo", "conchuda",
         "hdp", "hijodeputa", "chupala", "chupame", "pija", "verga", "garcha",
-        "retrasado", "retrasada", "sudaca", "villero", "villera", "nazi", "pajero", "pajera"
+        "retrasado", "retrasada", "sudaca", "villero", "villera", "nazi", "pajero", "pajera",
+        // Glosario argentino. Sin "boludo" (se usa entre amigos) ni palabras con otro sentido
+        // en la cancha o en una dirección ("bolita", "paraguas", "gil", "chorro").
+        "putito", "putita", "putazo", "trolazo", "trolito", "maricona", "tortillera", "tortillero", "mongolico",
+        "mongolica", "cornudo", "cornuda", "culiado", "culiada", "culeado", "culeada", "culiao", "mierda",
+        "orto", "ojete", "poronga", "choto", "chota", "petera", "petero", "chupapija", "chupaverga",
+        "hijueputa", "hijaputa", "garca", "turro", "turra", "cagon", "cagona", "sidoso", "sidosa",
+        "cogete", "cogeme", "lpm", "lptm", "lpmqtp", "lcdtm", "ctm", "ptm"
     ]
+
+    /// Frases que palabra por palabra pasarían: "la concha de tu madre".
+    static let frases: [String] = ["la concha de", "concha de tu", "concha de su", "andate a cagar", "chupame la", "chupala"]
 
     /// true si el texto tiene alguna palabra prohibida.
     static func ofensivo(_ texto: String) -> Bool {
@@ -70,7 +80,9 @@ enum Moderacion {
             let singular = palabra.hasSuffix("s") ? String(palabra.dropLast()) : palabra
             if prohibidas.contains(palabra) || prohibidas.contains(singular) { return true }
         }
-        // "hijo de puta" separado ya lo frena "puta".
+        // "hijo de puta" separado ya lo frena "puta". Las frases se buscan con las palabras separadas por un espacio.
+        let unido = " " + palabras.joined(separator: " ") + " "
+        for frase in frases where unido.contains(" " + frase + " ") { return true }
         return false
     }
 

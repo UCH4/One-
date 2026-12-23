@@ -295,6 +295,26 @@ import Foundation
         #expect(leido.bloqueados == ["caro": "Caro"])
     }
 
+    @Test func elFiltroDeAmigosMiraQuienArmaYQuienJuega() throws {
+        var datos = DatosDePrueba.crear()
+        datos.perfil.amigos = ["amiga": "Ana"]
+        var arma = datos.partidos[0]
+        arma.organizadorId = "amiga"
+        var juega = datos.partidos[1]
+        juega.organizadorId = "otro"
+        juega.aceptados = ["amiga": "ala"]
+        var ninguno = datos.partidos[2]
+        ninguno.organizadorId = "otro"
+        ninguno.aceptados = [:]
+        ninguno.reservados = [:]
+        let t = Tienda(almacen: AlmacenEnMemoria(datos: datos))
+        #expect(t.pasaAmigos(arma, FiltroAmigos.organiza))
+        #expect(!t.pasaAmigos(juega, FiltroAmigos.organiza))
+        #expect(t.pasaAmigos(juega, FiltroAmigos.juega))
+        #expect(t.pasaAmigos(arma, FiltroAmigos.cualquiera) && t.pasaAmigos(juega, FiltroAmigos.cualquiera))
+        #expect(!t.pasaAmigos(ninguno, FiltroAmigos.cualquiera))
+    }
+
     @Test func elFiltroFrenaInsultosYNoPalabrasComunes() throws {
         #expect(Moderacion.ofensivo("Sos un pelotudo"))
         #expect(Moderacion.ofensivo("PUTOS"))
@@ -304,6 +324,14 @@ import Foundation
         #expect(!Moderacion.ofensivo("Disputa del título"))
         #expect(!Moderacion.ofensivo("Cancha Los Pumas"))
         #expect(!Moderacion.ofensivo(""))
+        // Glosario argentino y frases.
+        #expect(Moderacion.ofensivo("Andá a la concha de tu madre"))
+        #expect(Moderacion.ofensivo("culiado"))
+        #expect(Moderacion.ofensivo("LPM llegué tarde"))
+        #expect(Moderacion.ofensivo("sos un cagón"))
+        #expect(!Moderacion.ofensivo("Che boludo, traé la pelota"))
+        #expect(!Moderacion.ofensivo("Traer paraguas por las dudas"))
+        #expect(!Moderacion.ofensivo("Cancha La Concha Acústica"))
     }
 
     @Test func bloquearOcultaSusPartidos() throws {

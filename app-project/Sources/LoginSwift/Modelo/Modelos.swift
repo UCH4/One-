@@ -502,6 +502,17 @@ struct Filtros: Hashable {
     /// Solo partidos de este nivel o de este tipo.
     var nivel: Nivel? = nil
     var tipo: TipoPartido? = nil
+    /// Solo partidos que arma un amigo, o donde ya juega alguno.
+    var amigos: FiltroAmigos? = nil
+}
+
+/// Filtro de amigos del mapa.
+enum FiltroAmigos: String, CaseIterable, Identifiable, Hashable {
+    case cualquiera = "Con amigos"
+    case organiza = "Lo arma un amigo"
+    case juega = "Juega un amigo"
+
+    var id: String { rawValue }
 }
 
 // Pasa fechas a texto.

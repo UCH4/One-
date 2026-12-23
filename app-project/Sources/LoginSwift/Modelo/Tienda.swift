@@ -445,11 +445,22 @@ import Observation
         })
     }
 
+    /// Lo arma un amigo, o ya juega alguno (aceptado o con el lugar guardado).
+    func pasaAmigos(_ partido: Partido, _ filtro: FiltroAmigos) -> Bool {
+        let arma = esAmigo(partido.organizadorId)
+        let juega = partido.aceptados.keys.contains(where: { esAmigo($0) })
+            || partido.reservados.keys.contains(where: { esAmigo($0) })
+        if filtro == FiltroAmigos.organiza { return arma }
+        if filtro == FiltroAmigos.juega { return juega }
+        return arma || juega
+    }
+
     // Aplica los filtros elegidos.
     private func pasaFiltros(_ partido: Partido, ahora: Date) -> Bool {
         if let formato = filtros.formato, partido.formato != formato { return false }
         if let nivel = filtros.nivel, partido.nivel != nivel { return false }
         if let tipo = filtros.tipo, partido.tipo != tipo { return false }
+        if let amigos = filtros.amigos, !pasaAmigos(partido, amigos) { return false }
         // Los filtros de puesto no se aplican a mis partidos: siempre los veo.
         if !participo(partido) {
             if let posicion = filtros.posicion, libres(partido, posicion) == 0 { return false }
