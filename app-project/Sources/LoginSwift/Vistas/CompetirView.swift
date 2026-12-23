@@ -50,7 +50,7 @@ struct FilaTorneo: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "trophy.fill").font(.title2).foregroundStyle(Tema.lima).frame(width: 40)
+            Icono(nombre: Icono.trofeo, tamano: 24.0, color: Tema.lima).frame(width: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(torneo.nombre).font(.headline)
                 Text("\(torneo.formato.nombre) en \(torneo.zona), desde \(Fechas.dia(torneo.fecha))")

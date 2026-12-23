@@ -238,13 +238,13 @@ struct BienvenidaView: View {
     private let pasos: [PasoBienvenida] = [
         PasoBienvenida(icono: "map.fill", titulo: "Encontrá partidos cerca", texto: "En el Mapa ves los partidos a los que les falta gente. Tocá uno y pedí tu lugar en el puesto que juegues."),
         PasoBienvenida(icono: "plus.circle.fill", titulo: "¿Te falta uno? Publicalo", texto: "En Crear armás tu partido con los puestos que buscás. Te llegan los pedidos y elegís a quién sumar."),
-        PasoBienvenida(icono: "trophy.fill", titulo: "Torneos, ranking y amigos", texto: "Armá ligas con tus amigos, sumá partidos en el ranking y cumplí: bajarte a último momento baja tu reputación.")
+        PasoBienvenida(icono: Icono.trofeo, titulo: "Torneos, ranking y amigos", texto: "Armá ligas con tus amigos, sumá partidos en el ranking y cumplí: bajarte a último momento baja tu reputación.")
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Spacer()
-            Image(systemName: pasos[paso].icono).font(.system(size: 56)).foregroundStyle(Tema.lima)
+            Icono(nombre: pasos[paso].icono, tamano: 56.0, color: Tema.lima)
             Text(pasos[paso].titulo).font(Tema.titular(34))
             Text(pasos[paso].texto).foregroundStyle(Tema.tenue)
             Spacer()

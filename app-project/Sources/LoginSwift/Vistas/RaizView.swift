@@ -17,13 +17,13 @@ enum Pestana: Int, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    // Dibujo de cada pestaña. Son símbolos que ya trae el sistema.
+    // Dibujo de cada pestaña. Son símbolos que ya trae el sistema, salvo el trofeo, que es propio.
     var icono: String {
         switch self {
         case .perfil: return "person.fill"
         case .mapa: return "mappin.circle.fill"
         case .crear: return "plus.circle.fill"
-        case .competir: return "trophy.fill"
+        case .competir: return Icono.trofeo
         case .avisos: return "bell.fill"
         }
     }
@@ -131,7 +131,7 @@ struct RaizView: View {
                     VStack(spacing: 3) {
                         // El número rojo: pedidos por responder y mensajes sin leer.
                         ZStack(alignment: .topTrailing) {
-                            Image(systemName: opcion.icono).font(.title3).frame(width: 34, height: 26)
+                            Icono(nombre: opcion.icono, tamano: 20.0, color: pestana == opcion ? Tema.lima : Tema.tenue).frame(width: 34, height: 26)
                             if opcion == .avisos && tienda.avisosPendientes > 0 {
                                 Text(tienda.avisosPendientes > 99 ? "99+" : "\(tienda.avisosPendientes)")
                                     .font(.caption2)
