@@ -70,7 +70,6 @@ open class MainActivity: AppCompatActivity {
         }
 
         AppDelegate.shared.onLaunch()
-        if (savedInstanceState == null) Actualizador(this).revisar()
 
         // Example of requesting permissions on startup.
         // These must match the permissions in the AndroidManifest.xml file.
@@ -92,7 +91,11 @@ open class MainActivity: AppCompatActivity {
     override fun onResume() {
         super.onResume()
         AppDelegate.shared.onResume()
+        // Testers: al abrir o volver a la app, busca si hay versión nueva (como mucho cada 6 horas).
+        actualizador.revisarSiToca()
     }
+
+    private val actualizador by lazy { Actualizador(this) }
 
     override fun onPause() {
         super.onPause()

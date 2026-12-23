@@ -53,7 +53,7 @@ Cada uno tiene un **código de amigo** para invitar por WhatsApp: cuando alguien
 
 <br>
 
-Sale del mismo código. Cambia el mapa: Apple Maps en iPhone y OpenStreetMap en Android.
+Sale del mismo código. Cambia el mapa: Apple Maps en iPhone y MapLibre con el estilo de OpenFreeMap en Android.
 
 <img src="docs/capturas/mapa-android.jpg" width="240" alt="El mismo mapa de partidos en Android">
 
@@ -122,7 +122,7 @@ Se escribe **una sola vez en Swift**. En iPhone corre tal cual, y [Skip](https:/
 flowchart TD
     codigo["Código en Swift<br>pantallas y lógica"]
     codigo -->|directo| ios["iPhone<br>SwiftUI y Apple Maps"]
-    codigo -->|Skip traduce| android["Android<br>Jetpack Compose y OpenStreetMap"]
+    codigo -->|Skip traduce| android["Android<br>Jetpack Compose y MapLibre"]
     ios <--> firebase[("Firebase<br>cuentas, partidos y chats")]
     android <--> firebase
 ```
@@ -224,4 +224,4 @@ La app está en beta. Estas son las ideas para más adelante:
 
 One empezó como una app de iPhone hecha con UIKit para aprender Swift y Firebase. Después se rehízo de cero con SwiftUI y Skip para que también funcione en Android. El código original quedó en [`LoginSwift`](LoginSwift).
 
-Las localidades salen de [Georef](https://www.argentina.gob.ar/georef) (datos.gob.ar) y los mapas de Android, de [OpenStreetMap](https://www.openstreetmap.org/copyright).
+Las localidades salen de [Georef](https://www.argentina.gob.ar/georef) (datos.gob.ar) y los mapas de Android, de [OpenFreeMap](https://openfreemap.org) con datos de [OpenStreetMap](https://www.openstreetmap.org/copyright).

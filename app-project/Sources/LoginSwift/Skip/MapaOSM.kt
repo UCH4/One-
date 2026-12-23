@@ -10,7 +10,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.content.Context
 import android.view.MotionEvent
 // Compose es el SwiftUI de Android.
@@ -20,24 +19,33 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
-// osmdroid es la biblioteca del mapa de OpenStreetMap.
-import org.osmdroid.config.Configuration
-import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.CustomZoomButtonsController
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.CopyrightOverlay
-import org.osmdroid.views.overlay.MapEventsOverlay
-import org.osmdroid.views.overlay.Marker
+// MapLibre dibuja mapas vectoriales, suaves como los de Google o Apple.
+import org.maplibre.android.MapLibre
+import org.maplibre.android.annotations.IconFactory
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
 import kotlin.math.cos
 import kotlin.math.ln
 
+/// Estilo oscuro de OpenFreeMap: gratis, sin clave y sin límite, con los datos de OpenStreetMap.
+/// Combina con el modo oscuro de la app y con el mapa del iPhone.
+private const val ESTILO = "https://tiles.openfreemap.org/styles/dark"
+
 /// MapView que no le cede el arrastre al paginador de pestañas, o que ignora los toques si es fijo.
 private class MapaConGestos(context: Context, val interactivo: Boolean) : MapView(context) {
+    // El mapa, cuando terminó de cargar.
+    var mapa: MapLibreMap? = null
+    // Lo que hay que dibujar apenas cargue.
+    var pendiente: (() -> Unit)? = null
     // Último centro mostrado, para no mover el mapa sin necesidad.
     var centroActual: Coordenada? = null
     var llamadoActual: Int = 0
+    // Qué punto es cada marcador.
+    val puntoDe = mutableMapOf<Long, String>()
 
     // Recibe cada toque.
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -70,77 +78,85 @@ internal fun MapaOSM(
         modifier = modifier.clipToBounds(),
         // factory crea el mapa, una sola vez.
         factory = { context ->
-            // OpenStreetMap exige identificar la app que pide los mapas.
-            Configuration.getInstance().userAgentValue = context.packageName
+            MapLibre.getInstance(context)
             MapaConGestos(context, interactivo).apply {
-                // De dónde salen las imágenes del mapa.
-                setTileSource(TileSourceFactory.MAPNIK)
-                // Acercar con dos dedos.
-                setMultiTouchControls(interactivo)
-                // Sin botones de zoom.
-                zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-                // Agranda el mapa según la pantalla, para que se lea.
-                isTilesScaledToDpi = true
-                // Límite para alejarse.
-                minZoomLevel = 4.0
+                // El mapa de MapLibre necesita saber en qué momento de la vida de la pantalla está.
+                onCreate(null)
+                onStart()
                 onResume()
+                val vista = this
+                getMapAsync { m ->
+                    m.uiSettings.setAllGesturesEnabled(interactivo)
+                    m.uiSettings.isRotateGesturesEnabled = false
+                    m.uiSettings.isTiltGesturesEnabled = false
+                    m.uiSettings.isCompassEnabled = false
+                    m.uiSettings.isLogoEnabled = false
+                    // El crédito de OpenStreetMap queda (es obligatorio): la "i" de la esquina.
+                    m.uiSettings.isAttributionEnabled = true
+                    m.setMinZoomPreference(3.0)
+                    m.addOnMapClickListener { p ->
+                        tocarMapa(Coordenada(latitud = p.latitude, longitud = p.longitude))
+                        true
+                    }
+                    m.setOnMarkerClickListener { marcador ->
+                        vista.puntoDe[marcador.id]?.let { tocarPunto(it) }
+                        true
+                    }
+                    m.setStyle(Style.Builder().fromUri(ESTILO)) {
+                        vista.mapa = m
+                        vista.pendiente?.invoke()
+                        vista.pendiente = null
+                    }
+                }
             }
         },
         // Al cerrar la pantalla, libera el mapa.
-        onRelease = { it.onPause(); it.onDetach() },
+        onRelease = { it.onPause(); it.onStop(); it.onDestroy() },
         // update corre cada vez que cambian los datos.
-        update = { mapa ->
-            // Mueve el mapa solo si cambió el centro o se lo pidieron.
-            if (mapa.centroActual != centro || mapa.llamadoActual != llamado) {
-                mapa.centroActual = centro
-                mapa.llamadoActual = llamado
-                mapa.controller.setZoom(zoomPara(km, centro.latitud))
-                mapa.controller.setCenter(GeoPoint(centro.latitud, centro.longitud))
-            }
-            // Borra los marcadores y los vuelve a poner.
-            mapa.overlays.clear()
-            // Crédito de OpenStreetMap, que es obligatorio.
-            mapa.overlays.add(CopyrightOverlay(mapa.context).apply { setAlignBottom(false); setAlignRight(false) })
-            // Detecta los toques en el mapa.
-            mapa.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
-                override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
-                    tocarMapa(Coordenada(latitud = p.latitude, longitud = p.longitude))
-                    return true
+        update = { vista ->
+            val dibujar = {
+                val m = vista.mapa
+                if (m != null) {
+                    // Mueve el mapa solo si cambió el centro o se lo pidieron.
+                    if (vista.centroActual != centro || vista.llamadoActual != llamado) {
+                        vista.centroActual = centro
+                        vista.llamadoActual = llamado
+                        m.cameraPosition = CameraPosition.Builder()
+                            .target(LatLng(centro.latitud, centro.longitud))
+                            .zoom(zoomPara(km, centro.latitud))
+                            .build()
+                    }
+                    // Borra los marcadores y los vuelve a poner.
+                    m.removeAnnotations()
+                    vista.puntoDe.clear()
+                    val iconos = IconFactory.getInstance(vista.context)
+                    for (punto in puntos) {
+                        val dibujo = if (punto.texto.isEmpty()) puntoCentro(vista.context) else etiqueta(vista.context, punto.texto, punto.destacado, punto.propio)
+                        val marcador = m.addMarker(
+                            MarkerOptions()
+                                .position(LatLng(punto.lugar.latitud, punto.lugar.longitud))
+                                .icon(iconos.fromBitmap(dibujo))
+                        )
+                        vista.puntoDe[marcador.id] = punto.id
+                    }
                 }
-                override fun longPressHelper(p: GeoPoint): Boolean = false
-            }))
-            // Un marcador por punto.
-            for (punto in puntos) {
-                val id = punto.id
-                mapa.overlays.add(Marker(mapa).apply {
-                    position = GeoPoint(punto.lugar.latitud, punto.lugar.longitud)
-                    // Punto azul si no tiene texto, o la etiqueta con la hora.
-                    icon = if (punto.texto.isEmpty()) puntoCentro(mapa.context) else etiqueta(mapa.context, punto.texto, punto.destacado, punto.propio)
-                    title = punto.texto
-                    // La punta de la etiqueta va en el lugar exacto.
-                    setAnchor(Marker.ANCHOR_CENTER, if (punto.texto.isEmpty()) Marker.ANCHOR_CENTER else Marker.ANCHOR_BOTTOM)
-                    // Sin el globo de información que trae la biblioteca.
-                    setInfoWindow(null)
-                    // Al tocarlo, avisa cuál fue.
-                    setOnMarkerClickListener { _, _ -> tocarPunto(id); true }
-                })
             }
-            // Pide que se redibuje.
-            mapa.invalidate()
+            // Si el mapa todavía carga, lo dibuja apenas esté.
+            if (vista.mapa == null) vista.pendiente = dibujar else dibujar()
         }
     )
 }
 
-/// Zoom que muestra unos `km` kilómetros en 400 dp.
+/// Zoom de MapLibre que muestra unos `km` kilómetros en 400 dp.
 private fun zoomPara(km: Double, latitud: Double): Double {
     // Cuántos metros entran en cada punto de la pantalla.
     val metrosPorPunto = km * 1000.0 / 400.0
     // Cada nivel de zoom muestra la mitad que el anterior, por eso el logaritmo.
-    return ln(156543.03 * cos(Math.toRadians(latitud)) / metrosPorPunto) / ln(2.0)
+    return ln(78271.517 * cos(Math.toRadians(latitud)) / metrosPorPunto) / ln(2.0)
 }
 
 /// Punto azul desde el que se busca.
-private fun puntoCentro(context: Context): BitmapDrawable {
+private fun puntoCentro(context: Context): Bitmap {
     // density adapta el tamaño a la calidad de cada pantalla.
     val lado = 20f * context.resources.displayMetrics.density
     // Bitmap es una imagen vacía y Canvas, el lápiz para dibujar en ella.
@@ -152,11 +168,11 @@ private fun puntoCentro(context: Context): BitmapDrawable {
     canvas.drawCircle(lado / 2f, lado / 2f, lado / 2f, pintura)
     pintura.color = ColorAndroid.rgb(10, 122, 255)
     canvas.drawCircle(lado / 2f, lado / 2f, lado * 0.33f, pintura)
-    return BitmapDrawable(context.resources, bitmap)
+    return bitmap
 }
 
 // Dibuja la etiqueta de un partido.
-private fun etiqueta(context: Context, texto: String, destacado: Boolean, propio: Boolean): BitmapDrawable {
+private fun etiqueta(context: Context, texto: String, destacado: Boolean, propio: Boolean): Bitmap {
     val dp = context.resources.displayMetrics.density
     // Cómo es la letra.
     val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -195,5 +211,5 @@ private fun etiqueta(context: Context, texto: String, destacado: Boolean, propio
     }
     // Escribe el texto centrado.
     canvas.drawText(texto, ancho / 2f, alto / 2f - (letra.ascent() + letra.descent()) / 2f, letra)
-    return BitmapDrawable(context.resources, bitmap)
+    return bitmap
 }

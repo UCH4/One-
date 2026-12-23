@@ -16,6 +16,16 @@ internal class Actualizador(private val actividad: Activity) {
         if (firebase.isTesterSignedIn) buscar() else pedirCuenta()
     }
 
+    /// Revisa si pasaron 6 horas desde la última vez, para no preguntar cada vez que se vuelve a la app.
+    fun revisarSiToca() {
+        if (!BuildConfig.ES_BETA) return
+        val preferencias = actividad.getSharedPreferences("one_actualizador", Activity.MODE_PRIVATE)
+        val ahora = System.currentTimeMillis()
+        if (ahora - preferencias.getLong("ultima", 0L) < 6 * 3600 * 1000L) return
+        preferencias.edit().putLong("ultima", ahora).apply()
+        revisar()
+    }
+
     private fun pedirCuenta() = preguntar(
         titulo = "Avisos de versión nueva",
         texto = "Entrá con la cuenta de Google en la que te invitaron y te avisamos cuando haya una versión nueva.",

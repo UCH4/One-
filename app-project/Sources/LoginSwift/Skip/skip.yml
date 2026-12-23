@@ -6,5 +6,5 @@ build:
   contents:
     - block: 'dependencies'
       contents:
-        # Mapa de OpenStreetMap para Android, no necesita clave de API
-        - 'implementation("org.osmdroid:osmdroid-android:6.1.20")'
+        # Mapa de Android: MapLibre con el estilo de OpenFreeMap, sin clave de API
+        - 'implementation("org.maplibre.gl:android-sdk:13.8.1")'
