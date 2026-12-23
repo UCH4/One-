@@ -90,3 +90,6 @@ node_modules/
 # Servidor de avisos (Cloudflare): secretos locales y caché
 .dev.vars
 .wrangler/
+
+# Credenciales de Instagram (Meta)
+marketing/.env
