@@ -476,6 +476,8 @@ enum Cambio {
     func desconectar() {
         escuchaZona?.remove()
         escuchaZona = nil
+        // Que no se vuelva a abrir sola después de salir.
+        zonaCentro = nil
         for escucha in escuchas { escucha.remove() }
         for escucha in chats.values { escucha.remove() }
         for lista in torneoAbierto.values { for escucha in lista { escucha.remove() } }
@@ -493,6 +495,10 @@ enum Cambio {
     private var escuchaZona: ListenerRegistration? = nil
     // Sin cuenta solo se ven los partidos abiertos a todos (ni privados ni de grupo).
     private var soloPublicos: Bool = false
+    // La zona que se está escuchando, para volver a abrirla si Firestore corta la escucha.
+    private var zonaCentro: Coordenada? = nil
+    private var zonaRadio: Int = 5
+    private var intentosZona: Int = 0
 
     /// Sin cuenta: solo los partidos públicos de la zona. Nada más se lee ni se escribe.
     func conectarVisitante(centro: Coordenada, radioKm: Int, _ avisar: @escaping (Novedad) -> Void) {
@@ -504,11 +510,19 @@ enum Cambio {
     /// Solo los partidos futuros en una franja alrededor de la zona, no los de todo el país.
     /// La franja es de latitud (Firestore filtra por un rango por campo): al menos 50 km para cada lado.
     func escucharZona(centro: Coordenada, radioKm: Int) {
+        zonaCentro = centro
+        zonaRadio = radioKm
+        intentosZona = 0
+        abrirZona()
+    }
+
+    private func abrirZona() {
+        guard let centro = zonaCentro else { return }
         escuchaZona?.remove()
         // 86400 segundos son un día: no trae partidos más viejos.
         let ayer: Double = Date().timeIntervalSince1970 - 86400.0
         // Un grado de latitud son unos 111 km.
-        let grados: Double = Double(max(radioKm * 2, 50)) / 111.0
+        let grados: Double = Double(max(zonaRadio * 2, 50)) / 111.0
         var consulta: Query = partidos
             .whereField("latitud", isGreaterThan: centro.latitud - grados)
             .whereField("latitud", isLessThan: centro.latitud + grados)
@@ -517,7 +531,27 @@ enum Cambio {
         if soloPublicos { consulta = consulta.whereField("privado", isEqualTo: false).whereField("grupoId", isEqualTo: "") }
         // compactMap convierte cada documento y descarta los que están mal. Esta escucha también avisa si hay conexión.
         escuchaZona = registrar(consulta, conConexion: true, { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }) {
-            self.avisar(.problema("No se pudieron cargar los datos. Cerrá la app y volvé a abrirla."))
+            self.reintentarZona()
+        }
+    }
+
+    /// Si Firestore corta la escucha de la zona (por ejemplo, mientras se arma un índice), se vuelve a abrir
+    /// unas veces, esperando cada vez más. Si Firestore contestó con un error, hay internet: no es "Sin conexión".
+    private func reintentarZona() {
+        escuchaZona = nil
+        avisar(.conexion(true))
+        intentosZona += 1
+        guard intentosZona <= 5 else {
+            avisar(.problema("No se pudieron cargar los partidos. Cerrá la app y volvé a abrirla en un rato."))
+            return
+        }
+        let intento = intentosZona
+        Task { @MainActor in
+            // 3 segundos, 6, 9... (la unidad es nanosegundos).
+            let espera: Double = Double(intento) * 3_000_000_000.0
+            try? await Task.sleep(nanoseconds: UInt64(espera))
+            // Solo si nadie la abrió de nuevo mientras tanto (por ejemplo, al cambiar de zona).
+            if self.escuchaZona == nil { self.abrirZona() }
         }
     }
 
