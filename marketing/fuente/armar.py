@@ -108,6 +108,12 @@ POSTS = {
       <span class="chip si">Historial validado</span><span class="chip">Estadísticas</span><span class="chip si">Desafíos vs</span>
       <span class="chip">Amigos con lugar guardado</span><span class="chip si">Guía interactiva</span>
       <p class="texto" style="margin-top:30px">Actualizá desde el aviso de la app.</p></div>''',
+  # Post: novedades de la versión 16.
+  "3-novedades-v16": f'''{marca("Versión 16")}<h1 style="font-size:104px">Entrá con<br><span class="lima">Google</span></h1>
+    <p class="texto">Un toque y adentro. Si ya tenías cuenta con mail, vinculala desde Configurar y entrás con cualquiera de las dos.</p>
+    <div class="abajo">
+      <span class="chip si">Continuar con Google</span><span class="chip">Todos los chats juntos</span><span class="chip si">Mapa más claro</span>
+      <p class="texto" style="margin-top:30px">Actualizá desde el aviso de la app.</p></div>''',
 }
 
 # Ucha Labs: la identidad del estudio (crema, carbón y un punto lima). Cada proyecto mantiene la suya.
