@@ -278,13 +278,17 @@ service cloud.firestore {
       // Precio por jugador en pesos y una nota corta.
       function extrasValidos(d) {
         return d.get('precio', 0) is int && d.get('precio', 0) >= 0 && d.get('precio', 0) <= 1000000
-          && textoEntre(d.get('nota', ''), 0, 140);
+          && textoEntre(d.get('nota', ''), 0, 140)
+          // De qué juega quien organiza ("" si no juega) y si es solo para amigos.
+          && textoEntre(d.get('puestoOrganizador', ''), 0, 30)
+          && d.get('privado', false) is bool;
       }
 
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
-                                                 'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota'])
+                                                 'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota',
+                                                 'puestoOrganizador', 'privado'])
         && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)
@@ -347,7 +351,13 @@ service cloud.firestore {
           && partido.organizadorId != currentUID()
           && partido.cancelado == false
           && pedido.posicion in partido.cupos
-          && !meBloqueo(partido.organizadorId);
+          && !meBloqueo(partido.organizadorId)
+          && (partido.get('privado', false) == false || soySuAmigo(partido.organizadorId));
+      }
+      // Partidos privados: solo los amigos de quien organiza pueden pedir lugar.
+      function soySuAmigo(organizadorId) {
+        let privado = /databases/$(database)/documents/one_privados/$(organizadorId);
+        return exists(privado) && currentUID() in get(privado).data.get('amigos', {});
       }
 
       allow read: if isAuthenticated()

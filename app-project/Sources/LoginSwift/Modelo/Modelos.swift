@@ -188,6 +188,10 @@ struct Partido: Identifiable, Codable, Hashable {
     var precio: Int = 0
     /// Algo para avisar: "llevar remera blanca".
     var nota: String = ""
+    /// De qué juega quien organiza ("" si no juega). Se guarda el nombre interno del puesto.
+    var puestoOrganizador: String = ""
+    /// Privado: solo lo ven y lo pueden pedir los amigos de quien organiza.
+    var privado: Bool = false
 
     /// Desde cuántas horas antes ya no se puede bajar gratis ni sacar a nadie.
     static let horasAviso: Double = 3.0

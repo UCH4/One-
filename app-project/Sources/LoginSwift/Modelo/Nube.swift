@@ -788,7 +788,8 @@ enum Fichas {
             "fecha": partido.fecha.timeIntervalSince1970,
             "organizadorId": partido.organizadorId, "organizadorNombre": partido.organizadorNombre,
             "cupos": cupos, "aceptados": partido.aceptados, "cancelado": partido.cancelado,
-            "precio": partido.precio, "nota": partido.nota
+            "precio": partido.precio, "nota": partido.nota,
+            "puestoOrganizador": partido.puestoOrganizador, "privado": partido.privado
         ]
     }
 
@@ -816,7 +817,8 @@ enum Fichas {
             lugar: Coordenada(latitud: latitud, longitud: longitud), fecha: Date(timeIntervalSince1970: fecha),
             organizadorId: organizadorId, organizadorNombre: texto(datos["organizadorNombre"]),
             cupos: cupos, aceptados: aceptados, cancelado: datos["cancelado"] as? Bool ?? false,
-            precio: Int(numero(datos["precio"]) ?? 0.0), nota: texto(datos["nota"])
+            precio: Int(numero(datos["precio"]) ?? 0.0), nota: texto(datos["nota"]),
+            puestoOrganizador: texto(datos["puestoOrganizador"]), privado: datos["privado"] as? Bool ?? false
         )
     }
 

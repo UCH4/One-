@@ -24,6 +24,12 @@ struct CrearView: View {
     @State private var nota: String = ""
     // Cuántas semanas seguidas se repite (1 es solo este).
     @State private var semanas: Int = 1
+    // De qué juego yo en este partido. nil: no juego, solo organizo.
+    @State private var miPuesto: Posicion? = nil
+    // Si ya elegí a mano, no se pisa con el del perfil al cambiar de formato.
+    @State private var elegiPuesto: Bool = false
+    // Solo lo ven mis amigos.
+    @State private var privado: Bool = false
 
     var body: some View {
         ScrollView {
@@ -55,8 +61,9 @@ struct CrearView: View {
         if !precio.isEmpty && Int(precio) == nil { return "El precio va en números, sin puntos." }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         if total == 0 { return "Elegí al menos un jugador." }
-        // Tiene que quedar al menos un lugar para quien organiza.
-        if total >= formato.jugadores { return "Para \(formato.nombre) podés buscar hasta \(formato.jugadores - 1) jugadores." }
+        // Si juego, mi lugar ya está ocupado.
+        let maximo = formato.jugadores - (miPuesto == nil ? 0 : 1)
+        if total > maximo { return "Para \(formato.nombre) podés buscar hasta \(maximo) jugadores." }
         return nil
     }
 
@@ -109,6 +116,34 @@ struct CrearView: View {
                 DatePicker("Fecha y hora", selection: $fecha, displayedComponents: [.date, .hourAndMinute])
             }
             VStack(alignment: .leading, spacing: 8) {
+                Text("¿De qué jugás vos?").font(.headline)
+                Text("Arranca con tu puesto del perfil. Cambialo si en este partido jugás de otra cosa.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+                // ScrollView horizontal: los puestos de fútbol 11 no entran en una fila.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(formato.posiciones) { posicion in
+                            chipPuesto(posicion.nombre, elegido: miPuesto == posicion) {
+                                miPuesto = posicion
+                                elegiPuesto = true
+                            }
+                        }
+                        chipPuesto("No juego", elegido: miPuesto == nil) {
+                            miPuesto = nil
+                            elegiPuesto = true
+                        }
+                    }
+                }
+            }
+            .onAppear { if !elegiPuesto { miPuesto = tienda.perfil.puesto(formato) } }
+            .onChange(of: formato) { _, nuevo in
+                // Con otro formato cambian los puestos: vuelve al del perfil.
+                if !elegiPuesto || !(miPuesto.map { nuevo.posiciones.contains($0) } ?? true) {
+                    miPuesto = tienda.perfil.puesto(nuevo)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
                 Text("¿A quién buscás?").font(.headline)
                 // Un contador por cada puesto del formato.
                 ForEach(formato.posiciones) { posicion in
@@ -125,6 +160,12 @@ struct CrearView: View {
                     .textFieldStyle(.plain)
                     .enCampo()
                 // Para los que juegan siempre el mismo día.
+                // Privado: no aparece en el mapa de quienes no son tus amigos.
+                Toggle("Solo para mis amigos", isOn: $privado)
+                    .tint(Tema.lima)
+                if privado {
+                    Text("Lo ven y lo pueden pedir solo tus amigos (\(tienda.amigos.count)).").font(.footnote).foregroundStyle(Tema.tenue)
+                }
                 Stepper(semanas == 1 ? "Solo este partido" : "Repetir \(semanas) semanas seguidas", onIncrement: { semanas = min(4, semanas + 1) }, onDecrement: { semanas = max(1, semanas - 1) })
             }
             if let pendiente {
@@ -162,6 +203,22 @@ struct CrearView: View {
         .accessibilityLabel(nombre)
     }
 
+    // Botón de un puesto: lima si está elegido.
+    private func chipPuesto(_ nombre: String, elegido: Bool, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(nombre)
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .foregroundStyle(elegido ? Tema.barra : Color.white)
+                .padding(.horizontal, 14)
+                .frame(height: 40)
+                .background(elegido ? Tema.lima : Tema.panel)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .seleccionado(elegido)
+    }
+
     // Publica el partido.
     private func publicar() {
         // Vuelve a controlar, por las dudas.
@@ -173,7 +230,8 @@ struct CrearView: View {
             direccion: String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)),
             zona: String(lugar.zona.prefix(60)), lugar: lugar.punto, fecha: fecha,
             cupos: formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) },
-            precio: Int(precio) ?? 0, nota: nota, semanas: semanas
+            precio: Int(precio) ?? 0, nota: nota, semanas: semanas,
+            puesto: miPuesto, privado: privado
         )
         guard publicado else { return }
         // Deja el formulario vacío para el próximo.
@@ -185,6 +243,9 @@ struct CrearView: View {
         precio = ""
         nota = ""
         semanas = 1
+        privado = false
+        elegiPuesto = false
+        miPuesto = tienda.perfil.puesto(formato)
         // Pasa a "Mis partidos".
         solapa = 1
     }

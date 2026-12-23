@@ -99,6 +99,14 @@ struct PerfilView: View {
 
 // Pantalla para editar el perfil.
 struct AjustesView: View {
+    /// "versión 0.0.1 (11)": el número de la app y el de la compilación.
+    static var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let numero = info["CFBundleShortVersionString"] as? String ?? ""
+        let compilacion = info["CFBundleVersion"] as? String ?? ""
+        return "versión \(numero) (\(compilacion))"
+    }
+
     @Environment(Tienda.self) var tienda
     @Environment(Sesion.self) var sesion
     // dismiss cierra esta pantalla.
@@ -202,6 +210,11 @@ struct AjustesView: View {
                 }
                 .listRowBackground(Tema.panel)
             }
+            // Qué versión está instalada: sirve para saber si ya llegó la última.
+            Section {
+                Text("One \(AjustesView.version)").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+            .listRowBackground(Color.clear)
         }
         // Saca el fondo gris del sistema.
         .scrollContentBackground(.hidden)

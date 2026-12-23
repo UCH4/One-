@@ -56,6 +56,7 @@ await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { ami
   });
 }
 
+
 // --- Tokens de notificaciones: solo su dueño.
 await t('guardar mi token', si(setDoc(doc(ana, 'one_tokens/ana'), { tokens: ['t1'] })));
 await t('leer token ajeno', no(getDoc(doc(beto, 'one_tokens/ana'))));
@@ -101,6 +102,14 @@ await setDoc(doc(beto, 'one_perfiles/beto'), { ...perfil, nombre: 'Beto' });
 
 // --- Partidos (lo esencial)
 const partido = { formato: 5, direccion: 'Cancha', zona: 'Palermo', latitud: -34.58, longitud: -58.43, fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', cupos: { ala: 1 }, aceptados: {}, cancelado: false };
+// --- Partido privado: solo los amigos de quien organiza piden lugar.
+{
+  const pedidoPP = (quien) => ({ partidoId: 'pp', organizadorId: 'ana', jugadorId: quien, jugadorNombre: 'X', posicion: 'ala', estado: 'pendiente' });
+  await t('crear partido privado jugando de arquero', si(setDoc(doc(ana, 'one_partidos/pp'), { ...partido, privado: true, puestoOrganizador: 'arquero' })));
+  await t('privado: amigo pide lugar', si(setDoc(doc(beto, 'one_solicitudes/pp_beto'), pedidoPP('beto'))));
+  await t('privado: no amigo no pide', no(setDoc(doc(caro, 'one_solicitudes/pp_caro'), pedidoPP('caro'))));
+  await t('privado tiene que ser sí o no', no(setDoc(doc(ana, 'one_partidos/pp2'), { ...partido, privado: 'si' })));
+}
 await t('crear partido', si(setDoc(doc(ana, 'one_partidos/p'), partido)));
 await t('partido a nombre de otro', no(setDoc(doc(beto, 'one_partidos/q'), partido)));
 await t('anotar sin pedido', no(updateDoc(doc(ana, 'one_partidos/p'), { 'aceptados.beto': 'ala' })));

@@ -154,10 +154,13 @@ struct DetalleView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(persona.nombre)
-                            Text(Posicion(rawValue: partido.aceptados[persona.id] ?? "")?.nombre ?? "").font(.footnote).foregroundStyle(Tema.tenue)
+                            Text(tienda.puestoEn(partido, persona.id)?.nombre ?? "").font(.footnote).foregroundStyle(Tema.tenue)
                         }
                         Spacer()
-                        if tienda.puedoMarcarFaltas(partido) {
+                        // A quien organiza no se lo saca ni se le marca falta.
+                        if persona.id == partido.organizadorId {
+                            EmptyView()
+                        } else if tienda.puedoMarcarFaltas(partido) {
                             let falto = tienda.noVino(partido.id, persona.id)
                             Button {
                                 tienda.alternarNoVino(partido.id, persona.id)

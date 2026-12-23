@@ -348,6 +348,8 @@ import Observation
                 // No lo organiza alguien que bloqueé.
                 && !bloqueado(partido.organizadorId)
                 && !partido.cancelado
+                // Los privados, solo si quien organiza es mi amigo.
+                && (!partido.privado || esAmigo(partido.organizadorId))
                 // No pedí lugar todavía.
                 && miSolicitud(partido.id) == nil
                 // No pasó.
@@ -434,7 +436,7 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int) -> Bool {
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool) -> Bool {
         guard puedeCambiar() else { return false }
         if Moderacion.ofensivo(direccion + " " + nota) {
             aviso = Moderacion.aviso
@@ -450,7 +452,8 @@ import Observation
                 // Guarda solo los puestos donde se busca alguien.
                 cupos: cupos.filter { $0.cantidad > 0 },
                 aceptados: [:], cancelado: false,
-                precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
+                precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
+                puestoOrganizador: puesto?.rawValue ?? "", privado: privado
             )
             datos.partidos.append(partido)
             guardar(.partido(partido))
@@ -864,10 +867,20 @@ import Observation
 
     /// Quiénes juegan, con su nombre si ya llegó su perfil.
     func jugadoresDe(_ partido: Partido) -> [Persona] {
-        partido.aceptados.keys.sorted().map { id in
+        let aceptados = partido.aceptados.keys.sorted().map { id in
             let nombre = id == perfil.id ? "Vos" : (jugador(id)?.nombre ?? datos.solicitudes.first(where: { $0.jugadorId == id })?.jugadorNombre ?? "Jugador")
             return Persona(id: id, nombre: nombre)
         }
+        // Quien organiza va primero, si juega.
+        guard !partido.puestoOrganizador.isEmpty else { return aceptados }
+        let organizador = Persona(id: partido.organizadorId, nombre: partido.organizadorId == perfil.id ? "Vos (organizás)" : partido.organizadorNombre + " (organiza)")
+        return [organizador] + aceptados
+    }
+
+    /// De qué juega cada uno en el partido, quien organiza incluido.
+    func puestoEn(_ partido: Partido, _ id: String) -> Posicion? {
+        if id == partido.organizadorId && !partido.puestoOrganizador.isEmpty { return Posicion(rawValue: partido.puestoOrganizador) }
+        return Posicion(rawValue: partido.aceptados[id] ?? "")
     }
 
     /// Pide los perfiles de los aceptados que todavía no se trajeron.
