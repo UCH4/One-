@@ -312,6 +312,49 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('ajeno no lee el resultado', no(getDoc(doc(dani(), 'one_resultados/hecho'))));
 }
 
+// --- Versión 19: mirar sin cuenta, nivel, alias, lista de espera y problemas.
+{
+  const anon = env.authenticatedContext('anon1', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+  const base = { formato: 5, direccion: 'Cancha', zona: 'Palermo', latitud: -34.58, longitud: -58.43, organizadorId: 'ana', organizadorNombre: 'Ana', cupos: { ala: 2 }, aceptados: {}, cancelado: false, fecha: ahora + 86400 };
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_partidos/publico'), { ...base, privado: false, grupoId: '' });
+    await setDoc(doc(c.firestore(), 'one_partidos/privado1'), { ...base, privado: true, grupoId: '' });
+    await setDoc(doc(c.firestore(), 'one_partidos/degrupo'), { ...base, privado: false, grupoId: 'g1' });
+  });
+  await t('sin cuenta: ve un partido público', si(getDoc(doc(anon, 'one_partidos/publico'))));
+  await t('sin cuenta: no ve uno privado', no(getDoc(doc(anon, 'one_partidos/privado1'))));
+  await t('sin cuenta: no ve uno de grupo', no(getDoc(doc(anon, 'one_partidos/degrupo'))));
+  await t('sin cuenta: lista los públicos de la zona', si(getDocs(query(collection(anon, 'one_partidos'), where('latitud', '>', -35), where('latitud', '<', -34), where('fecha', '>', ahora - 86400), where('privado', '==', false), where('grupoId', '==', '')))));
+  await t('sin cuenta: no lista sin filtrar', no(getDocs(query(collection(anon, 'one_partidos'), where('latitud', '>', -35), where('latitud', '<', -34)))));
+  await t('sin cuenta: no lee perfiles', no(getDoc(doc(anon, 'one_perfiles/ana'))));
+  await t('sin cuenta: no crea partidos', no(setDoc(doc(anon, 'one_partidos/anonp'), { ...base, organizadorId: 'anon1' })));
+  await t('sin cuenta: no pide lugar', no(setDoc(doc(anon, 'one_solicitudes/publico_anon1'), { partidoId: 'publico', organizadorId: 'ana', jugadorId: 'anon1', jugadorNombre: 'X', posicion: 'ala', estado: 'pendiente' })));
+  await t('sin cuenta: no guarda perfil', no(setDoc(doc(anon, 'one_perfiles/anon1'), perfil)));
+  await t('sin cuenta: no lee el chat', no(getDocs(collection(anon, 'one_partidos/publico/mensajes'))));
+  await t('con cuenta: ve el privado', si(getDoc(doc(beto, 'one_partidos/privado1'))));
+
+  // Nivel, quiénes juegan, alias y lista de espera automática al crear y editar.
+  const conNivel = { ...partido, nivel: 'competitivo', tipo: 'femenino', alias: 'ana.futbol.mp', esperaAutomatica: true };
+  await t('crear con nivel y alias', si(setDoc(doc(ana, 'one_partidos/connivel'), conNivel)));
+  await t('nivel inventado', no(setDoc(doc(ana, 'one_partidos/connivel2'), { ...conNivel, nivel: 'pro' })));
+  await t('tipo inventado', no(setDoc(doc(ana, 'one_partidos/connivel3'), { ...conNivel, tipo: 'veteranos' })));
+  await t('alias muy largo', no(setDoc(doc(ana, 'one_partidos/connivel4'), { ...conNivel, alias: 'x'.repeat(61) })));
+  await t('espera que no es sí o no', no(setDoc(doc(ana, 'one_partidos/connivel5'), { ...conNivel, esperaAutomatica: 'si' })));
+  await t('editar nivel y alias', si(updateDoc(doc(ana, 'one_partidos/connivel'), { nivel: 'tranqui', alias: 'otro.alias', esperaAutomatica: false })));
+  await t('otro no cambia el alias', no(updateDoc(doc(beto, 'one_partidos/connivel'), { alias: 'robo.alias' })));
+
+  // Problemas reportados desde Configurar.
+  const problema = { autorId: 'beto', texto: 'No carga el mapa', version: 19, plataforma: 'android', sistema: 'Android 14', fecha: ahora };
+  await t('reportar un problema', si(setDoc(doc(beto, 'one_problemas/p1'), problema)));
+  await t('problema a nombre de otro', no(setDoc(doc(ana, 'one_problemas/p2'), problema)));
+  await t('problema vacío', no(setDoc(doc(beto, 'one_problemas/p3'), { ...problema, texto: '' })));
+  await t('problema muy largo', no(setDoc(doc(beto, 'one_problemas/p4'), { ...problema, texto: 'x'.repeat(1001) })));
+  await t('problema de otra plataforma', no(setDoc(doc(beto, 'one_problemas/p5'), { ...problema, plataforma: 'web' })));
+  await t('problema con campo extra', no(setDoc(doc(beto, 'one_problemas/p6'), { ...problema, mail: 'x' })));
+  await t('nadie lee los problemas', no(getDoc(doc(beto, 'one_problemas/p1'))));
+  await t('sin cuenta no reporta', no(setDoc(doc(anon, 'one_problemas/p7'), { ...problema, autorId: 'anon1' })));
+}
+
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();
 process.exit(mal ? 1 : 0);

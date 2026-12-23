@@ -2,8 +2,15 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Verifica que el usuario esté autenticado.
+    // Verifica que el usuario tenga cuenta. Quien mira sin cuenta (anónimo) no cuenta como usuario:
+    // solo puede leer los partidos públicos (ver puedeMirar).
     function isAuthenticated() {
+      return request.auth != null
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') != 'anonymous';
+    }
+
+    // Entró a la app, con cuenta o sin cuenta.
+    function puedeMirar() {
       return request.auth != null;
     }
 
@@ -322,6 +329,21 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: problemas que reporta la gente desde Configurar. Igual que los reportes:
+    // se crean desde la app y se leen solo en la consola de Firebase.
+    // ==========================================================
+    match /one_problemas/{problemaId} {
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['autorId', 'texto', 'version', 'plataforma', 'sistema', 'fecha'])
+        && request.resource.data.autorId == currentUID()
+        && textoEntre(request.resource.data.texto, 1, 1000)
+        && request.resource.data.version is int && request.resource.data.version >= 0 && request.resource.data.version <= 100000
+        && request.resource.data.plataforma in ['ios', 'android']
+        && textoEntre(request.resource.data.sistema, 0, 60)
+        && request.resource.data.fecha is number;
+    }
+
+    // ==========================================================
     // ONE: partidos. "aceptados" guarda quién juega y de qué: { uid: posicion }.
     // No se borran: se marcan como cancelados para que los demás se enteren.
     // ==========================================================
@@ -355,7 +377,7 @@ service cloud.firestore {
       // El organizador corrige fecha, cancha, cupos, precio o nota. Los puestos de los aceptados no se pueden sacar.
       function edito() {
         let d = request.resource.data;
-        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota'])
+        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota', 'nivel', 'tipo', 'alias', 'esperaAutomatica'])
           && textoEntre(d.direccion, 1, 100)
           && d.fecha is number
           && d.fecha > request.time.toMillis() / 1000 - 300
@@ -429,14 +451,22 @@ service cloud.firestore {
           && textoEntre(d.get('grupoId', ''), 0, 160)
           // Amigos que ya juegan (lugar guardado) e invitados con prioridad.
           && d.get('reservados', {}) is map && d.get('reservados', {}).size() <= 22
-          && d.get('invitados', {}) is map && d.get('invitados', {}).size() <= 22;
+          && d.get('invitados', {}) is map && d.get('invitados', {}).size() <= 22
+          // Nivel, quiénes juegan, alias para pagar y si la lista de espera avanza sola.
+          && d.get('nivel', 'intermedio') in ['tranqui', 'intermedio', 'competitivo']
+          && d.get('tipo', 'abierto') in ['abierto', 'femenino', 'mixto']
+          && textoEntre(d.get('alias', ''), 0, 60)
+          && d.get('esperaAutomatica', false) is bool;
       }
 
-      allow read: if isAuthenticated();
+      // Con cuenta se ven todos (los privados se filtran en la app). Sin cuenta, solo los abiertos a todos.
+      allow read: if isAuthenticated()
+        || (puedeMirar() && resource.data.privado == false && resource.data.grupoId == '');
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
                                                  'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota',
-                                                 'puestoOrganizador', 'privado', 'vsId', 'equipo', 'grupoId', 'reservados', 'invitados'])
+                                                 'puestoOrganizador', 'privado', 'vsId', 'equipo', 'grupoId', 'reservados', 'invitados',
+                                                 'nivel', 'tipo', 'alias', 'esperaAutomatica'])
         && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)
@@ -459,12 +489,10 @@ service cloud.firestore {
           && request.resource.data.cancelado == true
           && request.resource.data.organizadorNombre == 'Cuenta eliminada';
       }
-      allow update: if isAuthenticated() && (
-        meBajo()
-        || (resource.data.cancelado == false && confirmoYo())
-        || (resource.data.cancelado == false && meSumo())
-        || (resource.data.organizadorId == currentUID() && borroMiCuenta())
-        || (resource.data.organizadorId == currentUID() && resource.data.cancelado == false && (acepto() || cancelo() || saco() || edito() || anoto() || vinculo())));
+      // Primero se fija quién es: así Firestore no evalúa las reglas del otro (tiene un tope de 1000 cuentas por pedido).
+      allow update: if isAuthenticated() && (resource.data.organizadorId == currentUID()
+        ? (borroMiCuenta() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || edito() || anoto() || vinculo())))
+        : (meBajo() || (resource.data.cancelado == false && (confirmoYo() || meSumo()))));
 
       // Chat: solo quien organiza y los aceptados.
       match /mensajes/{mensajeId} {

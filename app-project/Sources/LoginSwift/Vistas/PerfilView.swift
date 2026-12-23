@@ -144,6 +144,8 @@ struct AjustesView: View {
     @State private var recordatorios: Bool = Recordatorios.activados
     // Ventana para borrar la cuenta abierta.
     @State private var borrarCuenta: Bool = false
+    // Ventana para contar un problema de la app.
+    @State private var reportando: Bool = false
     // Cuenta de Google que quiere poder entrar también con mail y contraseña.
     @State private var agregandoClave: Bool = false
     @State private var claveNueva: String = ""
@@ -260,6 +262,10 @@ struct AjustesView: View {
             Section("Ayuda") {
                 Button("Cómo usar One: la guía") { tienda.mostrarBienvenida = true }
                     .foregroundStyle(Tema.lima)
+                if tienda.conCuenta {
+                    Button("Reportar un problema") { reportando = true }
+                        .foregroundStyle(Tema.lima)
+                }
             }
             Section {
                 Text("One \(AjustesView.version)").font(.footnote).foregroundStyle(Tema.tenue)
@@ -287,6 +293,7 @@ struct AjustesView: View {
             }
         }
         .sheet(isPresented: $borrarCuenta) { BorrarCuentaView() }
+        .sheet(isPresented: $reportando) { ReportarProblemaView() }
         .alert("Agregar contraseña", isPresented: $agregandoClave) {
             SecureField("Contraseña (mínimo 6)", text: $claveNueva)
             Button("Guardar") {
@@ -320,5 +327,46 @@ struct AjustesView: View {
             Button("Restaurar", role: .destructive) { tienda.restaurarDatosDePrueba() }
             Button("Volver", role: .cancel) { }
         }
+    }
+}
+
+/// Contar un problema de la app. Llega con la versión y el sistema del teléfono, nada más.
+struct ReportarProblemaView: View {
+    @Environment(Tienda.self) var tienda
+    @Environment(\.dismiss) var dismiss
+    @State private var texto: String = ""
+    @State private var enviado: Bool = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(enviado ? "¡Gracias!" : "Reportar un problema").font(Tema.titular(32))
+                if enviado {
+                    Text("Lo recibimos. Si hace falta, lo arreglamos en la próxima versión.").foregroundStyle(Tema.tenue)
+                    BotonPrincipal(texto: "Listo") { dismiss() }
+                } else {
+                    Text("Contanos qué pasó, en qué pantalla estabas y qué esperabas que pase. Se manda con la versión de One y del sistema, nada más.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                    TextField("Qué pasó", text: $texto, prompt: Text("Ej.: al tocar Unirme no pasa nada").foregroundStyle(Tema.tenue), axis: .vertical)
+                        .lineLimit(8)
+                        .textFieldStyle(.plain)
+                        .frame(minHeight: 90, alignment: .topLeading)
+                        .enCampo()
+                    if Portapapeles.sacudirParaReportar {
+                        Text("Con captura: andá a la pantalla del problema y sacudí el teléfono. Se abre el reporte de testers con la imagen.")
+                            .font(.footnote)
+                            .foregroundStyle(Tema.lima)
+                    }
+                    BotonPrincipal(texto: "Mandar", activo: !texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !tienda.sinConexion) {
+                        if tienda.reportarProblema(texto) { enviado = true }
+                    }
+                    BotonSecundario(texto: "Volver") { dismiss() }
+                }
+            }
+            .foregroundStyle(Color.white)
+            .padding(20)
+        }
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
     }
 }

@@ -45,6 +45,13 @@ struct CrearView: View {
     @State private var sumando: Bool = false
     // Partido de un grupo fijo ("" es para todos).
     @State private var grupoId: String = ""
+    // Qué tan en serio se juega y quiénes juegan.
+    @State private var nivel: Nivel = .intermedio
+    @State private var tipo: TipoPartido = .abierto
+    // Alias, CBU o CVU para que te paguen.
+    @State private var alias: String = ""
+    // Si alguien se baja, entra solo el primero de la lista de espera.
+    @State private var esperaAutomatica: Bool = true
 
     var body: some View {
         ScrollView {
@@ -199,14 +206,39 @@ struct CrearView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
+                Text("Nivel").font(.headline)
+                HStack(spacing: 8) {
+                    ForEach(Nivel.allCases) { opcion in
+                        chipPuesto(opcion.nombre, elegido: nivel == opcion) { nivel = opcion }
+                    }
+                }
+                Text(nivel.explicacion).font(.footnote).foregroundStyle(Tema.tenue)
+                Text("¿Quiénes juegan?").font(.subheadline).foregroundStyle(Tema.tenue)
+                HStack(spacing: 8) {
+                    ForEach(TipoPartido.allCases) { opcion in
+                        chipPuesto(opcion.nombre, elegido: tipo == opcion) { tipo = opcion }
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
                 Text("Detalles (opcional)").font(.headline)
                 TextField("Precio por jugador", text: $precio, prompt: Text("Precio por jugador, en pesos").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
                     .campoNumero()
                     .enCampo()
+                if !precio.isEmpty {
+                    TextField("Alias", text: $alias, prompt: Text("Alias, CBU o CVU para que te paguen").foregroundStyle(Tema.tenue))
+                        .textFieldStyle(.plain)
+                        .campoMail()
+                        .enCampo()
+                }
                 TextField("Nota", text: $nota, prompt: Text("Nota: \"llevar remera blanca\"").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
                     .enCampo()
+                Toggle("Lista de espera automática", isOn: $esperaAutomatica).tint(Tema.lima)
+                Text(esperaAutomatica ? "Si alguien se baja, entra solo el primero que esperaba. No tenés que aceptarlo." : "Si alguien se baja, elegís vos a quién aceptar de la lista de espera.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
                 // Para los que juegan siempre el mismo día.
                 // Privado: no aparece en el mapa de quienes no son tus amigos.
                 Toggle("Solo para mis amigos", isOn: $privado)
@@ -363,7 +395,8 @@ struct CrearView: View {
             precio: Int(precio) ?? 0, nota: nota, semanas: semanas,
             puesto: miPuesto, privado: privado,
             equipos: vs ? [equipo1, equipo2] : [String](),
-            grupoId: grupoId, reservados: yaJuegan, invitados: invitados
+            grupoId: grupoId, reservados: yaJuegan, invitados: invitados,
+            nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica
         )
         guard publicado else { return }
         // Deja el formulario vacío para el próximo.
@@ -383,6 +416,10 @@ struct CrearView: View {
         yaJuegan = [:]
         invitados = [:]
         grupoId = ""
+        nivel = .intermedio
+        tipo = .abierto
+        alias = ""
+        esperaAutomatica = true
         elegiPuesto = false
         miPuesto = tienda.perfil.puesto(formato)
         completar()

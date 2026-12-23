@@ -33,7 +33,7 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const s = await leer(`one_solicitudes/${evento.solicitudId}`);
       if (!s || s.jugadorId !== uid || s.estado !== 'pendiente') return null;
       const p = await leer(`one_partidos/${s.partidoId}`);
-      return { para: [s.organizadorId], titulo: `${s.jugadorNombre} quiere sumarse`, texto: `De ${POSICIONES[s.posicion] ?? s.posicion} en ${p?.direccion ?? 'tu partido'}. Entrá para responder.` };
+      return { para: [s.organizadorId], titulo: `${s.jugadorNombre} quiere sumarse`, texto: `De ${POSICIONES[s.posicion] ?? s.posicion} en ${p?.direccion ?? 'tu partido'}. Entrá para responder.`, partidoId: s.partidoId };
     }
     case 'respuesta': {
       if (!idValido(evento.solicitudId)) return null;
@@ -42,7 +42,7 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const p = await leer(`one_partidos/${s.partidoId}`);
       if (!p) return null;
       return s.estado === 'aceptada'
-        ? { para: [s.jugadorId], titulo: '¡Te aceptaron!', texto: `${p.direccion}, ${cuando(p.fecha)}. Ya podés escribir en el chat.` }
+        ? { para: [s.jugadorId], titulo: '¡Te aceptaron!', texto: `${p.direccion}, ${cuando(p.fecha)}. Ya podés escribir en el chat.`, partidoId: s.partidoId }
         : { para: [s.jugadorId], titulo: 'No te aceptaron', texto: `${p.direccion}. Buscá otro partido en el mapa.` };
     }
     case 'sacar': {
@@ -60,19 +60,19 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       if (!m || m.autorId !== uid || Math.abs(ahora - m.fecha) > 120) return null;
       const p = await leer(`one_partidos/${evento.partidoId}`);
       if (!p || p.cancelado) return null;
-      return { para: delPartido(p, uid), titulo: p.direccion, texto: corto(`${m.autorNombre}: ${m.texto}`, 180) };
+      return { para: delPartido(p, uid), titulo: p.direccion, texto: corto(`${m.autorNombre}: ${m.texto}`, 180), partidoId: evento.partidoId };
     }
     case 'edicion': {
       if (!idValido(evento.partidoId)) return null;
       const p = await leer(`one_partidos/${evento.partidoId}`);
       if (!p || p.organizadorId !== uid || p.cancelado) return null;
-      return { para: delPartido(p, uid), titulo: `Cambió ${p.direccion}`, texto: `Ahora es ${cuando(p.fecha)}. Entrá para ver el detalle.` };
+      return { para: delPartido(p, uid), titulo: `Cambió ${p.direccion}`, texto: `Ahora es ${cuando(p.fecha)}. Entrá para ver el detalle.`, partidoId: evento.partidoId };
     }
     case 'cancelacion': {
       if (!idValido(evento.partidoId)) return null;
       const p = await leer(`one_partidos/${evento.partidoId}`);
       if (!p || p.organizadorId !== uid || !p.cancelado) return null;
-      return { para: delPartido(p, uid), titulo: 'Se canceló un partido', texto: `${p.direccion}, ${cuando(p.fecha)}.` };
+      return { para: delPartido(p, uid), titulo: 'Se canceló un partido', texto: `${p.direccion}, ${cuando(p.fecha)}.`, partidoId: evento.partidoId };
     }
     case 'invitacion': {
       if (!idValido(evento.torneoId) || !idValido(evento.invitacionId)) return null;
@@ -110,10 +110,10 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const reservados = Object.entries(p.reservados ?? {}).filter(([id]) => !id.startsWith('ext:'));
       const invitados = Object.entries(p.invitados ?? {});
       for (const [id, puesto] of reservados.slice(0, 10)) {
-        avisos.push({ para: [id], titulo: `${p.organizadorNombre} te sumó a su partido`, texto: `De ${POSICIONES[puesto] ?? puesto} en ${p.direccion}, ${cuando(p.fecha)}. Tocá para confirmar tu lugar.` });
+        avisos.push({ para: [id], titulo: `${p.organizadorNombre} te sumó a su partido`, texto: `De ${POSICIONES[puesto] ?? puesto} en ${p.direccion}, ${cuando(p.fecha)}. Tocá para confirmar tu lugar.`, partidoId: evento.partidoId });
       }
       for (const [id, puesto] of invitados.slice(0, 10)) {
-        avisos.push({ para: [id], titulo: `${p.organizadorNombre} te quiere de ${POSICIONES[puesto] ?? puesto}`, texto: `${p.direccion}, ${cuando(p.fecha)}. El lugar está abierto: sumate antes que otro.` });
+        avisos.push({ para: [id], titulo: `${p.organizadorNombre} te quiere de ${POSICIONES[puesto] ?? puesto}`, texto: `${p.direccion}, ${cuando(p.fecha)}. El lugar está abierto: sumate antes que otro.`, partidoId: evento.partidoId });
       }
       const yaAvisados = new Set([...reservados, ...invitados].map(([id]) => id));
       // Partido de un grupo fijo: les avisa a los del grupo, no a todos los amigos.
@@ -121,7 +121,7 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
         const g = idValido(p.grupoId) ? await leer(`one_grupos/${p.grupoId}`) : null;
         if (g && (g.ids ?? []).includes(uid)) {
           const para = (g.ids ?? []).filter((id) => id !== uid && !yaAvisados.has(id));
-          if (para.length) avisos.push({ para: para.slice(0, 15), titulo: `${g.nombre}: nuevo partido`, texto: `${p.direccion}, ${cuando(p.fecha)}. ¿Te sumás?`, unaVez: `grupo-${p.grupoId}` });
+          if (para.length) avisos.push({ para: para.slice(0, 15), titulo: `${g.nombre}: nuevo partido`, texto: `${p.direccion}, ${cuando(p.fecha)}. ¿Te sumás?`, unaVez: `grupo-${p.grupoId}`, partidoId: evento.partidoId });
         }
         return avisos.length ? avisos : null;
       }
@@ -136,6 +136,7 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
         titulo: `${p.organizadorNombre} armó un partido`,
         texto: `${p.direccion}, ${cuando(p.fecha)}. ¿Te sumás?`,
         unaVez: `partido-${uid}`,
+        partidoId: evento.partidoId,
       });
       return avisos;
     }
@@ -155,9 +156,23 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       if (!rival || rival.cancelado || rival.organizadorId === uid) return null;
       // Si el rival ya apuntaba al mío, es la respuesta: "aceptó el desafío".
       if (rival.vsId === evento.partidoId) {
-        return { para: [rival.organizadorId], titulo: `¡${mio.equipo} aceptó el desafío!`, texto: `Ahora juegan vs en ${rival.direccion}, ${cuando(rival.fecha)}.` };
+        return { para: [rival.organizadorId], titulo: `¡${mio.equipo} aceptó el desafío!`, texto: `Ahora juegan vs en ${rival.direccion}, ${cuando(rival.fecha)}.`, partidoId: evento.rivalId };
       }
-      return { para: [rival.organizadorId], titulo: `${mio.equipo} desafía a tu partido`, texto: `${rival.direccion}, ${cuando(rival.fecha)}. Entrá para aceptar.`, unaVez: `desafio-${evento.partidoId}` };
+      return { para: [rival.organizadorId], titulo: `${mio.equipo} desafía a tu partido`, texto: `${rival.direccion}, ${cuando(rival.fecha)}. Entrá para aceptar.`, unaVez: `desafio-${evento.partidoId}`, partidoId: evento.rivalId };
+    }
+    case 'yaPague': {
+      // "Ya le pagué": le avisa a quien organiza para que lo marque. Solo quien juega y todavía no figura como pago.
+      if (!idValido(evento.partidoId)) return null;
+      const p = await leer(`one_partidos/${evento.partidoId}`);
+      if (!p || p.cancelado || !(uid in (p.aceptados ?? {})) || !(p.precio > 0) || (p.pagaron ?? {})[uid] === true) return null;
+      const s = await leer(`one_solicitudes/${evento.partidoId}_${uid}`);
+      return {
+        para: [p.organizadorId],
+        titulo: `${s?.jugadorNombre ?? 'Alguien'} dice que ya te pagó`,
+        texto: `$${p.precio} de ${p.direccion}. Entrá al partido para marcarlo.`,
+        unaVez: `pago-${evento.partidoId}-${uid}`,
+        partidoId: evento.partidoId,
+      };
     }
     default:
       return null;

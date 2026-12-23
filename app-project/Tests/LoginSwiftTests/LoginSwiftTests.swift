@@ -82,7 +82,7 @@ import Foundation
         let puesto = try #require(t.posicionesLibres(libre).first)
         let pedido = try #require(t.pedidosPorResponder.first)
         t.cambiarConexion(false)
-        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(3600.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:])
+        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(3600.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:], nivel: Nivel.intermedio, tipo: TipoPartido.abierto, alias: "", esperaAutomatica: false)
         t.pedirLugar(libre.id, posicion: puesto)
         #expect(!t.responder(pedido.id, aceptar: true))
         #expect(!t.aviso.isEmpty)
@@ -180,7 +180,7 @@ import Foundation
         let almacen = AlmacenLocal(nombre: "prueba-\(UUID().uuidString).json")
         let t = Tienda(almacen: almacen)
         let lugar = Coordenada(latitud: -34.6, longitud: -58.4)
-        t.crear(formato: Formato.siete, direccion: "Cancha nueva", zona: "Almagro", lugar: lugar, fecha: Date().addingTimeInterval(7200.0), cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1), Cupo(posicion: Posicion.defensor, cantidad: 0)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:])
+        t.crear(formato: Formato.siete, direccion: "Cancha nueva", zona: "Almagro", lugar: lugar, fecha: Date().addingTimeInterval(7200.0), cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1), Cupo(posicion: Posicion.defensor, cantidad: 0)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:], nivel: Nivel.intermedio, tipo: TipoPartido.abierto, alias: "", esperaAutomatica: false)
         t.enviar("  hola  ", a: "p1")
         let otra = Tienda(almacen: almacen)
         let creado = try #require(otra.creados.first(where: { $0.direccion == "Cancha nueva" }))
@@ -372,8 +372,8 @@ import Foundation
         // Con Sofi aceptada de cierre, no puede dejar el cierre sin lugar.
         #expect(t.responder("s4", aceptar: true))
         let partido = try #require(t.partido("p7"))
-        #expect(!t.editar("p7", fecha: partido.fecha, direccion: "Otra", cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1)], precio: 0, nota: ""))
-        #expect(t.editar("p7", fecha: partido.fecha, direccion: "Otra", cupos: [Cupo(posicion: Posicion.cierre, cantidad: 2)], precio: 3500, nota: "Remera blanca"))
+        #expect(!t.editar("p7", fecha: partido.fecha, direccion: "Otra", cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1)], precio: 0, nota: "", nivel: Nivel.intermedio, tipo: TipoPartido.abierto, alias: "", esperaAutomatica: false))
+        #expect(t.editar("p7", fecha: partido.fecha, direccion: "Otra", cupos: [Cupo(posicion: Posicion.cierre, cantidad: 2)], precio: 3500, nota: "Remera blanca", nivel: Nivel.intermedio, tipo: TipoPartido.abierto, alias: "", esperaAutomatica: false))
         #expect(t.partido("p7")?.precio == 3500)
         #expect(t.textoParaCompartir(try #require(t.partido("p7"))).contains("$3500"))
     }
@@ -382,7 +382,7 @@ import Foundation
         let t = tienda()
         let antes = t.creados.count
         let fecha = Date().addingTimeInterval(86400.0)
-        t.crear(formato: Formato.cinco, direccion: "Los Martes", zona: "Centro", lugar: Coordenada.inicial, fecha: fecha, cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 3, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:])
+        t.crear(formato: Formato.cinco, direccion: "Los Martes", zona: "Centro", lugar: Coordenada.inicial, fecha: fecha, cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 3, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:], nivel: Nivel.intermedio, tipo: TipoPartido.abierto, alias: "", esperaAutomatica: false)
         let nuevos = t.creados.filter { $0.direccion == "Los Martes" }
         #expect(t.creados.count == antes + 3)
         #expect(abs(nuevos[2].fecha.timeIntervalSince(nuevos[0].fecha) - 14.0 * 86400.0) < 1.0)
@@ -434,7 +434,7 @@ import Foundation
     @Test func elPartidoVsCreaDosEquiposEnlazados() {
         let t = tienda()
         let antes = t.datos.partidos.count
-        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(86400.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 2)], precio: 0, nota: "", semanas: 1, puesto: Posicion.arquero, privado: false, equipos: ["Los Pibes", ""], grupoId: "", reservados: [:], invitados: [:])
+        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(86400.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 2)], precio: 0, nota: "", semanas: 1, puesto: Posicion.arquero, privado: false, equipos: ["Los Pibes", ""], grupoId: "", reservados: [:], invitados: [:], nivel: Nivel.intermedio, tipo: TipoPartido.abierto, alias: "", esperaAutomatica: false)
         let nuevos = Array(t.datos.partidos.suffix(t.datos.partidos.count - antes))
         #expect(nuevos.count == 2)
         #expect(nuevos[0].vsId == nuevos[1].id)
@@ -529,6 +529,88 @@ import Foundation
         #expect(Novedades.desde(14, hasta: 15).count == 2)
         // Si todavía tiene la 13 instalada, no ve lo de la 14.
         #expect(Novedades.desde(12, hasta: 13).isEmpty)
+    }
+
+    @Test func nivelTipoAliasYEsperaVanYVuelven() throws {
+        var partido = try #require(DatosDePrueba.crear().partidos.first)
+        partido.nivel = Nivel.competitivo
+        partido.tipo = TipoPartido.femenino
+        partido.alias = "ana.futbol.mp"
+        partido.esperaAutomatica = true
+        let vuelta = try #require(Fichas.partido(partido.id, Fichas.datos(partido)))
+        #expect(vuelta.nivel == Nivel.competitivo)
+        #expect(vuelta.tipo == TipoPartido.femenino)
+        #expect(vuelta.alias == "ana.futbol.mp")
+        #expect(vuelta.esperaAutomatica)
+        #expect(vuelta.etiqueta == "Competitivo · Femenino")
+        // Los partidos de antes no tienen estos datos: quedan intermedio, abierto y sin lista automática.
+        var viejo = Fichas.datos(partido)
+        viejo.removeValue(forKey: "nivel")
+        viejo.removeValue(forKey: "tipo")
+        viejo.removeValue(forKey: "alias")
+        viejo.removeValue(forKey: "esperaAutomatica")
+        let antes = try #require(Fichas.partido(partido.id, viejo))
+        #expect(antes.nivel == Nivel.intermedio)
+        #expect(antes.tipo == TipoPartido.abierto)
+        #expect(antes.alias.isEmpty)
+        #expect(!antes.esperaAutomatica)
+        #expect(antes.etiqueta == "Intermedio")
+    }
+
+    @Test func filtraPorNivelYQuienesJuegan() throws {
+        var datos = DatosDePrueba.crear()
+        let i = try #require(datos.partidos.firstIndex(where: { $0.id == "p3" }))
+        datos.partidos[i].nivel = Nivel.tranqui
+        datos.partidos[i].tipo = TipoPartido.mixto
+        let t = Tienda(almacen: AlmacenEnMemoria(datos: datos))
+        t.filtros = Filtros(nivel: Nivel.tranqui)
+        #expect(t.disponibles().map { $0.id } == ["p3"])
+        t.filtros = Filtros(tipo: TipoPartido.mixto)
+        #expect(t.disponibles().map { $0.id } == ["p3"])
+        t.filtros = Filtros(tipo: TipoPartido.femenino)
+        #expect(t.disponibles().isEmpty)
+    }
+
+    @Test func liberarUnLugarAvisaALaListaDeEspera() throws {
+        var s = try #require(DatosDePrueba.crear().solicitudes.first)
+        s.estado = EstadoSolicitud.aceptada
+        let sacar = Nube.eventos(Cambio.sacar(s), uid: "yo")
+        #expect(sacar.count == 2)
+        #expect(sacar[0]["tipo"] == "sacar")
+        #expect(sacar[1]["tipo"] == "lugarLibre")
+        #expect(sacar[1]["partidoId"] == s.partidoId)
+        #expect(sacar[1]["posicion"] == s.posicion.rawValue)
+        #expect(Nube.eventos(Cambio.baja(s), uid: "yo").count == 1)
+        // Si todavía no lo habían aceptado, no se libera ningún lugar.
+        s.estado = EstadoSolicitud.pendiente
+        #expect(Nube.eventos(Cambio.baja(s), uid: "yo").isEmpty)
+        let pago = Nube.eventos(Cambio.yaPague("p1"), uid: "yo")
+        #expect(pago.count == 1)
+        #expect(pago[0]["tipo"] == "yaPague")
+        #expect(pago[0]["partidoId"] == "p1")
+    }
+
+    @Test func avisarPagoUnaSolaVez() throws {
+        var datos = DatosDePrueba.crear()
+        let i = try #require(datos.partidos.firstIndex(where: { $0.aceptados["yo"] != nil && $0.organizadorId != "yo" && !$0.cancelado }))
+        datos.partidos[i].precio = 3000
+        datos.partidos[i].pagaron = [:]
+        let id = datos.partidos[i].id
+        let t = Tienda(almacen: AlmacenEnMemoria(datos: datos))
+        let partido = try #require(t.partido(id))
+        #expect(t.puedoAvisarPago(partido))
+        t.avisarPago(id)
+        #expect(t.pagosAvisados.contains(id))
+        // Si ya figura como pago, no hay nada que avisar.
+        var pagado = partido
+        pagado.pagaron = ["yo": true]
+        #expect(!t.puedoAvisarPago(pagado))
+    }
+
+    @Test func reportarUnProblemaPideTexto() {
+        let t = tienda()
+        #expect(!t.reportarProblema("   "))
+        #expect(t.reportarProblema("No carga el mapa"))
     }
 
     @Test func elEnlaceDePartidoTraeElId() {

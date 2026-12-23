@@ -9,6 +9,7 @@
 import { armarAviso } from './avisos.js';
 import { paginaInvitacion } from './invitar.js';
 import { paginaPartido } from './partido.js';
+import { avanzarEspera } from './espera.js';
 
 export default {
   async fetch(pedido, entorno) {
@@ -16,6 +17,14 @@ export default {
     const camino = new URL(pedido.url).pathname;
     if (pedido.method === 'GET' && camino.startsWith('/amigo/')) {
       return paginaInvitacion(camino.slice('/amigo/'.length), entorno.DESCARGA_ANDROID ?? '');
+    }
+    // Para que Android abra los links de One directo en la app (App Links), sin pasar por el navegador.
+    if (pedido.method === 'GET' && camino === '/.well-known/assetlinks.json') {
+      const huellas = (entorno.HUELLAS_ANDROID ?? '').split(',').map((h) => h.trim()).filter(Boolean);
+      return Response.json([{
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: { namespace: 'android_app', package_name: 'com.uch4.OneMore', sha256_cert_fingerprints: huellas },
+      }], { headers: { 'Cache-Control': 'public, max-age=3600' } });
     }
     // Enlace corto para la bio de Instagram: lleva a anotarse en la beta.
     if (pedido.method === 'GET' && (camino === '/bajar' || camino === '/beta') && entorno.DESCARGA_ANDROID) {
@@ -50,7 +59,14 @@ export default {
       const acceso = await tokenDeGoogle(cuenta);
       const leer = (camino) => leerDocumento(entorno.PROYECTO, acceso, camino);
       const listar = (camino) => listarDocumentos(entorno.PROYECTO, acceso, camino);
-      const resultado = await armarAviso(evento, uid, leer, listar, Date.now() / 1000);
+      // Se liberó un lugar: el único caso en que el servidor escribe (hace entrar al primero de la lista de espera).
+      const resultado = evento?.tipo === 'lugarLibre'
+        ? await avanzarEspera(evento, {
+          leerConHora: (camino) => leerConHora(entorno.PROYECTO, acceso, camino),
+          pendientes: (partidoId, puesto) => pendientes(entorno.PROYECTO, acceso, partidoId, puesto),
+          confirmar: (partidoId, actualizado, pedido) => confirmar(entorno.PROYECTO, acceso, partidoId, actualizado, pedido),
+        }, Date.now() / 1000)
+        : await armarAviso(evento, uid, leer, listar, Date.now() / 1000);
       if (!resultado) return new Response('Nada para avisar', { status: 200 });
       // Puede haber varios avisos distintos (por ejemplo, los invitados y los amigos).
       const avisos = Array.isArray(resultado) ? resultado : [resultado];
@@ -69,7 +85,7 @@ export default {
           personas++;
           const tokens = (await leer(`one_tokens/${destino}`))?.tokens ?? [];
           for (const token of tokens.slice(-2)) {
-            if (await enviar(entorno.PROYECTO, acceso, token, aviso.titulo, aviso.texto)) enviados++;
+            if (await enviar(entorno.PROYECTO, acceso, token, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
           }
         }
       }
@@ -110,6 +126,8 @@ async function verificarToken(cabecera, proyecto) {
   if (encabezado.alg !== 'RS256') return null;
   if (datos.aud !== proyecto || datos.iss !== `https://securetoken.google.com/${proyecto}`) return null;
   if (!(datos.exp > ahora) || !(datos.iat <= ahora + 60) || !datos.sub) return null;
+  // Quien mira sin cuenta (anónimo) no puede mandar avisos.
+  if (datos.firebase?.sign_in_provider === 'anonymous') return null;
   const llave = (await llavesDeFirebase()).find((k) => k.kid === encabezado.kid);
   if (!llave) return null;
   const publica = await crypto.subtle.importKey('jwk', llave, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
@@ -181,6 +199,61 @@ async function leerDocumento(proyecto, acceso, camino) {
   return campos((await r.json()).fields);
 }
 
+// Un documento con la hora de su último cambio: para escribir solo si nadie lo tocó mientras tanto.
+async function leerConHora(proyecto, acceso, camino) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents/${camino}`, {
+    headers: { Authorization: `Bearer ${acceso}` },
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Firestore ${r.status}`);
+  const documento = await r.json();
+  return { datos: campos(documento.fields), actualizado: documento.updateTime };
+}
+
+// Pedidos que esperan en un puesto de un partido, con la hora en que se hicieron (hasta 50).
+async function pendientes(proyecto, acceso, partidoId, puesto) {
+  const igual = (campo, texto) => ({ fieldFilter: { field: { fieldPath: campo }, op: 'EQUAL', value: { stringValue: texto } } });
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'one_solicitudes' }],
+      where: { compositeFilter: { op: 'AND', filters: [igual('partidoId', partidoId), igual('posicion', puesto), igual('estado', 'pendiente')] } },
+      limit: 50,
+    } }),
+  });
+  if (!r.ok) return [];
+  return (await r.json()).filter((x) => x.document).map((x) => ({
+    id: x.document.name.split('/').pop(), datos: campos(x.document.fields), creado: x.document.createTime, actualizado: x.document.updateTime,
+  }));
+}
+
+// Acepta el pedido y anota a la persona en el partido, las dos cosas juntas.
+// Si alguno de los dos cambió desde que se leyó, Firestore no hace nada.
+async function confirmar(proyecto, acceso, partidoId, actualizadoPartido, pedido) {
+  const uid = pedido.datos.jugadorId;
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !/^[A-Za-z0-9_-]{1,300}$/.test(pedido.id)) return false;
+  const raiz = `projects/${proyecto}/databases/(default)/documents`;
+  const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}:commit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [
+      {
+        update: { name: `${raiz}/one_solicitudes/${pedido.id}`, fields: { estado: { stringValue: 'aceptada' } } },
+        updateMask: { fieldPaths: ['estado'] },
+        currentDocument: { updateTime: pedido.actualizado },
+      },
+      {
+        update: { name: `${raiz}/one_partidos/${partidoId}`, fields: { aceptados: { mapValue: { fields: { [uid]: { stringValue: pedido.datos.posicion } } } } } },
+        updateMask: { fieldPaths: [`aceptados.\`${uid}\``] },
+        currentDocument: { updateTime: actualizadoPartido },
+      },
+    ] }),
+  });
+  if (!r.ok) console.error('No se pudo hacer entrar al de la lista de espera', r.status, await r.text());
+  return r.ok;
+}
+
 // Ids de los documentos de una colección (hasta 300).
 async function listarDocumentos(proyecto, acceso, camino) {
   const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents/${camino}?pageSize=300&mask.fieldPaths=nombre`, {
@@ -192,12 +265,13 @@ async function listarDocumentos(proyecto, acceso, camino) {
 
 // ---------- Mandar la notificación ----------
 
-async function enviar(proyecto, acceso, token, titulo, texto) {
+async function enviar(proyecto, acceso, token, titulo, texto, partidoId) {
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${proyecto}/messages:send`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
     // Canal "avisos" de importancia alta (lo crea la app): suena, vibra y se ve con la pantalla bloqueada.
-    body: JSON.stringify({ message: { token, notification: { title: titulo, body: texto }, android: {
+    // Si el aviso es de un partido, lleva su id: al tocarlo, la app abre ese partido.
+    body: JSON.stringify({ message: { token, notification: { title: titulo, body: texto }, ...(partidoId ? { data: { partidoId } } : {}), android: {
       priority: 'high',
       notification: { channel_id: 'avisos', default_sound: true, default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH', visibility: 'PUBLIC' },
     } } }),

@@ -33,47 +33,54 @@ internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: In
     lienzo.drawRoundRect(carta, 84f, 84f, pincel)
     pincel.style = Paint.Style.FILL
 
-    fun texto(t: String, x: Float, y: Float, tamano: Float, color: Int, negrita: Boolean = true, centro: Boolean = false) {
+    // maximo: ancho que puede ocupar. Si el texto no entra, se achica la letra.
+    fun texto(t: String, x: Float, y: Float, tamano: Float, color: Int, negrita: Boolean = true, centro: Boolean = false, derecha: Boolean = false, maximo: Float = 0f) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.color = color
         p.textSize = tamano
         p.typeface = Typeface.create(Typeface.SANS_SERIF, if (negrita) Typeface.BOLD else Typeface.NORMAL)
+        if (maximo > 0f) {
+            val medida = p.measureText(t)
+            if (medida > maximo) p.textSize = tamano * maximo / medida
+        }
         if (centro) p.textAlign = Paint.Align.CENTER
+        if (derecha) p.textAlign = Paint.Align.RIGHT
         lienzo.drawText(t, x, y, p)
     }
-    // Arriba: partidos jugados grande y el puesto.
-    texto("$jugados", 150f, 330f, 220f, lima)
+    // Arriba: partidos jugados grande y el puesto, pegado a la derecha y sin pisar el borde.
+    texto("$jugados", 150f, 330f, 220f, lima, maximo = 400f)
     texto("PARTIDOS", 156f, 400f, 44f, tenue)
-    texto(puesto, ancho - 150f, 300f, 110f, Color.WHITE, centro = true)
+    texto(puesto, ancho - 150f, 300f, 110f, Color.WHITE, derecha = true, maximo = 330f)
     // Círculo con las iniciales.
     val iniciales = nombre.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase()
     pincel.color = panel
-    lienzo.drawCircle(ancho / 2f, 680f, 190f, pincel)
+    lienzo.drawCircle(ancho / 2f, 640f, 165f, pincel)
     pincel.style = Paint.Style.STROKE
     pincel.strokeWidth = 8f
     pincel.color = lima
-    lienzo.drawCircle(ancho / 2f, 680f, 190f, pincel)
+    lienzo.drawCircle(ancho / 2f, 640f, 165f, pincel)
     pincel.style = Paint.Style.FILL
-    texto(iniciales, ancho / 2f, 730f, 150f, Color.WHITE, centro = true)
-    // Nombre.
-    texto(nombre.uppercase().take(18), ancho / 2f, 1000f, 96f, Color.WHITE, centro = true)
-    // Insignia de tester fundador: cápsula lima con el texto.
+    texto(iniciales, ancho / 2f, 687f, 130f, Color.WHITE, centro = true, maximo = 250f)
+    // Nombre: si es largo, la letra se achica para que entre en la carta.
+    texto(nombre.uppercase().take(18), ancho / 2f, 940f, 92f, Color.WHITE, centro = true, maximo = 860f)
+    // Insignia de tester fundador: cápsula lima con el texto. Empuja hacia abajo lo que sigue.
     if (tester) {
         pincel.color = lima
-        lienzo.drawRoundRect(RectF(ancho / 2f - 230f, 1030f, ancho / 2f + 230f, 1100f), 35f, 35f, pincel)
-        texto("★ TESTER FUNDADOR", ancho / 2f, 1080f, 40f, Color.rgb(10, 44, 31), centro = true)
+        lienzo.drawRoundRect(RectF(ancho / 2f - 260f, 975f, ancho / 2f + 260f, 1045f), 35f, 35f, pincel)
+        texto("★ TESTER FUNDADOR", ancho / 2f, 1025f, 40f, Color.rgb(10, 44, 31), centro = true)
     }
+    val abajo = if (tester) 85f else 0f
     pincel.color = Color.rgb(59, 114, 89)
-    lienzo.drawRect(160f, if (tester) 1125f else 1050f, ancho - 160f, if (tester) 1129f else 1054f, pincel)
+    lienzo.drawRect(160f, 1000f + abajo, ancho - 160f, 1004f + abajo, pincel)
     // Números de abajo.
     val columnas = listOf(Pair("$organizados", "ORGANIZÓ"), Pair("$figura", "FIGURA"))
     columnas.forEachIndexed { i, (n, t) ->
         val x = if (i == 0) ancho * 0.33f else ancho * 0.67f
-        texto(n, x, 1190f, 110f, lima, centro = true)
-        texto(t, x, 1245f, 38f, tenue, centro = true)
+        texto(n, x, 1130f + abajo, 110f, lima, centro = true, maximo = 300f)
+        texto(t, x, 1185f + abajo, 38f, tenue, centro = true)
     }
-    if (reputacion.isNotEmpty()) texto(reputacion, ancho / 2f, 1330f, 40f, Color.WHITE, negrita = false, centro = true)
-    texto("One · @uchalabs", ancho / 2f, alto - 100f, 36f, tenue, negrita = false, centro = true)
+    if (reputacion.isNotEmpty()) texto(reputacion, ancho / 2f, 1265f + abajo, 40f, Color.WHITE, negrita = false, centro = true, maximo = 860f)
+    texto("One · @uchalabs", ancho / 2f, alto - 90f, 36f, tenue, negrita = false, centro = true)
 
     val carpeta = File(actividad.cacheDir, "tarjetas")
     carpeta.mkdirs()

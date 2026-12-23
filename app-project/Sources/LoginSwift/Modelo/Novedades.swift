@@ -11,6 +11,11 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
+        LoNuevo(version: 19, icono: "person.2.fill", titulo: "Lista de espera automática", texto: "Si alguien se baja, entra solo el primero que esperaba y le avisamos. Se prende al crear el partido."),
+        LoNuevo(version: 19, icono: "map.fill", titulo: "Nivel y quiénes juegan", texto: "Cada partido dice si es tranqui, intermedio o competitivo, y si es femenino o mixto. Filtralo en el mapa."),
+        LoNuevo(version: 19, icono: "checkmark.circle.fill", titulo: "Alias para pagar", texto: "Quien organiza pone su alias: lo copiás con un toque y le avisás que ya pagaste."),
+        LoNuevo(version: 19, icono: "bell.fill", titulo: "Los avisos abren el partido", texto: "Tocá una notificación y vas directo a ese partido. Los links de One también abren la app."),
+        LoNuevo(version: 19, icono: "info.circle.fill", titulo: "Reportar un problema", texto: "En Configurar, Ayuda. En la beta de Android también podés sacudir el teléfono: va con captura."),
         LoNuevo(version: 18, icono: "square.and.arrow.up", titulo: "Pasá el partido por WhatsApp", texto: "En el partido, tocá Compartir: el link muestra qué puesto falta y abre One ahí mismo. Si no la tienen, la bajan."),
         LoNuevo(version: 18, icono: "person.crop.circle.fill", titulo: "Tu tarjeta de jugador", texto: "En tu perfil: partidos, puesto, veces figura y reputación, lista para subir a tus historias."),
         LoNuevo(version: 18, icono: "checkmark.circle.fill", titulo: "Tester fundador", texto: "Por probar One en la beta, tu perfil lleva la insignia para siempre. ¡Gracias!"),

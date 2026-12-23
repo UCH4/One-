@@ -22,7 +22,7 @@ struct BuscarView: View {
             VStack(spacing: 10) {
                 // Al elegir un lugar, el mapa va hasta ahí.
                 BuscadorLugar(sugerencia: "Barrio, ciudad o dirección", cerca: tienda.centro) { lugar in
-                    tienda.filtros.lugar = lugar
+                    tienda.mirarEn(lugar)
                     elegidoId = ""
                     llamado += 1
                 }
@@ -117,6 +117,22 @@ struct BuscarView: View {
                 } label: {
                     chip(textoHorario, activo: tienda.filtros.dia != .cualquiera || tienda.filtros.franja != .cualquiera)
                 }
+                Menu {
+                    Button("Todos los niveles") { tienda.filtros.nivel = nil }
+                    ForEach(Nivel.allCases) { nivel in
+                        Button(nivel.nombre) { tienda.filtros.nivel = nivel }
+                    }
+                } label: {
+                    chip(tienda.filtros.nivel?.nombre ?? "Nivel", activo: tienda.filtros.nivel != nil)
+                }
+                Menu {
+                    Button("Todos") { tienda.filtros.tipo = nil }
+                    ForEach(TipoPartido.allCases) { tipo in
+                        Button(tipo.nombre) { tienda.filtros.tipo = tipo }
+                    }
+                } label: {
+                    chip(tienda.filtros.tipo?.nombre ?? "Quiénes juegan", activo: tienda.filtros.tipo != nil)
+                }
             }
         }
     }
@@ -153,7 +169,7 @@ struct BuscarView: View {
                     Spacer()
                     Text(Fechas.hora(partido.fecha)).font(Tema.titular(28)).foregroundStyle(Tema.lima)
                 }
-                Text("\(Fechas.dia(partido.fecha)), \(partido.resumen), a \(textoDistancia(partido))")
+                Text("\(Fechas.dia(partido.fecha)), \(partido.resumen), a \(textoDistancia(partido)) · \(partido.etiqueta)")
                     .font(.subheadline)
                     .foregroundStyle(Tema.tenue)
                 BotonPrincipal(texto: "Ver partido") { abrir(.detalle(partido.id)) }

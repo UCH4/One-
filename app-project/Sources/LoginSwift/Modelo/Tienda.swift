@@ -67,6 +67,10 @@ import Observation
 
     // true si usa Firebase.
     var conCuenta: Bool { nube != nil }
+    /// Mira los partidos sin cuenta: puede ver, pero para sumarse tiene que crear la cuenta.
+    private(set) var esVisitante: Bool = false
+    /// Latitud de la franja de partidos que se escucha (ver Nube.escucharZona).
+    private var latitudEscuchada: Double = 0.0
 
     /// Modo de prueba, con los datos en el teléfono.
     init(almacen: Almacen) {
@@ -85,6 +89,7 @@ import Observation
         // Empieza vacía: los datos llegan enseguida.
         self.datos = Datos(perfil: perfil, partidos: [], solicitudes: [], mensajes: [], jugadores: [])
         self.filtros = Filtros()
+        self.latitudEscuchada = perfil.punto.latitud
         // Escucha las novedades. weak self evita que los objetos queden en memoria para siempre.
         nube.conectar(centro: perfil.punto, radioKm: perfil.radioKm) { [weak self] novedad in self?.recibir(novedad) }
         // Durante la beta, cada cuenta queda marcada como tester fundador.
@@ -99,6 +104,17 @@ import Observation
             datos.perfil.codigo = Tienda.nuevoCodigo()
             nube.enviar(.perfil(datos.perfil))
         }
+    }
+
+    /// Sin cuenta: solo escucha los partidos públicos de la zona. No guarda nada.
+    init(visitante nube: Nube, perfil: Perfil) {
+        self.almacen = nil
+        self.nube = nube
+        self.datos = Datos(perfil: perfil, partidos: [], solicitudes: [], mensajes: [], jugadores: [])
+        self.filtros = Filtros()
+        self.esVisitante = true
+        self.latitudEscuchada = perfil.punto.latitud
+        nube.conectarVisitante(centro: perfil.punto, radioKm: perfil.radioKm) { [weak self] novedad in self?.recibir(novedad) }
     }
 
     // nube? hace algo solo si hay una nube.
@@ -209,6 +225,10 @@ import Observation
 
     /// Sin este control, Firebase guardaría el cambio y lo mandaría más tarde, cuando el lugar quizás ya se ocupó.
     private func puedeCambiar() -> Bool {
+        if esVisitante {
+            aviso = "Para eso necesitás una cuenta. Tocá \"Crear cuenta\" arriba: es gratis y tarda un minuto."
+            return false
+        }
         if sinConexion { aviso = "Necesitás internet para hacer esto. Mientras tanto podés ver tus partidos y chats." }
         return !sinConexion
     }
@@ -418,6 +438,8 @@ import Observation
     // Aplica los filtros elegidos.
     private func pasaFiltros(_ partido: Partido, ahora: Date) -> Bool {
         if let formato = filtros.formato, partido.formato != formato { return false }
+        if let nivel = filtros.nivel, partido.nivel != nivel { return false }
+        if let tipo = filtros.tipo, partido.tipo != tipo { return false }
         // Los filtros de puesto no se aplican a mis partidos: siempre los veo.
         if !participo(partido) {
             if let posicion = filtros.posicion, libres(partido, posicion) == 0 { return false }
@@ -462,6 +484,17 @@ import Observation
 
     // MARK: Acciones
 
+    /// Mira el mapa en otro lugar (nil: mi zona). Si queda lejos de la franja que se escucha, trae los partidos de allá.
+    func mirarEn(_ lugar: Lugar?) {
+        filtros.lugar = lugar
+        let destino = lugar?.punto ?? perfil.punto
+        // 0,25 grados son unos 28 km de norte a sur: dentro de eso, ya están cargados.
+        if abs(destino.latitud - latitudEscuchada) > 0.25 {
+            latitudEscuchada = destino.latitud
+            nube?.escucharZona(centro: destino, radioKm: perfil.radioKm)
+        }
+    }
+
     // Cambia el formato del filtro. Si el puesto elegido no existe en ese formato, lo saca.
     func filtrarFormato(_ formato: Formato?) {
         filtros.formato = formato
@@ -477,7 +510,10 @@ import Observation
         // Si cambió de zona, el mapa vuelve a la nueva.
         if nuevo.punto != perfil.punto { filtros.lugar = nil }
         // Otra zona u otro radio: escucha los partidos de la zona nueva.
-        if nuevo.punto != perfil.punto || nuevo.radioKm != perfil.radioKm { nube?.escucharZona(centro: nuevo.punto, radioKm: nuevo.radioKm) }
+        if nuevo.punto != perfil.punto || nuevo.radioKm != perfil.radioKm {
+            latitudEscuchada = nuevo.punto.latitud
+            nube?.escucharZona(centro: nuevo.punto, radioKm: nuevo.radioKm)
+        }
         // Cambia los datos primero, para que se vea al instante...
         datos.perfil = nuevo
         // ...y después los guarda.
@@ -493,8 +529,10 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String]) -> Bool {
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool) -> Bool {
         guard puedeCambiar() else { return false }
+        // El alias se copia tal cual para pagar: sin espacios.
+        let aliasLimpio = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
         // Partido vs: dos nombres de equipo. Vacío: partido común.
         let nombres = equipos.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)) }
         let esVs = nombres.count == 2
@@ -524,7 +562,8 @@ import Observation
                         precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
                         puestoOrganizador: i == 0 ? (puesto?.rawValue ?? "") : "", privado: privado,
                         vsId: ids[1 - i], equipo: nombres[i].isEmpty ? "Equipo \(i + 1)" : nombres[i], grupoId: grupoId,
-                        reservados: i == 0 ? reservados : [:], invitados: i == 0 ? invitados : [:]
+                        reservados: i == 0 ? reservados : [:], invitados: i == 0 ? invitados : [:],
+                        nivel: nivel, tipo: tipo, alias: aliasLimpio, esperaAutomatica: esperaAutomatica
                     )
                     datos.partidos.append(equipo)
                     guardar(.partido(equipo))
@@ -542,11 +581,13 @@ import Observation
                 aceptados: [:], cancelado: false,
                 precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
                 puestoOrganizador: puesto?.rawValue ?? "", privado: privado, grupoId: grupoId,
-                reservados: reservados, invitados: invitados
+                reservados: reservados, invitados: invitados,
+                nivel: nivel, tipo: tipo, alias: aliasLimpio, esperaAutomatica: esperaAutomatica
             )
             datos.partidos.append(partido)
             guardar(.partido(partido))
         }
+        Metricas.evento("partido_creado", ["formato": "\(formato.rawValue)", "nivel": nivel.rawValue, "tipo": tipo.rawValue, "vs": esVs ? "si" : "no"])
         return true
     }
 
@@ -579,6 +620,7 @@ import Observation
         let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: posicion, estado: .pendiente)
         datos.solicitudes.append(solicitud)
         guardar(.pedido(solicitud))
+        Metricas.evento("pidio_lugar", ["suplente": libres(partido, posicion) == 0 ? "si" : "no"])
     }
 
     // Retira el pedido o se baja del partido.
@@ -1008,7 +1050,7 @@ import Observation
     }
 
     /// Cambia fecha, cancha, cupos, precio o nota. No deja bajar un puesto por debajo de los ya aceptados.
-    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String) -> Bool {
+    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String, nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool) -> Bool {
         guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return false }
         let limpia = String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
         let notaLimpia = String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
@@ -1033,6 +1075,10 @@ import Observation
         datos.partidos[indice].cupos = nuevos
         datos.partidos[indice].precio = max(0, min(1_000_000, precio))
         datos.partidos[indice].nota = notaLimpia
+        datos.partidos[indice].nivel = nivel
+        datos.partidos[indice].tipo = tipo
+        datos.partidos[indice].alias = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
+        datos.partidos[indice].esperaAutomatica = esperaAutomatica
         guardar(.edicion(datos.partidos[indice]))
         // En un vs, el rival juega en la misma cancha y a la misma hora.
         let rivalId = datos.partidos[indice].vsId
@@ -1041,6 +1087,8 @@ import Observation
             datos.partidos[otro].direccion = limpia
             datos.partidos[otro].precio = max(0, min(1_000_000, precio))
             datos.partidos[otro].nota = notaLimpia
+            datos.partidos[otro].nivel = nivel
+            datos.partidos[otro].tipo = tipo
             guardar(.edicion(datos.partidos[otro]))
         }
         return true
@@ -1049,6 +1097,7 @@ import Observation
     /// Texto para compartir un partido por WhatsApp.
     func textoParaCompartir(_ partido: Partido) -> String {
         var texto = "\(titulo(partido)) para \(partido.formato.nombre)"
+        texto += " · \(partido.nivel.nombre)\(partido.tipo == .abierto ? "" : " · \(partido.tipo.nombre)")"
         texto += "\n\(partido.direccion)\(partido.zona.isEmpty ? "" : ", \(partido.zona)")"
         texto += "\n\(Fechas.dia(partido.fecha)) a las \(Fechas.hora(partido.fecha))"
         if partido.precio > 0 { texto += " · $\(partido.precio) por jugador" }
@@ -1280,6 +1329,35 @@ import Observation
         let mensaje = Mensaje(id: UUID().uuidString, partidoId: "torneo:" + torneoId, autorId: perfil.id, autorNombre: perfil.nombre, texto: limpio, fecha: Date())
         mensajesPorTorneo[torneoId] = (mensajesPorTorneo[torneoId] ?? []) + [mensaje]
         nube?.enviar(.mensajeTorneo(torneoId, mensaje))
+    }
+
+    // MARK: Pagar y reportar problemas
+
+    /// Partidos en los que ya avisé que pagué (en este teléfono), para no avisar dos veces.
+    private(set) var pagosAvisados: Set<String> = Set((UserDefaults.standard.string(forKey: "one_pagos_avisados") ?? "").split(separator: ",").map { String($0) })
+
+    /// Puedo avisar que pagué: juego, hay precio y quien organiza todavía no lo marcó.
+    func puedoAvisarPago(_ partido: Partido) -> Bool {
+        !esVisitante && juego(partido) && !esMio(partido) && partido.precio > 0 && partido.pagaron[perfil.id] != true && !partido.cancelado
+    }
+
+    /// "Ya le pagué": le llega un aviso a quien organiza para que lo marque.
+    func avisarPago(_ partidoId: String) {
+        guard puedeCambiar(), let partido = partido(partidoId), puedoAvisarPago(partido), !pagosAvisados.contains(partidoId) else { return }
+        pagosAvisados.insert(partidoId)
+        UserDefaults.standard.set(pagosAvisados.sorted().joined(separator: ","), forKey: "one_pagos_avisados")
+        guardar(.yaPague(partidoId))
+        Metricas.evento("aviso_pago")
+    }
+
+    /// Manda un problema a quien hace la app. Devuelve false si no se pudo.
+    @discardableResult func reportarProblema(_ texto: String) -> Bool {
+        let limpio = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
+        guard !limpio.isEmpty, puedeCambiar() else { return false }
+        let problema = Problema(id: UUID().uuidString, autorId: perfil.id, texto: limpio, version: Novedades.instalada, plataforma: Problema.plataformaActual, sistema: Problema.sistemaActual, fecha: Date())
+        guardar(.problema(problema))
+        Metricas.evento("reporto_problema")
+        return true
     }
 
     // MARK: ¿Venís?, lista de espera, equipos, pagos y figura

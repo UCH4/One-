@@ -2,6 +2,14 @@
 // Se comparte por WhatsApp: muestra qué falta y abre One en ese partido (onefutbol://partido/ID).
 import { POSICIONES, cuando } from './avisos.js';
 
+const NIVELES = { tranqui: 'Tranqui', intermedio: 'Intermedio', competitivo: 'Competitivo' };
+const TIPOS = { femenino: 'Femenino', mixto: 'Mixto' };
+/// "Intermedio" o "Tranqui · Femenino": como en la app.
+export function etiqueta(p) {
+  const nivel = NIVELES[p.nivel] ?? 'Intermedio';
+  return TIPOS[p.tipo] ? `${nivel} · ${TIPOS[p.tipo]}` : nivel;
+}
+
 const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /// Puestos que todavía faltan: los pedidos menos los ocupados y los guardados para amigos.
@@ -28,11 +36,11 @@ export function paginaPartido(id, p, descargaAndroid, ahora = Date.now() / 1000)
   const titulo = !visible ? 'Partido de One'
     : total === 0 ? `Partido completo · ${escapar(p.direccion)}`
     : `${total === 1 ? 'Falta 1' : `Faltan ${total}`} · ${escapar(p.direccion)}`;
-  const descripcion = visible ? `Fútbol ${escapar(p.formato)} · ${escapar(cuando(p.fecha))}${p.precio > 0 ? ` · $${escapar(p.precio)} por jugador` : ''}` : 'Abrilo en One para verlo.';
+  const descripcion = visible ? `Fútbol ${escapar(p.formato)} · ${escapar(etiqueta(p))} · ${escapar(cuando(p.fecha))}${p.precio > 0 ? ` · $${escapar(p.precio)} por jugador` : ''}` : 'Abrilo en One para verlo.';
   const filas = faltan.map((f) => `<div class="fila"><span>${escapar(f.puesto)}</span><b>${f.libres}</b></div>`).join('');
   const detalle = !visible
     ? '<p>Este partido es privado o ya no está disponible. Abrilo en One para ver si podés sumarte.</p>'
-    : `<p>${escapar(p.organizadorNombre)} arma fútbol ${escapar(p.formato)} en <b>${escapar(p.direccion)}</b>${p.zona ? `, ${escapar(p.zona)}` : ''}.<br>${escapar(cuando(p.fecha))}${p.precio > 0 ? ` · $${escapar(p.precio)} por jugador` : ''}</p>
+    : `<p>${escapar(p.organizadorNombre)} arma fútbol ${escapar(p.formato)} en <b>${escapar(p.direccion)}</b>${p.zona ? `, ${escapar(p.zona)}` : ''}.<br>${escapar(cuando(p.fecha))}${p.precio > 0 ? ` · $${escapar(p.precio)} por jugador` : ''}<br>Nivel: ${escapar(etiqueta(p))}</p>
        ${total > 0 ? `<div class="panel"><div class="tenue">Buscan</div>${filas}</div>` : '<p>Está completo, pero podés anotarte de suplente.</p>'}`;
   const descarga = descargaAndroid
     ? `<a class="boton secundario" href="${escapar(descargaAndroid)}">Bajar One para Android (beta)</a><p class="nota">Te anotás con tu mail y te llega para instalarla. Después volvé a este link. En iPhone sale pronto.</p>`

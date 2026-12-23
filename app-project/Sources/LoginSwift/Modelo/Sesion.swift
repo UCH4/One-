@@ -65,15 +65,17 @@ import FirebaseAuth
             // Código único de la cuenta. Es nil si no hay nadie.
             let uid: String? = usuario?.uid
             let correo: String = usuario?.email ?? ""
+            // Entró a mirar sin cuenta (anónimo).
+            let anonimo: Bool = usuario?.isAnonymous ?? false
             let formas: [String] = (usuario?.providerData ?? []).map { $0.providerID }
             Task { @MainActor in self.formasDeEntrar = formas }
             // Task lanza trabajo asíncrono. @MainActor: en el hilo que dibuja la pantalla.
-            Task { @MainActor in await self.cambiarUsuario(uid, correo) }
+            Task { @MainActor in await self.cambiarUsuario(uid, correo, anonimo: anonimo) }
         }
     }
 
     // async: puede tardar sin congelar la pantalla.
-    private func cambiarUsuario(_ uid: String?, _ correo: String) async {
+    private func cambiarUsuario(_ uid: String?, _ correo: String, anonimo: Bool) async {
         // Es la misma persona: no hay nada que cambiar.
         if let uid, uid == nube?.uid { return }
         // Corta la conexión del usuario anterior y limpia sus datos.
@@ -87,8 +89,57 @@ import FirebaseAuth
             return
         }
         // Conecta con los datos de esta persona.
-        nube = Nube(uid: uid)
+        let nueva = Nube(uid: uid)
+        nube = nueva
+        // Sin cuenta: directo al mapa, con los partidos públicos.
+        if anonimo {
+            abrirVisitante(nueva)
+            return
+        }
         await cargarPerfil()
+    }
+
+    /// true mientras mira sin cuenta.
+    var esVisitante: Bool { tienda?.esVisitante ?? false }
+
+    /// "Mirar partidos sin cuenta": entra anónimo. Puede ver, pero no sumarse ni publicar.
+    func mirarSinCuenta() async {
+        guard !ocupada else { return }
+        ocupada = true
+        mensaje = ""
+        do {
+            _ = try await Auth.auth().signInAnonymously()
+            Metricas.evento("mirar_sin_cuenta")
+        } catch {
+            logger.error("No se pudo entrar sin cuenta: \(error)")
+            let codigo = Sesion.codigo(error)
+            // 17006 o 17085: falta activar "Anónimo" en Firebase > Authentication.
+            mensaje = codigo == 17006 || codigo == 17085 ? "Mirar sin cuenta todavía no está activado. Creá tu cuenta: es gratis." : Sesion.explicar(codigo)
+        }
+        ocupada = false
+    }
+
+    /// Para sumarse hace falta una cuenta: vuelve a la pantalla de ingreso y, al entrar, abre ese partido.
+    func crearCuentaDesdeVisitante(partido partidoId: String?) {
+        if let partidoId { partidoPendiente = partidoId }
+        mensaje = partidoId == nil ? "Creá tu cuenta o entrá: es gratis y tarda un minuto." : "Creá tu cuenta o entrá, y te llevamos de vuelta a ese partido."
+        let anterior = tienda
+        anterior?.desconectar()
+        do {
+            try Auth.auth().signOut()
+        } catch {
+            logger.error("No se pudo salir del modo sin cuenta: \(error)")
+        }
+    }
+
+    // La app sin cuenta: un perfil de mentira (no se guarda) centrado en el Obelisco, con 10 km.
+    private func abrirVisitante(_ nube: Nube) {
+        let perfil = Perfil(id: nube.uid, nombre: "", puestos: [:], zona: "", punto: Coordenada.inicial, radioKm: 10, appMapas: .sistema, presentacion: "", codigo: "")
+        let nueva = Tienda(visitante: nube, perfil: perfil)
+        nueva.partidoPendiente = partidoPendiente
+        partidoPendiente = ""
+        tienda = nueva
+        estado = .dentro
     }
 
     // Trae el perfil y decide qué pantalla mostrar.
@@ -256,13 +307,24 @@ import FirebaseAuth
         } catch {
             logger.error("Falló una operación de la cuenta: \(error)")
             // Si falla, traduce el error a algo entendible.
-            mensaje = Sesion.explicar((error as NSError).code)
+            mensaje = Sesion.explicar(Sesion.codigo(error))
         }
         // Termina la espera, haya salido bien o mal.
         ocupada = false
     }
 
     /// Los códigos son los de Firebase Auth, iguales en iOS y Android.
+    /// Número del error de Firebase, el mismo en iPhone y en Android.
+    nonisolated static func codigo(_ error: Error) -> Int {
+        #if SKIP
+        // skip-firebase ya traduce casi todos al número de iPhone; los que no (como entrar sin cuenta) se traducen acá.
+        if let conocido = error as? NSError { return conocido.code }
+        return codigoDeErrorAndroid(error)
+        #else
+        return (error as NSError).code
+        #endif
+    }
+
     nonisolated static func explicar(_ codigo: Int) -> String {
         // Cada número es un error de Firebase.
         switch codigo {
@@ -277,7 +339,7 @@ import FirebaseAuth
         case 17015: return "Esa forma de entrar ya está en tu cuenta."
         case 17025: return "Esa cuenta de Google ya es de otro usuario de One."
         case 17012: return "Ya tenés una cuenta con ese mail: entrá con tu contraseña y vinculá Google desde Configurar."
-        case 17024: return "Volvé a entrar a tu cuenta y probá de nuevo."
+        case 17014, 17024: return "Volvé a entrar a tu cuenta y probá de nuevo."
         default: return "Algo salió mal. Probá de nuevo."
         }
     }

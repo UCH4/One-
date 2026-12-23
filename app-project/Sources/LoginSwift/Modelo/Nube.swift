@@ -106,6 +106,10 @@ enum Cambio {
     case bajaIdea(String)
     // Sumar o sacar mi voto a una idea: id y si lo sumo.
     case voto(String, Bool)
+    /// "Ya le pagué": no se guarda nada, solo le avisa a quien organiza.
+    case yaPague(String)
+    /// Problema reportado desde Configurar.
+    case problema(Problema)
 }
 
 /// Lee y escribe en Firestore. Quién puede hacer qué lo deciden las reglas de `firestore.rules`.
@@ -130,7 +134,7 @@ enum Cambio {
     }
 
     /// Falso si falta el archivo de configuración de Firebase: la app usa datos de prueba.
-    static var disponible: Bool { FirebaseApp.app() != nil }
+    nonisolated static var disponible: Bool { FirebaseApp.app() != nil }
 
     nonisolated static func configurar() {
         #if SKIP
@@ -163,6 +167,8 @@ enum Cambio {
     private var votos: CollectionReference { base.collection("one_votos") }
     // Resultados de los partidos jugados, con las validaciones de los que fueron.
     private var resultados: CollectionReference { base.collection("one_resultados") }
+    // Problemas reportados desde la app: se leen solo desde la consola de Firebase.
+    private var problemas: CollectionReference { base.collection("one_problemas") }
 
     /// El resultado de un partido y sus validaciones (nil si todavía no se cargó).
     func traerResultado(_ partidoId: String) async throws -> ResultadoCargado? {
@@ -209,36 +215,46 @@ enum Cambio {
     }
 
     /// Le pide al servidor que avise a los demás de lo que acabo de hacer. Si falla, no pasa nada grave.
+    /// Qué le cuenta al servidor cada cambio. Puede ser más de una cosa (sacar a alguien también libera su lugar).
+    static func eventos(_ cambio: Cambio, uid: String) -> [[String: String]] {
+        switch cambio {
+        case .pedido(let s): return [["tipo": "pedido", "solicitudId": s.id]]
+        case .respuesta(let s): return [["tipo": "respuesta", "solicitudId": s.id]]
+        // Se libera un lugar: el servidor hace entrar al primero de la lista de espera, si el partido lo permite.
+        case .sacar(let s): return [["tipo": "sacar", "solicitudId": s.id], ["tipo": "lugarLibre", "partidoId": s.partidoId, "posicion": s.posicion.rawValue]]
+        case .baja(let s): return s.estado == .aceptada ? [["tipo": "lugarLibre", "partidoId": s.partidoId, "posicion": s.posicion.rawValue]] : []
+        case .bajaTarde(let s, _): return [["tipo": "lugarLibre", "partidoId": s.partidoId, "posicion": s.posicion.rawValue]]
+        case .mensaje(let m): return [["tipo": "mensaje", "partidoId": m.partidoId, "mensajeId": m.id]]
+        case .edicion(let p): return [["tipo": "edicion", "partidoId": p.id]]
+        case .cancelacion(let id): return [["tipo": "cancelacion", "partidoId": id]]
+        case .invitacion(let i): return [["tipo": "invitacion", "torneoId": i.torneoId, "invitacionId": i.id]]
+        case .mensajeTorneo(let torneoId, let m): return [["tipo": "mensajeTorneo", "torneoId": torneoId, "mensajeId": m.id]]
+        case .mensajeAmigo(let amigoId, let m): return [["tipo": "mensajeAmigo", "charlaId": Nube.charla(uid, amigoId), "mensajeId": m.id]]
+        case .mensajeGrupo(let grupoId, let m): return [["tipo": "mensajeGrupo", "grupoId": grupoId, "mensajeId": m.id]]
+        case .vinculo(let partidoId, let rivalId, _): return [["tipo": "desafio", "partidoId": partidoId, "rivalId": rivalId]]
+        // Partido nuevo: les avisa a mis amigos.
+        case .partido(let p): return [["tipo": "partidoNuevo", "partidoId": p.id]]
+        case .yaPague(let partidoId): return [["tipo": "yaPague", "partidoId": partidoId]]
+        default: return []
+        }
+    }
+
+    /// Le pide al servidor que avise a los demás de lo que acabo de hacer. Si falla, no pasa nada grave.
     private func avisarServidor(_ cambio: Cambio) async {
         guard !Nube.servidorAvisos.isEmpty, let url = URL(string: Nube.servidorAvisos) else { return }
-        var evento: [String: String] = [:]
-        switch cambio {
-        case .pedido(let s): evento = ["tipo": "pedido", "solicitudId": s.id]
-        case .respuesta(let s): evento = ["tipo": "respuesta", "solicitudId": s.id]
-        case .sacar(let s): evento = ["tipo": "sacar", "solicitudId": s.id]
-        case .mensaje(let m): evento = ["tipo": "mensaje", "partidoId": m.partidoId, "mensajeId": m.id]
-        case .edicion(let p): evento = ["tipo": "edicion", "partidoId": p.id]
-        case .cancelacion(let id): evento = ["tipo": "cancelacion", "partidoId": id]
-        case .invitacion(let i): evento = ["tipo": "invitacion", "torneoId": i.torneoId, "invitacionId": i.id]
-        case .mensajeTorneo(let torneoId, let m): evento = ["tipo": "mensajeTorneo", "torneoId": torneoId, "mensajeId": m.id]
-        case .mensajeAmigo(let amigoId, let m): evento = ["tipo": "mensajeAmigo", "charlaId": Nube.charla(uid, amigoId), "mensajeId": m.id]
-        case .mensajeGrupo(let grupoId, let m): evento = ["tipo": "mensajeGrupo", "grupoId": grupoId, "mensajeId": m.id]
-        case .vinculo(let partidoId, let rivalId, _): evento = ["tipo": "desafio", "partidoId": partidoId, "rivalId": rivalId]
-        // Partido nuevo: les avisa a mis amigos.
-        case .partido(let p): evento = ["tipo": "partidoNuevo", "partidoId": p.id]
-        default: return
-        }
-        do {
-            guard let usuario = Auth.auth().currentUser else { return }
-            let token = try await usuario.getIDToken()
-            var pedido = URLRequest(url: url)
-            pedido.httpMethod = "POST"
-            pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-            pedido.httpBody = try JSONEncoder().encode(evento)
-            _ = try await URLSession.shared.data(for: pedido)
-        } catch {
-            logger.error("No se pudo avisar al servidor: \(error)")
+        for evento in Nube.eventos(cambio, uid: uid) {
+            do {
+                guard let usuario = Auth.auth().currentUser else { return }
+                let token = try await usuario.getIDToken()
+                var pedido = URLRequest(url: url)
+                pedido.httpMethod = "POST"
+                pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                pedido.httpBody = try JSONEncoder().encode(evento)
+                _ = try await URLSession.shared.data(for: pedido)
+            } catch {
+                logger.error("No se pudo avisar al servidor: \(error)")
+            }
         }
     }
     private func invitaciones(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("invitaciones") }
@@ -444,6 +460,15 @@ enum Cambio {
     // Abre una conexión y la guarda en la lista.
     // Escucha de los partidos de la zona: se rehace si la persona cambia de zona.
     private var escuchaZona: ListenerRegistration? = nil
+    // Sin cuenta solo se ven los partidos abiertos a todos (ni privados ni de grupo).
+    private var soloPublicos: Bool = false
+
+    /// Sin cuenta: solo los partidos públicos de la zona. Nada más se lee ni se escribe.
+    func conectarVisitante(centro: Coordenada, radioKm: Int, _ avisar: @escaping (Novedad) -> Void) {
+        self.avisar = avisar
+        soloPublicos = true
+        escucharZona(centro: centro, radioKm: radioKm)
+    }
 
     /// Solo los partidos futuros en una franja alrededor de la zona, no los de todo el país.
     /// La franja es de latitud (Firestore filtra por un rango por campo): al menos 50 km para cada lado.
@@ -453,10 +478,12 @@ enum Cambio {
         let ayer: Double = Date().timeIntervalSince1970 - 86400.0
         // Un grado de latitud son unos 111 km.
         let grados: Double = Double(max(radioKm * 2, 50)) / 111.0
-        let consulta = partidos
+        var consulta: Query = partidos
             .whereField("latitud", isGreaterThan: centro.latitud - grados)
             .whereField("latitud", isLessThan: centro.latitud + grados)
             .whereField("fecha", isGreaterThan: ayer)
+        // Las reglas solo dejan ver estos a quien no tiene cuenta, así que hay que pedirlos así.
+        if soloPublicos { consulta = consulta.whereField("privado", isEqualTo: false).whereField("grupoId", isEqualTo: "") }
         // compactMap convierte cada documento y descarta los que están mal. Esta escucha también avisa si hay conexión.
         escuchaZona = registrar(consulta, conConexion: true, { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }) {
             self.avisar(.problema("No se pudieron cargar los datos. Cerrá la app y volvé a abrirla."))
@@ -484,6 +511,7 @@ enum Cambio {
             if let error {
                 // Firebase no reintenta una escucha rechazada: queda cortada para siempre.
                 logger.error("Se cortó una escucha de Firestore: \(error)")
+                Metricas.error(error, en: "escucha")
                 Task { @MainActor in alCortarse() }
                 return
             }
@@ -653,9 +681,16 @@ enum Cambio {
                 await avisarServidor(cambio)
             } catch {
                 logger.error("Firestore rechazó un cambio: \(error)")
+                Metricas.error(error, en: "cambio \(Nube.nombre(cambio))")
                 avisar(.problema("Revisá tu conexión y probá de nuevo."))
             }
         }
+    }
+
+    /// Nombre corto del cambio, para saber cuál falló (sin datos de nadie).
+    static func nombre(_ cambio: Cambio) -> String {
+        let completo = "\(cambio)"
+        return String((completo.split(separator: "(").first.map { String($0) } ?? completo).prefix(40))
     }
 
     // Qué se escribe en cada caso.
@@ -695,7 +730,7 @@ enum Cambio {
         case .edicion(let partido):
             let completo = Fichas.datos(partido)
             var cambios: [String: Any] = [:]
-            for clave in ["fecha", "direccion", "cupos", "precio", "nota"] { cambios[clave] = completo[clave] }
+            for clave in ["fecha", "direccion", "cupos", "precio", "nota", "nivel", "tipo", "alias", "esperaAutomatica"] { cambios[clave] = completo[clave] }
             try await partidos.document(partido.id).updateData(cambios)
         case .falta(let falta):
             try await faltas.document(falta.id).setData(Fichas.datos(falta))
@@ -773,6 +808,11 @@ enum Cambio {
             try await ideas.document(id).delete()
         case .voto(let id, let sumo):
             try await ideas.document(id).updateData(["votos": sumo ? FieldValue.arrayUnion([uid]) : FieldValue.arrayRemove([uid])])
+        case .yaPague(_):
+            // No hay nada que guardar: el servidor le avisa a quien organiza.
+            break
+        case .problema(let p):
+            try await problemas.document(p.id).setData(Fichas.datos(p))
         }
     }
 }
@@ -813,6 +853,13 @@ enum Fichas {
         }
         perfil.bloqueados = bloqueados.isEmpty ? nil : bloqueados
         return perfil
+    }
+
+    static func datos(_ p: Problema) -> [String: Any] {
+        return [
+            "autorId": p.autorId, "texto": p.texto, "version": p.version,
+            "plataforma": p.plataforma, "sistema": p.sistema, "fecha": p.fecha.timeIntervalSince1970
+        ]
     }
 
     static func datos(_ reporte: Reporte) -> [String: Any] {
@@ -939,7 +986,9 @@ enum Fichas {
             "precio": partido.precio, "nota": partido.nota,
             "puestoOrganizador": partido.puestoOrganizador, "privado": partido.privado,
             "vsId": partido.vsId, "equipo": partido.equipo, "grupoId": partido.grupoId,
-            "reservados": partido.reservados, "invitados": partido.invitados
+            "reservados": partido.reservados, "invitados": partido.invitados,
+            "nivel": partido.nivel.rawValue, "tipo": partido.tipo.rawValue,
+            "alias": partido.alias, "esperaAutomatica": partido.esperaAutomatica
         ]
     }
 
@@ -971,7 +1020,11 @@ enum Fichas {
             puestoOrganizador: texto(datos["puestoOrganizador"]), privado: datos["privado"] as? Bool ?? false,
             vsId: texto(datos["vsId"]), equipo: texto(datos["equipo"]), grupoId: texto(datos["grupoId"]),
             confirmados: marcas(datos["confirmados"]), pagaron: marcas(datos["pagaron"]), equipos: numeros(datos["equipos"]),
-            reservados: textos(datos["reservados"]), invitados: textos(datos["invitados"])
+            reservados: textos(datos["reservados"]), invitados: textos(datos["invitados"]),
+            // Los partidos de antes no tienen nivel ni tipo: quedan como los más comunes.
+            nivel: Nivel(rawValue: texto(datos["nivel"])) ?? .intermedio,
+            tipo: TipoPartido(rawValue: texto(datos["tipo"])) ?? .abierto,
+            alias: texto(datos["alias"]), esperaAutomatica: datos["esperaAutomatica"] as? Bool ?? false
         )
     }
 

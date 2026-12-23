@@ -5,11 +5,14 @@ plugins {
     alias(libs.plugins.android.application)
     id("skip-build-plugin")
     id("com.google.gms.google-services") version "4.4.2" apply false
+    id("com.google.firebase.crashlytics") version "3.0.8" apply false
 }
 
 // Sin este archivo la app compila igual y usa datos de prueba.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
+    // Crashlytics necesita su plugin: sin él, la app se cierra apenas abre.
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 skip {

@@ -170,6 +170,44 @@ struct Coordenada: Codable, Hashable {
     }
 }
 
+/// Qué tan en serio se juega: así nadie cae en un partido que no es para él.
+enum Nivel: String, CaseIterable, Codable, Identifiable, Hashable {
+    case tranqui, intermedio, competitivo
+
+    var id: String { rawValue }
+
+    var nombre: String {
+        switch self {
+        case .tranqui: return "Tranqui"
+        case .intermedio: return "Intermedio"
+        case .competitivo: return "Competitivo"
+        }
+    }
+
+    var explicacion: String {
+        switch self {
+        case .tranqui: return "Para pasarla bien, sin presión."
+        case .intermedio: return "Se corre y se juega con ganas."
+        case .competitivo: return "Se juega en serio, a ganar."
+        }
+    }
+}
+
+/// Quiénes pueden jugar.
+enum TipoPartido: String, CaseIterable, Codable, Identifiable, Hashable {
+    case abierto, femenino, mixto
+
+    var id: String { rawValue }
+
+    var nombre: String {
+        switch self {
+        case .abierto: return "Abierto"
+        case .femenino: return "Femenino"
+        case .mixto: return "Mixto"
+        }
+    }
+}
+
 /// Lugares que el organizador busca cubrir en una posición.
 struct Cupo: Codable, Hashable {
     // Qué puesto se busca.
@@ -226,8 +264,18 @@ struct Partido: Identifiable, Codable, Hashable {
     var reservados: [String: String] = [:]
     /// Amigos invitados con prioridad: les llega el aviso, pero el lugar sigue abierto para cualquiera (id -> puesto).
     var invitados: [String: String] = [:]
+    /// Qué tan en serio se juega y quiénes pueden jugar.
+    var nivel: Nivel = .intermedio
+    var tipo: TipoPartido = .abierto
+    /// Alias, CBU o CVU para pagarle a quien organiza ("" si no dice).
+    var alias: String = ""
+    /// Si alguien se baja, el primero de la lista de espera entra solo (lo hace el servidor de avisos).
+    var esperaAutomatica: Bool = false
 
     var esVs: Bool { !vsId.isEmpty }
+
+    /// "Intermedio" o "Tranqui · Femenino": el nivel y, si no es abierto, quiénes juegan.
+    var etiqueta: String { tipo == .abierto ? nivel.nombre : "\(nivel.nombre) · \(tipo.nombre)" }
 
     /// Desde cuántas horas antes ya no se puede bajar gratis ni sacar a nadie.
     static let horasAviso: Double = 3.0
@@ -434,6 +482,9 @@ struct Filtros: Hashable {
     var paraMi: Bool = false
     var dia: FiltroDia = .cualquiera
     var franja: FiltroFranja = .cualquiera
+    /// Solo partidos de este nivel o de este tipo.
+    var nivel: Nivel? = nil
+    var tipo: TipoPartido? = nil
 }
 
 // Pasa fechas a texto.

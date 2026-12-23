@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.MaterialTheme
 import androidx.core.app.ActivityCompat
+import android.content.Intent
+import android.net.Uri
+import com.google.firebase.appdistribution.FirebaseAppDistribution
 
 internal val logger: SkipLogger = SkipLogger(subsystem = "login.swift", category = "LoginSwift")
 
@@ -54,6 +57,8 @@ open class MainActivity: AppCompatActivity {
     }
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        // Si la app se abrió tocando una notificación de un partido, la convierte en el enlace de ese partido.
+        abrirPartidoDelAviso(intent)
         super.onCreate(savedInstanceState)
         logger.info("starting activity")
         UIApplication.launch(this)
@@ -61,6 +66,8 @@ open class MainActivity: AppCompatActivity {
         PermisoAvisos.registrar(this)
         // El botón "Buscar actualización" de Configurar (solo en la beta).
         if (BuildConfig.ES_BETA) BuscarVersion.accion = { actualizador.revisar(manual = true) }
+        // En la beta, sacudir el teléfono abre el reporte con captura (Configurar lo explica).
+        ReporteConCaptura.activo = BuildConfig.ES_BETA
         enableEdgeToEdge()
 
         setContent {
@@ -95,13 +102,42 @@ open class MainActivity: AppCompatActivity {
         AppDelegate.shared.onResume()
         // Testers: al abrir o volver a la app, busca si hay versión nueva (como mucho cada 6 horas).
         actualizador.revisarSiToca()
+        if (BuildConfig.ES_BETA) sacudida.empezar()
     }
 
     private val actualizador by lazy { Actualizador(this) }
 
+    // Testers: sacudir el teléfono abre el reporte de Firebase con una captura de lo que se ve.
+    private val sacudida by lazy {
+        Sacudida(this) {
+            try {
+                FirebaseAppDistribution.getInstance().startFeedback("¿Qué pasó? Contanos qué estabas haciendo y qué esperabas que pase.")
+            } catch (error: Exception) {
+                logger.error("No se pudo abrir el reporte: ${error}")
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        abrirPartidoDelAviso(intent)
+        super.onNewIntent(intent)
+    }
+
+    /// Las notificaciones de un partido traen su id: se abre como si fuera el enlace onefutbol://partido/ID.
+    private fun abrirPartidoDelAviso(intent: Intent?) {
+        val id = intent?.extras?.getString("partidoId") ?: return
+        if (intent.action == Intent.ACTION_VIEW && intent.data != null) return
+        // Solo letras sin acentos, números y guiones, como los ids de la app.
+        val valido = id.length in 1..160 && id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' }
+        if (!valido) return
+        intent.action = Intent.ACTION_VIEW
+        intent.data = Uri.parse("onefutbol://partido/" + id)
+    }
+
     override fun onPause() {
         super.onPause()
         AppDelegate.shared.onPause()
+        if (BuildConfig.ES_BETA) sacudida.parar()
     }
 
     override fun onStop() {

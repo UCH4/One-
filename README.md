@@ -212,11 +212,15 @@ El proyecto también es para aprender Swift, así que el código está comentado
 
 La app está en beta. Estas son las ideas para más adelante:
 
-- [ ] Notificaciones push cuando te aceptan o te escriben (necesitan la cuenta paga de Apple y Firebase en plan Blaze)
-- [ ] Abrir un partido o agregar un amigo tocando un link (necesita una página web propia)
-- [ ] Entrar con Google
-- [ ] Nivel de juego de cada partido
-- [ ] Historial de partidos, con comentarios moderados
+- [ ] iPhone: avisos y App Store (necesitan la cuenta paga de Apple)
+- [ ] Salir de la beta en Google Play
+- [ ] Aviso de "falta uno" a los que juegan cerca
+- [ ] Partido fijo de todas las semanas, que se arma solo
+- [ ] Confirmar desde el link, sin tener la app
+- [ ] Agregar el partido al calendario
+- [ ] Un dominio propio para los links
+
+Ya están: avisos en Android, links que abren el partido, entrar con Google, nivel de cada partido, historial con resultados validados y lista de espera automática.
 
 ¿Encontraste un error o se te ocurre algo? [Contalo en un issue](https://github.com/UCH4/One-/issues).
 

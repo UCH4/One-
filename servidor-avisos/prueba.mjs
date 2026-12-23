@@ -130,4 +130,82 @@ await t('página de partido privado no muestra datos', async () => {
   assert.ok(!html.includes('Secreta'));
 });
 
-console.log(`${bien} de 30 bien`);
+// --- Versión 19: "ya le pagué", lista de espera automática y datos para abrir el partido al tocar el aviso.
+docs['one_partidos/pago'] = { direccion: 'Cancha 5', fecha: ahora + 86400, organizadorId: 'ana', aceptados: { beto: 'ala' }, precio: 3000, pagaron: {}, cancelado: false };
+docs['one_solicitudes/pago_beto'] = { partidoId: 'pago', organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: 'ala', estado: 'aceptada' };
+await t('ya le pagué avisa al organizador', async () => {
+  const a = await aviso({ tipo: 'yaPague', partidoId: 'pago' }, 'beto');
+  assert.deepEqual(a.para, ['ana']);
+  assert.equal(a.titulo, 'Beto dice que ya te pagó');
+  assert.equal(a.partidoId, 'pago');
+  assert.equal(a.unaVez, 'pago-pago-beto');
+});
+await t('ya le pagué de quien no juega', async () => assert.equal(await aviso({ tipo: 'yaPague', partidoId: 'pago' }, 'caro'), null));
+await t('ya le pagué si ya figura pago', async () => {
+  docs['one_partidos/pago'].pagaron = { beto: true };
+  assert.equal(await aviso({ tipo: 'yaPague', partidoId: 'pago' }, 'beto'), null);
+});
+await t('los avisos de partido llevan su id', async () => {
+  assert.equal((await aviso({ tipo: 'pedido', solicitudId: 'p_beto' }, 'beto')).partidoId, 'p');
+  assert.equal((await aviso({ tipo: 'mensaje', partidoId: 'p', mensajeId: 'm1' }, 'caro')).partidoId, 'p');
+});
+
+const { avanzarEspera, libresDe } = await import('./src/espera.js');
+// Una base de mentira: el partido, la fila de pedidos y si el "commit" de Firestore sale bien.
+function baseDeEspera(partido, fila, sale = true) {
+  const hechos = [];
+  return {
+    hechos,
+    leerConHora: async () => (partido ? { datos: partido, actualizado: 't1' } : null),
+    pendientes: async () => fila,
+    confirmar: async (partidoId, actualizado, pedido) => { hechos.push([partidoId, actualizado, pedido.id]); return sale; },
+  };
+}
+const lleno = { direccion: 'Cancha 6', fecha: ahora + 86400, organizadorId: 'ana', esperaAutomatica: true, cancelado: false, cupos: { ala: 2 }, aceptados: { caro: 'ala' } };
+const pedido = (quien, creado) => ({ id: `e_${quien}`, creado, actualizado: 'u', datos: { partidoId: 'e', organizadorId: 'ana', jugadorId: quien, jugadorNombre: quien.toUpperCase(), posicion: 'ala', estado: 'pendiente' } });
+await t('libres como en la app', async () => {
+  assert.equal(libresDe({ cupos: { ala: 3 }, aceptados: { a: 'ala' }, reservados: { b: 'ala', a: 'ala' } }, 'ala'), 1);
+  assert.equal(libresDe({ cupos: { ala: 1 }, aceptados: { a: 'ala' } }, 'ala'), 0);
+});
+await t('entra el primero que esperaba', async () => {
+  const base = baseDeEspera(lleno, [pedido('dani', '2026-12-23T10:00:05Z'), pedido('beto', '2026-12-23T10:00:01.5Z')]);
+  const avisos = await avanzarEspera({ partidoId: 'e', posicion: 'ala' }, base, ahora);
+  assert.deepEqual(base.hechos, [['e', 't1', 'e_beto']]);
+  assert.deepEqual(avisos[0].para, ['beto']);
+  assert.equal(avisos[0].titulo, '¡Entraste al partido!');
+  assert.deepEqual(avisos[1].para, ['ana']);
+  assert.equal(avisos[1].partidoId, 'e');
+});
+await t('sin la lista automática no entra nadie', async () => {
+  const base = baseDeEspera({ ...lleno, esperaAutomatica: false }, [pedido('beto', '2026-12-23T10:00:01Z')]);
+  assert.equal(await avanzarEspera({ partidoId: 'e', posicion: 'ala' }, base, ahora), null);
+  assert.equal(base.hechos.length, 0);
+});
+await t('sin lugar libre no entra nadie', async () => {
+  const base = baseDeEspera({ ...lleno, aceptados: { caro: 'ala', dani: 'ala' } }, [pedido('beto', '2026-12-23T10:00:01Z')]);
+  assert.equal(await avanzarEspera({ partidoId: 'e', posicion: 'ala' }, base, ahora), null);
+});
+await t('partido cancelado o pasado no avanza', async () => {
+  assert.equal(await avanzarEspera({ partidoId: 'e', posicion: 'ala' }, baseDeEspera({ ...lleno, cancelado: true }, [pedido('beto', 'x')]), ahora), null);
+  assert.equal(await avanzarEspera({ partidoId: 'e', posicion: 'ala' }, baseDeEspera({ ...lleno, fecha: ahora - 10 }, [pedido('beto', 'x')]), ahora), null);
+});
+await t('pedidos raros no entran', async () => {
+  const otroPartido = { ...pedido('beto', '2026-12-23T10:00:01Z'), id: 'x_beto' };
+  const yaAdentro = pedido('caro', '2026-12-23T10:00:00Z');
+  const base = baseDeEspera(lleno, [otroPartido, yaAdentro]);
+  assert.equal(await avanzarEspera({ partidoId: 'e', posicion: 'ala' }, base, ahora), null);
+});
+await t('si otro cambió el partido, no avisa', async () => {
+  const base = baseDeEspera(lleno, [pedido('beto', '2026-12-23T10:00:01Z')], false);
+  assert.equal(await avanzarEspera({ partidoId: 'e', posicion: 'ala' }, base, ahora), null);
+});
+await t('ids y puestos raros no pasan', async () => {
+  assert.equal(await avanzarEspera({ partidoId: '../x', posicion: 'ala' }, baseDeEspera(lleno, []), ahora), null);
+  assert.equal(await avanzarEspera({ partidoId: 'e', posicion: 'ala/../x' }, baseDeEspera(lleno, []), ahora), null);
+});
+await t('la página del partido muestra el nivel', async () => {
+  const html = await paginaPartido('p3', { direccion: 'Cancha', formato: 5, fecha: ahora + 3600, organizadorNombre: 'Ana', cupos: { ala: 1 }, aceptados: {}, nivel: 'tranqui', tipo: 'femenino' }, '', ahora).text();
+  assert.ok(html.includes('Nivel: Tranqui · Femenino'));
+});
+
+console.log(process.exitCode ? 'Hay pruebas que fallan' : `${bien} de ${bien} bien`);

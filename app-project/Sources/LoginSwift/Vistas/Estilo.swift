@@ -232,7 +232,7 @@ struct FilaPartido: View {
             // Al medio, nombre, formato y estado.
             VStack(alignment: .leading, spacing: 2) {
                 Text(titulo).font(.headline)
-                Text(partido.resumen)
+                Text("\(partido.resumen) · \(partido.etiqueta)")
                     .font(.subheadline)
                     .foregroundStyle(Tema.tenue)
                 Text(estado)
@@ -248,6 +248,28 @@ struct FilaPartido: View {
         .padding(12)
         .background(Tema.panel)
         .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Botón redondeado para elegir una opción: lima si está elegido.
+struct ChipOpcion: View {
+    let texto: String
+    let elegido: Bool
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            Text(texto)
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .foregroundStyle(elegido ? Tema.barra : Color.white)
+                .padding(.horizontal, 14)
+                .frame(height: 40)
+                .background(elegido ? Tema.lima : Tema.panel)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .seleccionado(elegido)
     }
 }
 

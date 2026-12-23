@@ -18,7 +18,10 @@ let package = Package(
             .product(name: "SkipUI", package: "skip-ui"),
             .product(name: "SkipFirebaseAuth", package: "skip-firebase"),
             .product(name: "SkipFirebaseFirestore", package: "skip-firebase"),
-            .product(name: "SkipFirebaseMessaging", package: "skip-firebase")
+            .product(name: "SkipFirebaseMessaging", package: "skip-firebase"),
+            // Qué se usa de la app (sin datos personales) y los errores, para saber qué arreglar.
+            .product(name: "SkipFirebaseAnalytics", package: "skip-firebase"),
+            .product(name: "SkipFirebaseCrashlytics", package: "skip-firebase")
         ], resources: [.process("Resources")],
         plugins: [.plugin(name: "skipstone", package: "skip")]),
 

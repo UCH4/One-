@@ -382,3 +382,84 @@ struct ResultadoPartidoView: View {
         editando = true
     }
 }
+
+/// Pagarle a quien organiza: cuánto, el alias para copiar y "Ya le pagué", que le avisa.
+struct PagoView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    // Se copió el alias recién: el botón lo dice un rato.
+    @State private var copiado: Bool = false
+
+    var body: some View {
+        if partido.precio > 0 && tienda.juego(partido) && !tienda.esMio(partido) && !partido.cancelado {
+            let pago = partido.pagaron[tienda.perfil.id] == true
+            Caja {
+                Text(pago ? "Ya pagaste" : "Pagale $\(partido.precio) a \(partido.organizadorNombre)").font(.headline).foregroundStyle(Tema.lima)
+                if !partido.alias.isEmpty && !pago {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Alias, CBU o CVU").font(.footnote).foregroundStyle(Tema.tenue)
+                            Text(partido.alias).fontWeight(.semibold).lineLimit(1)
+                        }
+                        Spacer()
+                        Button {
+                            Portapapeles.copiar(partido.alias)
+                            copiado = true
+                            Task { @MainActor in
+                                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                                copiado = false
+                            }
+                        } label: {
+                            Text(copiado ? "Copiado" : "Copiar").font(.subheadline).fontWeight(.semibold).foregroundStyle(Tema.lima).frame(minWidth: 60, minHeight: 40)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Copiar el alias")
+                    }
+                }
+                if !pago {
+                    if tienda.pagosAvisados.contains(partido.id) {
+                        Text("Le avisaste que pagaste. Cuando lo vea, lo marca.").font(.footnote).foregroundStyle(Tema.tenue)
+                    } else if tienda.puedoAvisarPago(partido) {
+                        BotonSecundario(texto: "Ya le pagué") { tienda.avisarPago(partido.id) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Estoy en la lista de espera de un partido lleno.
+struct EsperaView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        if let pedido = tienda.miSolicitud(partido.id), pedido.estado == .pendiente, tienda.esSuplente(pedido), partido.fecha > Date(), !partido.cancelado {
+            Caja {
+                Text("Estás en la lista de espera").font(.headline).foregroundStyle(Tema.lima)
+                Text(partido.esperaAutomatica ? "De \(pedido.posicion.nombre.lowercased()). Si alguien se baja, entrás solo, por orden de llegada, y te avisamos." : "De \(pedido.posicion.nombre.lowercased()). Si alguien se baja, el organizador te puede aceptar.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+            }
+        }
+    }
+}
+
+/// Sin cuenta se puede mirar el partido; para sumarse hay que crearla.
+struct SumarseSinCuentaView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    @Environment(Sesion.self) var sesion
+
+    var body: some View {
+        if tienda.esVisitante && !partido.cancelado && partido.fecha > Date() {
+            Caja {
+                Text(tienda.lugaresLibres(partido) > 0 ? "¿Te sumás?" : "¿Querés quedar de suplente?").font(.headline).foregroundStyle(Tema.lima)
+                Text("Creá tu cuenta gratis, elegí tu puesto y pedí lugar. Te traemos de vuelta a este partido.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+                BotonPrincipal(texto: "Crear cuenta y sumarme") { sesion.crearCuentaDesdeVisitante(partido: partido.id) }
+            }
+        }
+    }
+}

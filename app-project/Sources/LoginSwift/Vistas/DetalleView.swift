@@ -29,7 +29,8 @@ struct DetalleView: View {
         .task {
             // Nombres de los que juegan y, si ya se jugó, las faltas marcadas.
             guard let partido = tienda.partido(partidoId) else { return }
-            tienda.traerJugadoresDe(partido)
+            // Sin cuenta no se leen los perfiles de nadie.
+            if !tienda.esVisitante { tienda.traerJugadoresDe(partido) }
             tienda.marcarVisto(partidoId)
             if tienda.puedoMarcarFaltas(partido) { await tienda.cargarFaltasDe(partidoId) }
             await tienda.cargarClima(partido)
@@ -55,10 +56,14 @@ struct DetalleView: View {
                 // ¿Venís? y lugar guardado por un amigo.
                 ConfirmarView(partido: partido) { confirmar = true }
                 LugarGuardadoView(partido: partido)
+                EsperaView(partido: partido)
+                SumarseSinCuentaView(partido: partido)
                 VStack(spacing: 0) {
                     dato("Cuándo", "\(Fechas.dia(partido.fecha)), \(Fechas.hora(partido.fecha))")
                     if !partido.zona.isEmpty { dato("Zona", partido.zona) }
                     dato("Formato", partido.formato.nombre)
+                    dato("Nivel", partido.nivel.nombre)
+                    if partido.tipo != .abierto { dato("Juegan", partido.tipo.nombre) }
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                     if partido.precio > 0 { dato("Precio", "$\(partido.precio) por jugador") }
                 }
@@ -79,7 +84,10 @@ struct DetalleView: View {
                 if !partido.nota.isEmpty {
                     Text(partido.nota).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Tema.panel).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
-                MenuModeracion(usuarioId: partido.organizadorId, nombre: partido.organizadorNombre, contexto: "partido:\(partido.id)", etiqueta: "Agregar de amigo, reportar o bloquear")
+                PagoView(partido: partido)
+                if !tienda.esVisitante {
+                    MenuModeracion(usuarioId: partido.organizadorId, nombre: partido.organizadorNombre, contexto: "partido:\(partido.id)", etiqueta: "Agregar de amigo, reportar o bloquear")
+                }
                 // Abre la app de mapas preferida.
                 BotonPrincipal(texto: "Cómo llegar") { navegar(partido, con: tienda.perfil.appMapas) }
                 // Menú para usar otra.
@@ -93,12 +101,15 @@ struct DetalleView: View {
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: 44)
                 lugares(partido)
-                juegan(partido)
-                ReservadosView(partido: partido)
-                EquiposView(partido: partido)
-                FiguraView(partido: partido)
-                ResultadoPartidoView(partido: partido)
-                DesafioView(partido: partido, abrir: abrir)
+                if !tienda.esVisitante { juegan(partido) }
+                // Sin cuenta no se ven los nombres ni lo que pasó adentro del partido.
+                if !tienda.esVisitante {
+                    ReservadosView(partido: partido)
+                    EquiposView(partido: partido)
+                    FiguraView(partido: partido)
+                    ResultadoPartidoView(partido: partido)
+                    DesafioView(partido: partido, abrir: abrir)
+                }
                 // Mandarlo por WhatsApp para completarlo.
                 if !partido.cancelado && partido.fecha > Date() {
                     ShareLink(item: tienda.textoParaCompartir(partido)) {
@@ -109,8 +120,8 @@ struct DetalleView: View {
                             .frame(minHeight: 44)
                     }
                 }
-                // Si se canceló, no hay nada para hacer.
-                if !partido.cancelado { acciones(partido) }
+                // Si se canceló, no hay nada para hacer. Sin cuenta, tampoco.
+                if !partido.cancelado && !tienda.esVisitante { acciones(partido) }
             }
             .padding(20)
         }
@@ -239,7 +250,7 @@ struct DetalleView: View {
                         .frame(minHeight: 40)
                 }
                 .buttonStyle(.plain)
-                .task { tienda.traerJugadoresDe(rival) }
+                .task { if !tienda.esVisitante { tienda.traerJugadoresDe(rival) } }
             }
         }
         .padding(12)
@@ -255,7 +266,7 @@ struct DetalleView: View {
         guard let solicitud = tienda.miSolicitud(partidoId) else { return tienda.titulo(partido) }
         switch solicitud.estado {
         case .aceptada: return "Confirmado"
-        case .pendiente: return "Esperando al organizador"
+        case .pendiente: return tienda.esSuplente(solicitud) ? "En lista de espera" : "Esperando al organizador"
         case .rechazada: return "El organizador no aceptó tu pedido"
         }
     }
@@ -324,7 +335,7 @@ struct DetalleView: View {
 
     // Todas las condiciones para pedir un lugar.
     private func puedePedir(_ partido: Partido, _ posicion: Posicion) -> Bool {
-        !partido.cancelado && !tienda.esMio(partido) && tienda.miSolicitud(partidoId) == nil && partido.fecha > Date()
+        !tienda.esVisitante && !partido.cancelado && !tienda.esMio(partido) && tienda.miSolicitud(partidoId) == nil && partido.fecha > Date()
             && partido.aceptados[tienda.perfil.id] == nil && tienda.lugarParaMi(partido) == nil
     }
 
@@ -365,6 +376,10 @@ struct EditarPartidoView: View {
     @State private var cantidades: [Posicion: Int] = [:]
     @State private var precio: String = ""
     @State private var nota: String = ""
+    @State private var nivel: Nivel = .intermedio
+    @State private var tipo: TipoPartido = .abierto
+    @State private var alias: String = ""
+    @State private var esperaAutomatica: Bool = false
     @State private var cargado: Bool = false
 
     // Aceptados por puesto: el mínimo de cada contador.
@@ -407,15 +422,34 @@ struct EditarPartidoView: View {
                     .textFieldStyle(.plain)
                     .campoNumero()
                     .enCampo()
+                if !precio.isEmpty {
+                    TextField("Alias", text: $alias, prompt: Text("Alias, CBU o CVU para que te paguen").foregroundStyle(Tema.tenue))
+                        .textFieldStyle(.plain)
+                        .campoMail()
+                        .enCampo()
+                }
                 TextField("Nota", text: $nota, prompt: Text("Nota para los que juegan").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
                     .enCampo()
+                Text("Nivel").font(.headline)
+                HStack(spacing: 8) {
+                    ForEach(Nivel.allCases) { opcion in
+                        ChipOpcion(texto: opcion.nombre, elegido: nivel == opcion) { nivel = opcion }
+                    }
+                }
+                Text("¿Quiénes juegan?").font(.headline)
+                HStack(spacing: 8) {
+                    ForEach(TipoPartido.allCases) { opcion in
+                        ChipOpcion(texto: opcion.nombre, elegido: tipo == opcion) { tipo = opcion }
+                    }
+                }
+                Toggle("Lista de espera automática", isOn: $esperaAutomatica).tint(Tema.lima)
                 if let pendiente {
                     Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
                 }
                 BotonPrincipal(texto: "Guardar cambios", activo: pendiente == nil && !tienda.sinConexion) {
                     let cupos = partido.formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
-                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: Int(precio) ?? 0, nota: nota) {
+                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: Int(precio) ?? 0, nota: nota, nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica) {
                         dismiss()
                     }
                 }
@@ -433,6 +467,10 @@ struct EditarPartidoView: View {
             direccion = partido.direccion
             precio = partido.precio > 0 ? "\(partido.precio)" : ""
             nota = partido.nota
+            nivel = partido.nivel
+            tipo = partido.tipo
+            alias = partido.alias
+            esperaAutomatica = partido.esperaAutomatica
             for cupo in partido.cupos { cantidades[cupo.posicion] = cupo.cantidad }
         }
     }

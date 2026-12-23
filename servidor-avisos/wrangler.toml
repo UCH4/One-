@@ -7,6 +7,9 @@ compatibility_date = "2026-12-01"
 PROYECTO = "onemore-5539e"
 # Enlace público para anotarse como tester de Android (Firebase App Distribution).
 DESCARGA_ANDROID = "https://appdistribution.firebase.dev/i/ec6f16507beafc74"
+# Huella (SHA-256) del certificado con que se firma la app de Android, para los App Links.
+# Es pública: está en cada APK. Cuando salga en Google Play, se suma la de Play separada por coma.
+HUELLAS_ANDROID = "8C:D4:64:82:2D:59:CB:B4:25:3B:D1:EE:D9:E1:8A:15:08:BF:0E:52:E4:7A:40:F3:B4:E4:6B:CF:38:3B:A8:23"
 
 # El secreto CUENTA_SERVICIO (la clave de la cuenta de servicio de Firebase) se carga con:
 #   wrangler secret put CUENTA_SERVICIO < ~/Downloads/archivo.json

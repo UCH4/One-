@@ -49,6 +49,7 @@ enum Ruta: Hashable {
 struct RaizView: View {
     // @Bindable permite cambiar los datos de la Tienda desde acá.
     @Bindable var tienda: Tienda
+    @Environment(Sesion.self) var sesion
     // Pestaña abierta.
     @State private var pestana: Pestana = .perfil
     // Pantallas abiertas una encima de otra. Vacío: se ven las pestañas.
@@ -58,6 +59,7 @@ struct RaizView: View {
         // NavigationStack maneja el avanzar y el volver.
         NavigationStack(path: $camino) {
             VStack(spacing: 0) {
+                if tienda.esVisitante { franjaVisitante }
                 paginas
                 if tienda.sinConexion { franjaSinConexion }
                 barra
@@ -84,16 +86,18 @@ struct RaizView: View {
         // Comparte la Tienda con todas las pantallas de adentro.
         .environment(tienda)
         // La primera vez, tres pasos para entender la app.
-        .sheet(isPresented: Binding(get: { tienda.mostrarBienvenida }, set: { if !$0 { tienda.cerrarBienvenida() } })) {
+        .sheet(isPresented: Binding(get: { tienda.mostrarBienvenida && !tienda.esVisitante }, set: { if !$0 { tienda.cerrarBienvenida() } })) {
             BienvenidaView { tienda.cerrarBienvenida() }
         }
         // Después de actualizar, una vez: qué hay de nuevo.
-        .sheet(isPresented: Binding(get: { !tienda.mostrarBienvenida && !tienda.novedades.isEmpty }, set: { if !$0 { tienda.cerrarNovedades() } })) {
+        .sheet(isPresented: Binding(get: { !tienda.esVisitante && !tienda.mostrarBienvenida && !tienda.novedades.isEmpty }, set: { if !$0 { tienda.cerrarNovedades() } })) {
             NovedadesView(novedades: tienda.novedades, verGuia: {
                 tienda.cerrarNovedades()
                 tienda.mostrarBienvenida = true
             }) { tienda.cerrarNovedades() }
         }
+        // Sin cuenta se arranca en el mapa.
+        .onAppear { if tienda.esVisitante { pestana = .mapa } }
         // Llegó un enlace de invitación: agrega a ese amigo.
         .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
         // Llegó el enlace de un partido: lo abre.
@@ -122,16 +126,35 @@ struct RaizView: View {
     private var paginas: some View {
         TabView(selection: $pestana) {
             // tag une cada página con su pestaña.
-            PerfilView(abrir: abrir).tag(Pestana.perfil)
+            // Sin cuenta solo anda el mapa: las demás pestañas invitan a crearla.
+            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.perfil) } else { PerfilView(abrir: abrir) } }.tag(Pestana.perfil)
             BuscarView(abrir: abrir).tag(Pestana.mapa)
-            CrearView(abrir: abrir).tag(Pestana.crear)
-            CompetirView(abrir: abrir).tag(Pestana.competir)
-            AvisosView(abrir: abrir).tag(Pestana.avisos)
+            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.crear) } else { CrearView(abrir: abrir) } }.tag(Pestana.crear)
+            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.competir) } else { CompetirView(abrir: abrir) } }.tag(Pestana.competir)
+            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.avisos) } else { AvisosView(abrir: abrir) } }.tag(Pestana.avisos)
         }
         .deslizable()
         // Al cambiar de pestaña, baja el teclado.
         .onChange(of: pestana) { cerrarTeclado() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // Arriba de todo mientras se mira sin cuenta.
+    private var franjaVisitante: some View {
+        HStack(spacing: 10) {
+            Text("Estás mirando sin cuenta").font(.footnote).fontWeight(.semibold).foregroundStyle(Color.white)
+            Spacer()
+            Button {
+                sesion.crearCuentaDesdeVisitante(partido: nil)
+            } label: {
+                Text("Crear cuenta").font(.footnote).fontWeight(.bold).foregroundStyle(Tema.barra)
+                    .padding(.horizontal, 12).frame(height: 32).background(Tema.lima).clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Tema.panel)
     }
 
     // Se ve mientras no hay internet.
@@ -191,4 +214,34 @@ struct RaizView: View {
         .background(Tema.barra, ignoresSafeAreaEdges: .bottom)
     }
 
+}
+
+/// Pestaña que necesita cuenta, vista sin cuenta: cuenta qué hay y ofrece crearla.
+struct SinCuentaView: View {
+    let pestana: Pestana
+    @Environment(Sesion.self) var sesion
+
+    private var texto: String {
+        switch pestana {
+        case .perfil: return "Tu puesto, tus partidos, tu tarjeta de jugador y tus amigos."
+        case .crear: return "Armá un partido y conseguí los que te faltan, con aviso a los de tu zona."
+        case .competir: return "Torneos con tabla, fixture y ranking de la temporada."
+        case .avisos: return "Pedidos, respuestas y chats de tus partidos."
+        case .mapa: return ""
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Icono(nombre: pestana.icono, tamano: 44.0, color: Tema.lima)
+            Text(pestana.nombre).font(Tema.titular(32))
+            Text(texto).multilineTextAlignment(.center).foregroundStyle(Tema.tenue)
+            BotonPrincipal(texto: "Crear cuenta gratis") { sesion.crearCuentaDesdeVisitante(partido: nil) }
+            Spacer()
+        }
+        .foregroundStyle(Color.white)
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
 }

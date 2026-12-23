@@ -15,6 +15,28 @@
       ]
     },
     {
+      "collectionGroup": "one_partidos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "privado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "grupoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "latitud",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fecha",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "one_faltas",
       "queryScope": "COLLECTION",
       "fields": [

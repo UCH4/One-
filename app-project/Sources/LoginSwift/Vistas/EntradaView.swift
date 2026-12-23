@@ -100,6 +100,15 @@ struct CuentaView: View {
                 }
                 BotonGoogle { Task { await sesion.entrarConGoogle() } }
                     .disabled(sesion.ocupada)
+                // Para curiosear antes de crear la cuenta (o al llegar por el link de un partido).
+                Button {
+                    Task { await sesion.mirarSinCuenta() }
+                } label: {
+                    Text("Mirar partidos sin cuenta").fontWeight(.semibold).foregroundStyle(Tema.lima)
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                }
+                .buttonStyle(.plain)
+                .disabled(sesion.ocupada)
                 if solapa == 0 {
                     Button {
                         // Para cambiar la contraseña hace falta el mail.
