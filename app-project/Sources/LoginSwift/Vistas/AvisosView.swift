@@ -4,15 +4,15 @@ import SwiftUI
 struct AvisosView: View {
     let abrir: (Ruta) -> Void
     @Environment(Tienda.self) var tienda
-    // 0 es "Avisos" y 1 es "Chats".
+    // 0 es "Avisos", 1 es "Chats" y 2 es "Ideas".
     @State private var solapa: Int = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Avisos y chats").font(Tema.titular(36))
-                Solapas(nombres: ["Avisos", "Chats (\(tienda.conChat.count))"], elegida: $solapa)
-                if solapa == 0 { avisos } else { chats }
+                Solapas(nombres: ["Avisos", "Chats (\(tienda.conChat.count))", "Ideas"], elegida: $solapa)
+                if solapa == 0 { avisos } else if solapa == 1 { chats } else { IdeasView() }
             }
             .foregroundStyle(Color.white)
             .padding(20)
@@ -100,7 +100,9 @@ struct AvisosView: View {
 
 // Chat de un partido.
 struct ChatView: View {
+    // Id del partido, o del torneo si esTorneo.
     let partidoId: String
+    var esTorneo: Bool = false
     @Environment(Tienda.self) var tienda
     // Mensaje que se está escribiendo.
     @State private var texto: String = ""
@@ -111,10 +113,10 @@ struct ChatView: View {
             ScrollViewReader { lector in
                 ScrollView {
                     VStack(spacing: 10) {
-                        if tienda.mensajes(partidoId).isEmpty {
-                            Vacio(titulo: "Sin mensajes todavía", detalle: "Escribí el primero para coordinar el partido.")
+                        if mensajes.isEmpty {
+                            Vacio(titulo: "Sin mensajes todavía", detalle: esTorneo ? "Escribí el primero: armá equipo o coordiná las fechas." : "Escribí el primero para coordinar el partido.")
                         }
-                        ForEach(tienda.mensajes(partidoId)) { mensaje in
+                        ForEach(mensajes) { mensaje in
                             // id marca cada mensaje, para poder ir hasta él.
                             burbuja(mensaje).id(mensaje.id)
                         }
@@ -122,8 +124,8 @@ struct ChatView: View {
                     .padding(16)
                 }
                 // Cuando llega uno nuevo, baja hasta el final.
-                .onChange(of: tienda.mensajes(partidoId).count) { _, _ in
-                    if let ultimo = tienda.mensajes(partidoId).last {
+                .onChange(of: mensajes.count) { _, _ in
+                    if let ultimo = mensajes.last {
                         withAnimation { lector.scrollTo(ultimo.id) }
                     }
                 }
@@ -138,7 +140,7 @@ struct ChatView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 Button {
                     // Envía y vacía el campo.
-                    tienda.enviar(texto, a: partidoId)
+                    if esTorneo { tienda.enviarTorneo(texto, a: partidoId) } else { tienda.enviar(texto, a: partidoId) }
                     texto = ""
                 } label: {
                     Image(systemName: "paperplane.fill")
@@ -159,8 +161,15 @@ struct ChatView: View {
         .foregroundStyle(Color.white)
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
         // El título es el nombre de la cancha.
-        .navigationTitle(tienda.partido(partidoId)?.direccion ?? "Chat")
+        .navigationTitle(esTorneo ? (tienda.torneo(partidoId)?.nombre ?? "Torneo") : (tienda.partido(partidoId)?.direccion ?? "Chat"))
         .tituloChico()
+        // El chat del torneo se escucha solo mientras está abierto.
+        .onAppear { if esTorneo { tienda.abrirChatTorneo(partidoId) } }
+        .onDisappear { if esTorneo { tienda.cerrarChatTorneo(partidoId) } }
+    }
+
+    private var mensajes: [Mensaje] {
+        esTorneo ? tienda.mensajesTorneo(partidoId) : tienda.mensajes(partidoId)
     }
 
     // Globo de un mensaje.
@@ -174,7 +183,7 @@ struct ChatView: View {
                 // El nombre solo hace falta en los ajenos.
                 // Tocar el nombre deja reportar o bloquear.
                 if !mio {
-                    MenuModeracion(usuarioId: mensaje.autorId, nombre: mensaje.autorNombre, contexto: "chat:\(partidoId)", etiqueta: mensaje.autorNombre)
+                    MenuModeracion(usuarioId: mensaje.autorId, nombre: mensaje.autorNombre, contexto: (esTorneo ? "torneo:" : "chat:") + partidoId, etiqueta: mensaje.autorNombre)
                 }
                 Text(mensaje.texto).foregroundStyle(mio ? Tema.barra : Color.white)
             }

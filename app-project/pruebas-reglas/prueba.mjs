@@ -2,7 +2,7 @@
 // Uso: con el emulador de Firestore andando (firebase emulators:start --only firestore), npm test.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, deleteField, collection, writeBatch } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, deleteField, collection, writeBatch, query, where } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({ projectId: 'demo-reglas', firestore: { rules: readFileSync(process.argv[2] ?? '../firestore.rules', 'utf8') } });
 let bien = 0, mal = 0;
@@ -17,6 +17,8 @@ const ahora = Date.now() / 1000;
 // --- Perfiles
 const perfil = { nombre: 'Ana', puestos: { '5': 'ala' }, zona: 'Palermo', latitud: -34.58, longitud: -58.43, radioKm: 5, appMapas: 'sistema', presentacion: '' };
 await t('perfil propio', si(setDoc(doc(ana, 'one_perfiles/ana'), perfil)));
+await t('perfil con código', si(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, codigo: 'K7P2QX' })));
+await t('código muy largo', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, codigo: 'ABCDEFGHIJ' })));
 await t('perfil ajeno', no(setDoc(doc(ana, 'one_perfiles/beto'), perfil)));
 await t('amigos ya no van en el perfil', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, amigos: ['beto'] })));
 
@@ -27,8 +29,33 @@ await t('leer privado ajeno', no(getDoc(doc(beto, 'one_privados/ana'))));
 await t('escribir privado ajeno', no(setDoc(doc(beto, 'one_privados/ana'), { amigos: [], bloqueados: {} })));
 await t('amigos no lista', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: 'beto', bloqueados: {} })));
 await t('demasiados amigos', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: Array.from({ length: 301 }, (_, i) => 'u' + i), bloqueados: {} })));
+await t('amigos con nombre', si(setDoc(doc(ana, 'one_privados/ana'), { amigos: { beto: 'Beto' }, bloqueados: {} })));
 await t('bloqueados no mapa', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: ['caro'] })));
 await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: {}, mail: 'x' })));
+
+// --- Avisos de amistad
+const aviso = { de: 'beto', para: 'ana', nombre: 'Beto' };
+await t('avisar amistad', si(setDoc(doc(beto, 'one_amistades/beto_ana'), aviso)));
+await t('aviso a nombre de otro', no(setDoc(doc(caro, 'one_amistades/beto_ana'), aviso)));
+await t('aviso con id falso', no(setDoc(doc(beto, 'one_amistades/beto_caro'), aviso)));
+await t('aviso a uno mismo', no(setDoc(doc(beto, 'one_amistades/beto_beto'), { ...aviso, para: 'beto' })));
+await t('leer avisos para mí', si(getDocs(query(collection(ana, 'one_amistades'), where('para', '==', 'ana')))));
+await t('leer avisos ajenos', no(getDocs(collection(caro, 'one_amistades'))));
+await t('quien recibe lo borra', si(deleteDoc(doc(ana, 'one_amistades/beto_ana'))));
+
+// --- Ideas
+const idea = { autorId: 'beto', autorNombre: 'Beto', tipo: 'idea', texto: 'Modo oscuro', fecha: ahora, votos: [] };
+await t('publicar idea', si(setDoc(doc(beto, 'one_ideas/i1'), idea)));
+await t('idea a nombre de otro', no(setDoc(doc(caro, 'one_ideas/i2'), idea)));
+await t('idea con votos de entrada', no(setDoc(doc(beto, 'one_ideas/i3'), { ...idea, votos: ['beto', 'caro'] })));
+await t('leer ideas', si(getDocs(collection(caro, 'one_ideas'))));
+await t('votar', si(updateDoc(doc(caro, 'one_ideas/i1'), { votos: ['caro'] })));
+await t('votar por otro', no(updateDoc(doc(caro, 'one_ideas/i1'), { votos: ['caro', 'dani'] })));
+await t('sacar voto ajeno', no(updateDoc(doc(ana, 'one_ideas/i1'), { votos: [] })));
+await t('cambiar texto ajeno', no(updateDoc(doc(caro, 'one_ideas/i1'), { texto: 'X' })));
+await t('sacar mi voto', si(updateDoc(doc(caro, 'one_ideas/i1'), { votos: [] })));
+await t('borrar idea ajena', no(deleteDoc(doc(caro, 'one_ideas/i1'))));
+await t('borrar mi idea', si(deleteDoc(doc(beto, 'one_ideas/i1'))));
 
 // --- Reportes: se crean, nadie los lee desde la app.
 const reporte = { autorId: 'beto', reportadoId: 'caro', reportadoNombre: 'Caro', motivo: 'insultos', detalle: '', contexto: 'chat:p', fecha: ahora };
@@ -78,6 +105,22 @@ await t('sumarse a equipo', si(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro')
 await t('anotar a otro', no(setDoc(doc(caro, 'one_torneos/t/inscriptos/zoe'), { nombre: 'Zoe', equipo: '' })));
 await t('equipo inexistente', no(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: 'nada' })));
 await t('pasar a suelto', si(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: '' })));
+// Invitaciones: el capitán invita a quien está suelto.
+const inv = { equipo: 'beto', jugador: 'caro', nombreEquipo: 'Los Pibes' };
+await t('capitán invita', si(setDoc(doc(beto, 'one_torneos/t/invitaciones/beto_caro'), inv)));
+await t('invita sin equipo', no(setDoc(doc(ana, 'one_torneos/t/invitaciones/ana_caro'), { ...inv, equipo: 'ana' })));
+await t('invita a quien no está', no(setDoc(doc(beto, 'one_torneos/t/invitaciones/beto_zoe'), { ...inv, jugador: 'zoe' })));
+await t('invitada la lee', si(getDocs(query(collection(caro, 'one_torneos/t/invitaciones'), where('jugador', '==', 'caro')))));
+await t('otro no la lee', no(getDoc(doc(ana, 'one_torneos/t/invitaciones/beto_caro'))));
+await t('invitada la borra', si(deleteDoc(doc(caro, 'one_torneos/t/invitaciones/beto_caro'))));
+// Chat del torneo: organizador y anotados.
+const msj = (autorId) => ({ autorId, autorNombre: autorId, texto: 'Hola', fecha: ahora });
+await t('anotada escribe', si(setDoc(doc(caro, 'one_torneos/t/mensajes/m1'), msj('caro'))));
+await t('org escribe', si(setDoc(doc(ana, 'one_torneos/t/mensajes/m2'), msj('ana'))));
+await t('no anotado escribe', no(setDoc(doc(db('zoe'), 'one_torneos/t/mensajes/m3'), msj('zoe'))));
+await t('no anotado lee', no(getDocs(collection(db('zoe'), 'one_torneos/t/mensajes'))));
+await t('anotada lee', si(getDocs(collection(caro, 'one_torneos/t/mensajes'))));
+await t('borra mensaje ajeno', no(deleteDoc(doc(caro, 'one_torneos/t/mensajes/m2'))));
 await t('cambiar nombre ajeno', no(updateDoc(doc(beto, 'one_torneos/t/inscriptos/caro'), { nombre: 'X' })));
 await t('org ubica suelto', si(updateDoc(doc(ana, 'one_torneos/t/inscriptos/caro'), { equipo: 'beto' })));
 await t('org cambia nombre', no(updateDoc(doc(ana, 'one_torneos/t/inscriptos/caro'), { nombre: 'X' })));

@@ -173,6 +173,7 @@ struct CrearTorneoView: View {
 
 struct TorneoView: View {
     let torneoId: String
+    let abrir: (Ruta) -> Void
     @Environment(Tienda.self) var tienda
     @State private var nombreEquipo: String = ""
     @State private var anotandoEquipo: Bool = false
@@ -211,7 +212,11 @@ struct TorneoView: View {
                 Text("Desde \(Fechas.dia(torneo.fecha)) \(Fechas.hora(torneo.fecha)). Organiza \(tienda.esOrganizador(torneo) ? "vos" : torneo.organizadorNombre).")
                     .foregroundStyle(Tema.tenue)
                 Text(torneo.estado.nombre).fontWeight(.semibold).foregroundStyle(torneo.estado == .cancelado ? Tema.aviso : Tema.lima)
-                MenuModeracion(usuarioId: torneo.organizadorId, nombre: torneo.organizadorNombre, contexto: "torneo:\(torneo.id)", etiqueta: "Reportar o bloquear al organizador")
+                MenuModeracion(usuarioId: torneo.organizadorId, nombre: torneo.organizadorNombre, contexto: "torneo:\(torneo.id)", etiqueta: "Agregar de amigo, reportar o bloquear")
+            }
+            // Chat para organizarse: quien organiza y los anotados.
+            if tienda.puedeChatearTorneo(torneo) {
+                BotonSecundario(texto: "Chat del torneo") { abrir(.chatTorneo(torneo.id)) }
             }
             switch torneo.estado {
             case .inscripcion: inscripcion(torneo)
@@ -237,9 +242,23 @@ struct TorneoView: View {
             ForEach(equipos) { equipo in
                 tarjetaEquipo(torneo, equipo, mia: mia)
             }
+            // Invitaciones que me hicieron los capitanes.
+            ForEach(tienda.invitacionesParaMi(torneo.id)) { invitacion in
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Te invitaron a \(invitacion.nombreEquipo)").font(.headline).foregroundStyle(Tema.lima)
+                    HStack(spacing: 10) {
+                        BotonPrincipal(texto: "Sumarme") { tienda.responderInvitacion(invitacion, aceptar: true) }
+                        BotonSecundario(texto: "No, gracias") { tienda.responderInvitacion(invitacion, aceptar: false) }
+                    }
+                }
+                .padding(12)
+                .background(Tema.panel)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
             let sueltos = tienda.sueltos(torneo.id)
             if !sueltos.isEmpty {
                 Text("Sin equipo (\(sueltos.count))").font(.headline)
+                Text("Usá el chat del torneo para armar equipo, o esperá que un capitán te invite.").font(.footnote).foregroundStyle(Tema.tenue)
                 ForEach(sueltos) { suelto in
                     filaSuelto(torneo, suelto, equipos: equipos)
                 }
@@ -299,7 +318,22 @@ struct TorneoView: View {
     private func filaSuelto(_ torneo: Torneo, _ suelto: Inscripto, equipos: [Equipo]) -> some View {
         HStack {
             Text(suelto.nombre)
+            // Para agregarlo de amigo, reportarlo o bloquearlo.
+            MenuModeracion(usuarioId: suelto.id, nombre: suelto.nombre, contexto: "torneo:\(torneo.id)")
             Spacer()
+            // Un capitán con lugar lo invita a su equipo.
+            if suelto.id != tienda.perfil.id && tienda.puedoInvitar(torneo) {
+                if tienda.yaInvite(torneo.id, suelto.id) {
+                    Text("Invitado").font(.footnote).foregroundStyle(Tema.tenue)
+                } else {
+                    Button {
+                        tienda.invitar(torneo.id, suelto)
+                    } label: {
+                        Text("Invitar").fontWeight(.semibold).foregroundStyle(Tema.lima).frame(minHeight: 40)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
             // El organizador lo ubica en un equipo.
             if tienda.esOrganizador(torneo) && !equipos.isEmpty {
                 Menu {
@@ -531,7 +565,7 @@ struct RankingView: View {
             Text("\(fila.partidos)").font(Tema.titular(24))
             if !soyYo {
                 Button {
-                    tienda.alternarAmigo(fila.id)
+                    tienda.alternarAmigo(fila.id, nombre: fila.nombre)
                 } label: {
                     Image(systemName: tienda.esAmigo(fila.id) ? "star.fill" : "star")
                         .foregroundStyle(Tema.lima)

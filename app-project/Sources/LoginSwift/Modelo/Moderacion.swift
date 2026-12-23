@@ -32,8 +32,8 @@ struct Reporte: Identifiable, Hashable {
     var fecha: Date
 }
 
-/// Alguien que bloqueé, para la lista de ajustes.
-struct Bloqueado: Identifiable, Hashable {
+/// Alguien con su nombre: para las listas de amigos y bloqueados.
+struct Persona: Identifiable, Hashable {
     var id: String
     var nombre: String
 }
@@ -76,4 +76,39 @@ enum Moderacion {
 
     /// Aviso que se muestra cuando un texto no pasa el filtro.
     static let aviso = "Ese texto tiene palabras que no se permiten en One."
+}
+
+/// Qué tipo de comentario deja un tester.
+enum TipoIdea: String, CaseIterable, Identifiable, Hashable {
+    case idea, error, queja
+
+    var id: String { rawValue }
+
+    var nombre: String {
+        switch self {
+        case .idea: return "Idea"
+        case .error: return "Algo no anda"
+        case .queja: return "Queja"
+        }
+    }
+
+    var icono: String {
+        switch self {
+        case .idea: return "lightbulb.fill"
+        case .error: return "ladybug.fill"
+        case .queja: return "exclamationmark.bubble.fill"
+        }
+    }
+}
+
+/// Un comentario en la solapa Ideas. Todos lo ven y pueden sumarse con un voto.
+struct Idea: Identifiable, Hashable {
+    var id: String
+    var autorId: String
+    var autorNombre: String
+    var tipo: TipoIdea
+    var texto: String
+    var fecha: Date
+    // Quiénes se sumaron.
+    var votos: [String] = []
 }

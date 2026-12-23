@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Menú para reportar o bloquear a alguien. Para uno mismo no aparece.
+/// Menú para agregar de amigo, reportar o bloquear a alguien. Para uno mismo no aparece.
 struct MenuModeracion: View {
     // A quién.
     let usuarioId: String
@@ -16,6 +16,7 @@ struct MenuModeracion: View {
     var body: some View {
         if !usuarioId.isEmpty && usuarioId != tienda.perfil.id {
             Menu {
+                Button(tienda.esAmigo(usuarioId) ? "Sacar de amigos" : "Agregar a amigos") { tienda.alternarAmigo(usuarioId, nombre: nombre) }
                 Button("Reportar a \(nombre)") { reportando = true }
                 if tienda.bloqueado(usuarioId) {
                     Button("Desbloquear a \(nombre)") { tienda.desbloquear(usuarioId) }
@@ -31,7 +32,7 @@ struct MenuModeracion: View {
                     Text(etiqueta).font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
                 }
             }
-            .accessibilityLabel("Reportar o bloquear a \(nombre)")
+            .accessibilityLabel("Opciones para \(nombre)")
             .sheet(isPresented: $reportando) {
                 ReportarView(usuarioId: usuarioId, nombre: nombre, contexto: contexto)
             }

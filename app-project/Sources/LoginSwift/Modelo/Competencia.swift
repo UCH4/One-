@@ -206,3 +206,14 @@ enum Ranking {
         return zona
     }
 }
+
+/// Un capitán invita a alguien que se anotó sin equipo. El id junta equipo y jugador: una sola por par.
+struct Invitacion: Identifiable, Hashable {
+    var torneoId: String
+    // Id del equipo, que es el de su capitán.
+    var equipo: String
+    var jugador: String
+    var nombreEquipo: String
+
+    var id: String { equipo + "_" + jugador }
+}

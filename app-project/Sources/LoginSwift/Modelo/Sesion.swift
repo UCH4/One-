@@ -103,7 +103,7 @@ import FirebaseAuth
         // Si el punto no tiene nombre, pone "Zona marcada".
         let zona = String((elegida.isEmpty ? "Zona marcada" : elegida).prefix(60))
         // Arma el perfil, con 5 km de distancia para empezar.
-        let perfil = Perfil(id: nube.uid, nombre: limpio, puestos: puestos, zona: zona, punto: lugar?.punto ?? Coordenada.inicial, radioKm: 5, appMapas: .sistema)
+        let perfil = Perfil(id: nube.uid, nombre: limpio, puestos: puestos, zona: zona, punto: lugar?.punto ?? Coordenada.inicial, radioKm: 5, appMapas: .sistema, presentacion: "", codigo: Tienda.nuevoCodigo())
         // Lo guarda en Firebase y, si sale bien, entra.
         await intentar {
             try await nube.guardarPerfil(perfil)

@@ -22,6 +22,15 @@ import Observation
     // Jugadores cuyo perfil ya se pidió. Set no acepta repetidos.
     private var jugadoresPedidos: Set<String> = []
     // Torneos, y los equipos e inscriptos de cada uno (id del torneo -> lista).
+    // Partidos que llegan por cada escucha: "recientes", "organizo" y "juego". Se juntan en datos.partidos.
+    private var partidosPorFuente: [String: [Partido]] = [:]
+    // Invitaciones a equipos por torneo: las que recibí y las que mandé.
+    private(set) var invitacionesRecibidas: [String: [Invitacion]] = [:]
+    private(set) var invitacionesEnviadas: [String: [Invitacion]] = [:]
+    // Chats de torneo: id del torneo -> mensajes.
+    private(set) var mensajesPorTorneo: [String: [Mensaje]] = [:]
+    // Ideas y quejas de los testers.
+    private(set) var ideas: [Idea] = []
     private(set) var torneos: [Torneo] = []
     private(set) var equiposPorTorneo: [String: [Equipo]] = [:]
     private(set) var inscriptosPorTorneo: [String: [Inscripto]] = [:]
@@ -51,6 +60,11 @@ import Observation
         self.filtros = Filtros()
         // Escucha las novedades. weak self evita que los objetos queden en memoria para siempre.
         nube.conectar { [weak self] novedad in self?.recibir(novedad) }
+        // Los perfiles de antes no tienen código de amigo: se les crea uno.
+        if perfil.codigo.isEmpty {
+            datos.perfil.codigo = Tienda.nuevoCodigo()
+            nube.enviar(.perfil(datos.perfil))
+        }
     }
 
     // nube? hace algo solo si hay una nube.
@@ -64,8 +78,9 @@ import Observation
         switch novedad {
         // Reemplaza los partidos y escucha los chats que correspondan.
         case .partidos(let partidos):
-            datos.partidos = partidos
-            nube?.seguirChats(conChat.map { $0.id })
+            juntarPartidos("recientes", partidos)
+        case .propios(let fuente, let partidos):
+            juntarPartidos(fuente, partidos)
         // Cambia mis pedidos y deja los de los demás.
         case .misPedidos(let pedidos):
             datos.solicitudes = datos.solicitudes.filter { $0.jugadorId != yo } + pedidos
@@ -91,7 +106,26 @@ import Observation
             equiposPorTorneo[torneoId] = lista
         case .inscriptos(let torneoId, let lista):
             inscriptosPorTorneo[torneoId] = lista
+        case .meAgregaron(let personas):
+            meAgregaron(personas)
+        case .invitaciones(let torneoId, let recibidas, let lista):
+            if recibidas { invitacionesRecibidas[torneoId] = lista } else { invitacionesEnviadas[torneoId] = lista }
+        case .mensajesTorneo(let torneoId, let mensajes):
+            mensajesPorTorneo[torneoId] = mensajes
+        case .ideas(let lista):
+            ideas = lista
         }
+    }
+
+    /// Junta los partidos de todas las escuchas, sin repetir, y sigue los chats que correspondan.
+    private func juntarPartidos(_ fuente: String, _ partidos: [Partido]) {
+        partidosPorFuente[fuente] = partidos
+        var porId: [String: Partido] = [:]
+        for lista in partidosPorFuente.values {
+            for partido in lista { porId[partido.id] = partido }
+        }
+        datos.partidos = Array(porId.values)
+        nube?.seguirChats(conChat.map { $0.id })
     }
 
     // Pide los perfiles que faltan de quienes quieren sumarse.
@@ -197,13 +231,18 @@ import Observation
 
     // Partidos que creé y siguen en pie.
     var creados: [Partido] {
-        ordenar(datos.partidos.filter { esMio($0) && !$0.cancelado })
+        ordenar(datos.partidos.filter { esMio($0) && !$0.cancelado && reciente($0) })
+    }
+
+    /// Los partidos viejos quedan para el chat, pero no en las listas: hasta un día después.
+    private func reciente(_ partido: Partido) -> Bool {
+        partido.fecha > Date().addingTimeInterval(-86400.0)
     }
 
     // Partidos a los que me sumé o pedí entrar.
     var unidos: [Partido] {
         ordenar(datos.partidos.filter { partido in
-            guard let solicitud = miSolicitud(partido.id) else { return false }
+            guard reciente(partido), let solicitud = miSolicitud(partido.id) else { return false }
             return solicitud.estado != .rechazada
         })
     }
@@ -215,7 +254,8 @@ import Observation
 
     /// Partidos con chat: los que creé y a los que ya me aceptaron.
     var conChat: [Partido] {
-        ordenar(datos.partidos.filter { puedeChatear($0) })
+        // El más nuevo primero: los que vienen y después los que ya se jugaron.
+        datos.partidos.filter { puedeChatear($0) }.sorted { $0.fecha > $1.fecha }
     }
 
     // Puedo chatear si no se canceló y soy el organizador o me aceptaron.
@@ -460,21 +500,77 @@ import Observation
 
     // MARK: Amigos
 
-    func esAmigo(_ id: String) -> Bool { (perfil.amigos ?? []).contains(id) }
+    func esAmigo(_ id: String) -> Bool { perfil.amigos?[id] != nil }
+
+    /// Mis amigos por nombre.
+    var amigos: [Persona] {
+        (perfil.amigos ?? [:]).map { Persona(id: $0.key, nombre: $0.value.isEmpty ? "Sin nombre" : $0.value) }.sorted { $0.nombre < $1.nombre }
+    }
 
     /// Agrega o saca a alguien de mis amigos. Se guarda aparte del perfil: solo yo veo mi lista.
-    func alternarAmigo(_ id: String) {
+    /// Al agregarlo, le llega un aviso y su app me agrega también.
+    func alternarAmigo(_ id: String, nombre: String) {
         guard puedeCambiar(), id != perfil.id else { return }
-        var lista = perfil.amigos ?? []
-        if lista.contains(id) {
-            lista.removeAll(where: { $0 == id })
+        var lista = perfil.amigos ?? [:]
+        if lista[id] != nil {
+            lista[id] = nil
         } else {
             // Las reglas aceptan hasta 300.
             guard lista.count < 300 else { return }
-            lista.append(id)
+            lista[id] = String(nombre.prefix(40))
+            nube?.enviar(.amistad(perfil.nombre, id))
         }
+        datos.perfil.amigos = lista.isEmpty ? nil : lista
+        guardar(.perfil(datos.perfil))
+    }
+
+    /// Busca el código y agrega a esa persona. Devuelve el texto para mostrar.
+    func agregarPorCodigo(_ codigo: String) async -> String {
+        let limpio = codigo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !limpio.isEmpty else { return "Escribí el código." }
+        if limpio == perfil.codigo { return "Ese es tu código. Pasáselo a tus amigos." }
+        guard let nube else { return "Para agregar amigos necesitás una cuenta." }
+        guard !sinConexion else { return "Necesitás internet para agregar amigos." }
+        do {
+            guard let persona = try await nube.buscarCodigo(limpio) else { return "No encontramos a nadie con ese código." }
+            if esAmigo(persona.id) { return "\(persona.nombre) ya es tu amigo." }
+            if bloqueado(persona.id) { desbloquear(persona.id) }
+            alternarAmigo(persona.id, nombre: persona.nombre)
+            return "Listo: \(persona.nombre) es tu amigo."
+        } catch {
+            logger.error("No se pudo buscar el código: \(error)")
+            return "No se pudo buscar. Revisá tu conexión."
+        }
+    }
+
+    /// Quienes me agregaron con mi código pasan a ser mis amigos, salvo que los haya bloqueado.
+    private func meAgregaron(_ personas: [Persona]) {
+        var lista = perfil.amigos ?? [:]
+        var cambio = false
+        for persona in personas {
+            if !bloqueado(persona.id) && lista[persona.id] == nil && lista.count < 300 {
+                lista[persona.id] = String(persona.nombre.prefix(40))
+                cambio = true
+            }
+            // El aviso ya cumplió: se borra.
+            nube?.enviar(.amistadVista(persona.id))
+        }
+        guard cambio else { return }
         datos.perfil.amigos = lista
         guardar(.perfil(datos.perfil))
+    }
+
+    /// Código de 6 letras y números, sin los que se confunden (0 y O, 1 e I).
+    static func nuevoCodigo() -> String {
+        let letras = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "2", "3", "4", "5", "6", "7", "8", "9"]
+        var codigo = ""
+        for _ in 0..<6 { codigo += letras[Int.random(in: 0..<letras.count)] }
+        return codigo
+    }
+
+    /// Texto para invitar por WhatsApp u otra app.
+    var invitacion: String {
+        "¡Sumate a One para armar partidos de fútbol! Bajá la app y agregame de amigo con mi código: \(perfil.codigo)"
     }
 
     // MARK: Bloquear y reportar
@@ -482,8 +578,8 @@ import Observation
     func bloqueado(_ id: String) -> Bool { perfil.bloqueados?[id] != nil }
 
     /// Gente bloqueada, por nombre.
-    var bloqueados: [Bloqueado] {
-        (perfil.bloqueados ?? [:]).map { Bloqueado(id: $0.key, nombre: $0.value) }.sorted { $0.nombre < $1.nombre }
+    var bloqueados: [Persona] {
+        (perfil.bloqueados ?? [:]).map { Persona(id: $0.key, nombre: $0.value) }.sorted { $0.nombre < $1.nombre }
     }
 
     /// Deja de ver sus partidos, torneos, mensajes y pedidos, y no puede pedirte lugar.
@@ -495,7 +591,9 @@ import Observation
         lista[id] = String(nombre.prefix(40))
         datos.perfil.bloqueados = lista
         // Si era amigo, deja de serlo.
-        datos.perfil.amigos = (perfil.amigos ?? []).filter { $0 != id }
+        var amigos = perfil.amigos ?? [:]
+        amigos[id] = nil
+        datos.perfil.amigos = amigos.isEmpty ? nil : amigos
         guardar(.perfil(datos.perfil))
     }
 
@@ -698,6 +796,101 @@ import Observation
         guard puedeCambiar(), var torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado != .terminado else { return }
         torneo.estado = .cancelado
         cambiarTorneo(torneo)
+    }
+
+    // MARK: Invitaciones y chat del torneo
+
+    /// Soy capitán de un equipo de ese torneo que todavía tiene lugar.
+    func puedoInvitar(_ torneo: Torneo) -> Bool {
+        guard torneo.estado == .inscripcion, let equipo = equipos(torneo.id).first(where: { $0.id == perfil.id }) else { return false }
+        return jugadores(equipo).count < cupoEquipo(torneo)
+    }
+
+    func yaInvite(_ torneoId: String, _ jugadorId: String) -> Bool {
+        (invitacionesEnviadas[torneoId] ?? []).contains(where: { $0.jugador == jugadorId })
+    }
+
+    /// Invitaciones que me hicieron, de equipos que siguen existiendo.
+    func invitacionesParaMi(_ torneoId: String) -> [Invitacion] {
+        let ids = equipos(torneoId).map { $0.id }
+        return (invitacionesRecibidas[torneoId] ?? []).filter { ids.contains($0.equipo) && !bloqueado($0.equipo) }
+    }
+
+    func invitar(_ torneoId: String, _ suelto: Inscripto) {
+        guard puedeCambiar(), let torneo = torneo(torneoId), puedoInvitar(torneo), suelto.equipo.isEmpty, !yaInvite(torneoId, suelto.id) else { return }
+        let invitacion = Invitacion(torneoId: torneoId, equipo: perfil.id, jugador: suelto.id, nombreEquipo: nombreEquipo(torneoId, perfil.id))
+        invitacionesEnviadas[torneoId] = (invitacionesEnviadas[torneoId] ?? []) + [invitacion]
+        nube?.enviar(.invitacion(invitacion))
+    }
+
+    /// Aceptar me pasa a ese equipo; en los dos casos la invitación se borra.
+    func responderInvitacion(_ invitacion: Invitacion, aceptar: Bool) {
+        guard puedeCambiar() else { return }
+        if aceptar { sumarme(invitacion.torneoId, a: invitacion.equipo) }
+        invitacionesRecibidas[invitacion.torneoId] = (invitacionesRecibidas[invitacion.torneoId] ?? []).filter { $0.id != invitacion.id }
+        nube?.enviar(.bajaInvitacion(invitacion))
+    }
+
+    /// Chatean quien organiza y los anotados.
+    func puedeChatearTorneo(_ torneo: Torneo) -> Bool {
+        torneo.estado != .cancelado && (esOrganizador(torneo) || miInscripcion(torneo.id) != nil)
+    }
+
+    func abrirChatTorneo(_ id: String) { nube?.seguirChatTorneo(id) }
+    func cerrarChatTorneo(_ id: String) { nube?.dejarChatTorneo(id) }
+
+    func mensajesTorneo(_ torneoId: String) -> [Mensaje] {
+        (mensajesPorTorneo[torneoId] ?? []).filter { !bloqueado($0.autorId) }.sorted { $0.fecha < $1.fecha }
+    }
+
+    func enviarTorneo(_ texto: String, a torneoId: String) {
+        guard puedeCambiar() else { return }
+        let limpio = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        guard !limpio.isEmpty, let torneo = torneo(torneoId), puedeChatearTorneo(torneo) else { return }
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return
+        }
+        let mensaje = Mensaje(id: UUID().uuidString, partidoId: "torneo:" + torneoId, autorId: perfil.id, autorNombre: perfil.nombre, texto: limpio, fecha: Date())
+        mensajesPorTorneo[torneoId] = (mensajesPorTorneo[torneoId] ?? []) + [mensaje]
+        nube?.enviar(.mensajeTorneo(torneoId, mensaje))
+    }
+
+    // MARK: Ideas de los testers
+
+    func abrirIdeas() { nube?.seguirIdeas() }
+    func cerrarIdeas() { nube?.dejarIdeas() }
+
+    /// Las más votadas primero; a igual votos, las más nuevas.
+    var ideasVisibles: [Idea] {
+        ideas.filter { !bloqueado($0.autorId) }.sorted { a, b in a.votos.count != b.votos.count ? a.votos.count > b.votos.count : a.fecha > b.fecha }
+    }
+
+    /// Devuelve false si no se publicó.
+    @discardableResult func publicarIdea(_ tipo: TipoIdea, _ texto: String) -> Bool {
+        guard puedeCambiar() else { return false }
+        let limpio = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        guard !limpio.isEmpty, !Moderacion.ofensivo(limpio) else { return false }
+        let idea = Idea(id: UUID().uuidString, autorId: perfil.id, autorNombre: perfil.nombre, tipo: tipo, texto: limpio, fecha: Date())
+        ideas.append(idea)
+        nube?.enviar(.idea(idea))
+        return true
+    }
+
+    func borrarIdea(_ id: String) {
+        guard puedeCambiar(), ideas.contains(where: { $0.id == id && $0.autorId == perfil.id }) else { return }
+        ideas.removeAll(where: { $0.id == id })
+        nube?.enviar(.bajaIdea(id))
+    }
+
+    func voteIdea(_ idea: Idea) -> Bool { idea.votos.contains(perfil.id) }
+
+    /// Suma o saca mi voto.
+    func votar(_ id: String) {
+        guard puedeCambiar(), let indice = ideas.firstIndex(where: { $0.id == id }) else { return }
+        let sumo = !ideas[indice].votos.contains(perfil.id)
+        if sumo { ideas[indice].votos.append(perfil.id) } else { ideas[indice].votos.removeAll(where: { $0 == perfil.id }) }
+        nube?.enviar(.voto(id, sumo))
     }
 
     private func cambiarTorneo(_ torneo: Torneo) {

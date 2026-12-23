@@ -283,11 +283,15 @@ import Foundation
         #expect(vuelta == torneo)
         // Amigos y bloqueados van en el documento privado, no en el perfil.
         var perfil = DatosDePrueba.crear().perfil
-        perfil.amigos = ["beto"]
+        perfil.amigos = ["beto": "Beto"]
         perfil.bloqueados = ["caro": "Caro"]
+        perfil.codigo = "K7P2QX"
         #expect(Fichas.datos(perfil)["amigos"] == nil)
+        #expect(Fichas.perfil("yo", Fichas.datos(perfil))?.codigo == "K7P2QX")
         let leido = Fichas.conPrivado(Fichas.privado(perfil), perfil)
-        #expect(leido.amigos == ["beto"])
+        #expect(leido.amigos == ["beto": "Beto"])
+        // Los amigos viejos eran una lista de ids sin nombre.
+        #expect(Fichas.conPrivado(["amigos": ["beto"]], perfil).amigos == ["beto": ""])
         #expect(leido.bloqueados == ["caro": "Caro"])
     }
 
@@ -312,5 +316,23 @@ import Foundation
         #expect(t.bloqueados.map { $0.nombre } == [partido.organizadorNombre])
         t.desbloquear(partido.organizadorId)
         #expect(t.disponibles().contains(where: { $0.id == partido.id }))
+    }
+
+    @Test func elCodigoDeAmigoEsLegible() throws {
+        let codigo = Tienda.nuevoCodigo()
+        #expect(codigo.count == 6)
+        #expect(!codigo.contains("O") && !codigo.contains("0") && !codigo.contains("I") && !codigo.contains("1"))
+    }
+
+    @Test func lasIdeasMasVotadasVanPrimero() throws {
+        let t = tienda()
+        #expect(t.publicarIdea(TipoIdea.idea, "Modo oscuro"))
+        #expect(t.publicarIdea(TipoIdea.error, "No carga el mapa"))
+        #expect(!t.publicarIdea(TipoIdea.queja, "sos un pelotudo"))
+        let segunda = try #require(t.ideasVisibles.first(where: { $0.texto == "Modo oscuro" }))
+        t.votar(segunda.id)
+        #expect(t.ideasVisibles.first?.texto == "Modo oscuro")
+        t.votar(segunda.id)
+        #expect(t.ideasVisibles.first?.votos.isEmpty == true)
     }
 }

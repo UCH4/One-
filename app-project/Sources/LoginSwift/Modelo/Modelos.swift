@@ -275,9 +275,11 @@ struct Perfil: Codable, Hashable {
     var appMapas: AppMapas
     // Frase con la que se presenta.
     var presentacion: String = ""
-    /// Ids de los amigos. Opcional para poder leer los datos de prueba guardados antes de que existiera.
+    /// Código para que te agreguen de amigo. Lo ven todos.
+    var codigo: String = ""
+    /// Amigos: id -> nombre. Opcional para poder leer los datos de prueba guardados antes de que existiera.
     /// Amigos y bloqueados se guardan aparte, en un documento que solo lee su dueño.
-    var amigos: [String]? = nil
+    var amigos: [String: String]? = nil
     /// A quién bloqueó: id -> nombre, para poder mostrar la lista y desbloquear.
     var bloqueados: [String: String]? = nil
 

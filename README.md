@@ -34,7 +34,9 @@
 
 ¿Te falta gente a vos? Publicás el partido con los puestos que buscás y te llegan los pedidos.
 
-En la pestaña **Torneos** se arma una liga todos contra todos de 3 a 8 equipos, con fixture y tabla automáticos, y hay un **ranking** de partidos jugados: general, por municipio y entre amigos.
+En la pestaña **Torneos** se arma una liga todos contra todos de 3 a 8 equipos, con fixture y tabla automáticos, y hay un **ranking** de partidos jugados: general, por municipio y entre amigos. Los que se anotan sin equipo pueden hablar en el chat del torneo, y los capitanes los invitan a sumarse.
+
+Cada uno tiene un **código de amigo** para invitar por WhatsApp: cuando alguien lo usa, quedan amigos los dos. En Avisos → **Ideas**, los testers dejan ideas, errores y quejas, y votan las de los demás.
 
 | Perfil | Mapa | Partido |
 |:---:|:---:|:---:|

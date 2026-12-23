@@ -15,6 +15,8 @@ import FirebaseFirestore
 enum Novedad {
     // Cada caso lleva adentro los datos nuevos.
     case partidos([Partido])
+    // Partidos donde participo, de cualquier fecha: "organizo" o "juego". Así no se pierden sus chats.
+    case propios(String, [Partido])
     case misPedidos([Solicitud])
     case pedidosRecibidos([Solicitud])
     case mensajes(String, [Mensaje])
@@ -23,6 +25,14 @@ enum Novedad {
     // Id del torneo y sus equipos o inscriptos.
     case equipos(String, [Equipo])
     case inscriptos(String, [Inscripto])
+    // Gente que me agregó de amigo con mi código.
+    case meAgregaron([Persona])
+    // Invitaciones a equipos de torneo: id del torneo, true si son las que recibí, y la lista.
+    case invitaciones(String, Bool, [Invitacion])
+    // Mensajes del chat de un torneo.
+    case mensajesTorneo(String, [Mensaje])
+    // Ideas y quejas de los testers.
+    case ideas([Idea])
     case problema(String)
     // true si los datos están al día con el servidor, false si son los guardados en el teléfono.
     case conexion(Bool)
@@ -47,6 +57,18 @@ enum Cambio {
     case bajaInscripto(Inscripto)
     // Reportar a alguien.
     case reporte(Reporte)
+    // Aviso de que agregué a alguien de amigo, para que me agregue también: mi nombre e id del otro.
+    case amistad(String, String)
+    // Ya me sumó de amigo: se borra el aviso (de quién venía).
+    case amistadVista(String)
+    // Invitación de un capitán a un jugador sin equipo, y su respuesta (se borra).
+    case invitacion(Invitacion)
+    case bajaInvitacion(Invitacion)
+    case mensajeTorneo(String, Mensaje)
+    case idea(Idea)
+    case bajaIdea(String)
+    // Sumar o sacar mi voto a una idea: id y si lo sumo.
+    case voto(String, Bool)
 }
 
 /// Lee y escribe en Firestore. Quién puede hacer qué lo deciden las reglas de `firestore.rules`.
@@ -92,6 +114,13 @@ enum Cambio {
     private var privados: CollectionReference { base.collection("one_privados") }
     // Reportes: se escriben desde la app y se leen solo desde la consola de Firebase.
     private var reportes: CollectionReference { base.collection("one_reportes") }
+    // Avisos de amistad: "de" agregó a "para".
+    private var amistades: CollectionReference { base.collection("one_amistades") }
+    private var ideas: CollectionReference { base.collection("one_ideas") }
+    private func invitaciones(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("invitaciones") }
+    private func mensajesTorneo(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("mensajes") }
+    // Ideas abiertas en pantalla.
+    private var escuchaIdeas: ListenerRegistration? = nil
     private var partidos: CollectionReference { base.collection("one_partidos") }
     private var solicitudes: CollectionReference { base.collection("one_solicitudes") }
     private var torneos: CollectionReference { base.collection("one_torneos") }
@@ -114,6 +143,9 @@ enum Cambio {
         // Partidos. compactMap convierte cada documento y descarta los que están mal.
         // Esta escucha también avisa si hay conexión.
         escuchar(partidos.whereField("fecha", isGreaterThan: ayer), conConexion: true) { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }
+        // Los que organizo y en los que juego, aunque ya hayan pasado.
+        escuchar(partidos.whereField("organizadorId", isEqualTo: uid), conConexion: false) { .propios("organizo", $0.compactMap { Fichas.partido($0.id, $0.datos) }) }
+        escuchar(partidos.whereField("aceptados.\(uid)", isGreaterThan: ""), conConexion: false) { .propios("juego", $0.compactMap { Fichas.partido($0.id, $0.datos) }) }
         // Pedidos que hice yo.
         escuchar(solicitudes.whereField("jugadorId", isEqualTo: uid), conConexion: false) { .misPedidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
         // Pedidos para mis partidos.
@@ -121,6 +153,34 @@ enum Cambio {
         // Torneos de los últimos 90 días en adelante.
         let hace90: Double = Date().timeIntervalSince1970 - 90.0 * 86400.0
         escuchar(torneos.whereField("fecha", isGreaterThan: hace90), conConexion: false) { .torneos($0.compactMap { Fichas.torneo($0.id, $0.datos) }) }
+        // Quién me agregó de amigo.
+        escuchar(amistades.whereField("para", isEqualTo: uid), conConexion: false) { fichas in
+            .meAgregaron(fichas.compactMap { (ficha: Ficha) -> Persona? in
+                guard let de = ficha.datos["de"] as? String else { return nil }
+                return Persona(id: de, nombre: ficha.datos["nombre"] as? String ?? "")
+            })
+        }
+    }
+
+    /// Busca a alguien por su código de amigo.
+    func buscarCodigo(_ codigo: String) async throws -> Persona? {
+        let encontrados = try await perfiles.whereField("codigo", isEqualTo: codigo).limit(to: 1).getDocuments()
+        guard let documento = encontrados.documents.first, let perfil = Fichas.perfil(documento.documentID, documento.data()) else { return nil }
+        return Persona(id: perfil.id, nombre: perfil.nombre)
+    }
+
+    /// Ideas de los testers, las 200 más nuevas, mientras la pantalla está abierta.
+    func seguirIdeas() {
+        guard escuchaIdeas == nil else { return }
+        escuchaIdeas = registrar(ideas.order(by: "fecha", descending: true).limit(to: 200), conConexion: false, { .ideas($0.compactMap { Fichas.idea($0.id, $0.datos) }) }) {
+            self.escuchaIdeas = nil
+            self.avisar(.problema("No se pudieron cargar las ideas. Volvé a abrir la pantalla."))
+        }
+    }
+
+    func dejarIdeas() {
+        escuchaIdeas?.remove()
+        escuchaIdeas = nil
     }
 
     /// Escucha los equipos e inscriptos de un torneo mientras está abierto en pantalla.
@@ -129,13 +189,31 @@ enum Cambio {
         let falla: () -> Void = { self.avisar(.problema("No se pudo cargar el torneo. Volvé a abrirlo.")) }
         torneoAbierto[id] = [
             registrar(equipos(id), conConexion: false, { .equipos(id, $0.compactMap { Fichas.equipo($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla),
-            registrar(inscriptos(id), conConexion: false, { .inscriptos(id, $0.compactMap { Fichas.inscripto($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla)
+            registrar(inscriptos(id), conConexion: false, { .inscriptos(id, $0.compactMap { Fichas.inscripto($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla),
+            // Invitaciones que recibí y que mandé como capitán.
+            registrar(invitaciones(id).whereField("jugador", isEqualTo: uid), conConexion: false, { .invitaciones(id, true, $0.compactMap { Fichas.invitacion($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla),
+            registrar(invitaciones(id).whereField("equipo", isEqualTo: uid), conConexion: false, { .invitaciones(id, false, $0.compactMap { Fichas.invitacion($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla)
         ]
     }
 
     func dejarTorneo(_ id: String) {
         for escucha in torneoAbierto[id] ?? [] { escucha.remove() }
         torneoAbierto[id] = nil
+    }
+
+    /// El chat del torneo, mientras está abierto. Lo leen quien organiza y los anotados.
+    func seguirChatTorneo(_ id: String) {
+        let clave = "torneo:" + id
+        guard chats[clave] == nil else { return }
+        chats[clave] = registrar(mensajesTorneo(id), conConexion: false, { .mensajesTorneo(id, $0.compactMap { Fichas.mensaje($0.id, partidoId: clave, $0.datos) }) }) {
+            self.chats[clave] = nil
+        }
+    }
+
+    func dejarChatTorneo(_ id: String) {
+        let clave = "torneo:" + id
+        chats[clave]?.remove()
+        chats[clave] = nil
     }
 
     /// Lee una vez los partidos ya jugados y los perfiles, para armar el ranking.
@@ -157,6 +235,8 @@ enum Cambio {
         for escucha in chats.values { escucha.remove() }
         for lista in torneoAbierto.values { for escucha in lista { escucha.remove() } }
         torneoAbierto = [:]
+        escuchaIdeas?.remove()
+        escuchaIdeas = nil
         escuchas = []
         chats = [:]
         misChats = []
@@ -307,7 +387,14 @@ enum Cambio {
             if abierto { cambio["estado"] = EstadoTorneo.cancelado.rawValue }
             try await documento.reference.updateData(cambio)
         }
-        // 5. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
+        // 5. Avisos de amistad, enviados y recibidos, e ideas.
+        for campo in ["de", "para"] {
+            let avisos = try await amistades.whereField(campo, isEqualTo: uid).getDocuments(source: .server)
+            for documento in avisos.documents { try await documento.reference.delete() }
+        }
+        let mias = try await ideas.whereField("autorId", isEqualTo: uid).getDocuments(source: .server)
+        for documento in mias.documents { try await documento.reference.delete() }
+        // 6. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
         try await privados.document(uid).delete()
         try await perfiles.document(uid).delete()
         for solicitud in mios where solicitud.estado == .rechazada {
@@ -377,6 +464,22 @@ enum Cambio {
             try await inscriptos(inscripto.torneoId).document(inscripto.id).delete()
         case .reporte(let reporte):
             try await reportes.document(reporte.id).setData(Fichas.datos(reporte))
+        case .amistad(let miNombre, let para):
+            try await amistades.document(uid + "_" + para).setData(["de": uid, "para": para, "nombre": miNombre])
+        case .amistadVista(let de):
+            try await amistades.document(de + "_" + uid).delete()
+        case .invitacion(let invitacion):
+            try await invitaciones(invitacion.torneoId).document(invitacion.id).setData(Fichas.datos(invitacion))
+        case .bajaInvitacion(let invitacion):
+            try await invitaciones(invitacion.torneoId).document(invitacion.id).delete()
+        case .mensajeTorneo(let torneoId, let mensaje):
+            try await mensajesTorneo(torneoId).document(mensaje.id).setData(Fichas.datos(mensaje))
+        case .idea(let idea):
+            try await ideas.document(idea.id).setData(Fichas.datos(idea))
+        case .bajaIdea(let id):
+            try await ideas.document(id).delete()
+        case .voto(let id, let sumo):
+            try await ideas.document(id).updateData(["votos": sumo ? FieldValue.arrayUnion([uid]) : FieldValue.arrayRemove([uid])])
         }
     }
 }
@@ -397,13 +500,14 @@ enum Fichas {
             "nombre": perfil.nombre, "puestos": perfil.puestos, "zona": perfil.zona,
             // Se guarda el punto redondeado, no el exacto.
             "latitud": perfil.punto.aproximada.latitud, "longitud": perfil.punto.aproximada.longitud,
-            "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion
+            "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion,
+            "codigo": perfil.codigo
         ]
     }
 
     /// Lo que solo ve su dueño.
     static func privado(_ perfil: Perfil) -> [String: Any] {
-        return ["amigos": perfil.amigos ?? [String](), "bloqueados": perfil.bloqueados ?? [String: String]()]
+        return ["amigos": perfil.amigos ?? [String: String](), "bloqueados": perfil.bloqueados ?? [String: String]()]
     }
 
     /// El perfil con sus amigos y bloqueados.
@@ -449,14 +553,20 @@ enum Fichas {
             radioKm: Int(numero(datos["radioKm"]) ?? 5.0),
             appMapas: AppMapas(rawValue: texto(datos["appMapas"])) ?? .sistema,
             presentacion: texto(datos["presentacion"]),
+            codigo: texto(datos["codigo"]),
             amigos: amigos(datos["amigos"])
         )
     }
 
-    // Lista de amigos, o nil si no tiene.
-    private static func amigos(_ valor: Any?) -> [String]? {
-        let lista: [String] = (valor as? [Any])?.compactMap { $0 as? String } ?? []
-        return lista.isEmpty ? nil : lista
+    // Amigos, o nil si no tiene. Antes eran una lista de ids sin nombre; ahora, id -> nombre.
+    private static func amigos(_ valor: Any?) -> [String: String]? {
+        var amigos: [String: String] = [:]
+        if let mapa = valor as? [String: Any] {
+            for (id, nombre) in mapa { amigos[id] = texto(nombre) }
+        } else if let lista = valor as? [Any] {
+            for elemento in lista { if let id = elemento as? String { amigos[id] = "" } }
+        }
+        return amigos.isEmpty ? nil : amigos
     }
 
     static func datos(_ torneo: Torneo) -> [String: Any] {
@@ -577,6 +687,28 @@ enum Fichas {
               let posicion = Posicion(rawValue: texto(datos["posicion"])),
               let estado = EstadoSolicitud(rawValue: texto(datos["estado"])) else { return nil }
         return Solicitud(id: id, partidoId: partidoId, organizadorId: organizadorId, jugadorId: jugadorId, jugadorNombre: texto(datos["jugadorNombre"]), posicion: posicion, estado: estado)
+    }
+
+    static func datos(_ invitacion: Invitacion) -> [String: Any] {
+        return ["equipo": invitacion.equipo, "jugador": invitacion.jugador, "nombreEquipo": invitacion.nombreEquipo]
+    }
+
+    static func invitacion(_ id: String, torneoId: String, _ datos: [String: Any]) -> Invitacion? {
+        guard let equipo = datos["equipo"] as? String, let jugador = datos["jugador"] as? String else { return nil }
+        return Invitacion(torneoId: torneoId, equipo: equipo, jugador: jugador, nombreEquipo: texto(datos["nombreEquipo"]))
+    }
+
+    static func datos(_ idea: Idea) -> [String: Any] {
+        return [
+            "autorId": idea.autorId, "autorNombre": idea.autorNombre, "tipo": idea.tipo.rawValue,
+            "texto": idea.texto, "fecha": idea.fecha.timeIntervalSince1970, "votos": idea.votos
+        ]
+    }
+
+    static func idea(_ id: String, _ datos: [String: Any]) -> Idea? {
+        guard let autorId = datos["autorId"] as? String, let fecha = numero(datos["fecha"]) else { return nil }
+        let votos: [String] = (datos["votos"] as? [Any])?.compactMap { $0 as? String } ?? [String]()
+        return Idea(id: id, autorId: autorId, autorNombre: texto(datos["autorNombre"]), tipo: TipoIdea(rawValue: texto(datos["tipo"])) ?? .idea, texto: texto(datos["texto"]), fecha: Date(timeIntervalSince1970: fecha), votos: votos)
     }
 
     static func datos(_ mensaje: Mensaje) -> [String: Any] {

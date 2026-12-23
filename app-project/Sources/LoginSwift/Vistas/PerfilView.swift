@@ -19,6 +19,19 @@ struct PerfilView: View {
                             .foregroundStyle(Tema.tenue)
                     }
                     Spacer()
+                    // Amigos: código, invitar y lista.
+                    Button {
+                        abrir(.amigos)
+                    } label: {
+                        Image(systemName: "person.2.fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.white)
+                            .frame(width: 46, height: 46)
+                            .background(Tema.panel)
+                            .clipShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Amigos")
                     Button {
                         abrir(.ajustes)
                     } label: {

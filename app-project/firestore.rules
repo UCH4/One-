@@ -36,7 +36,9 @@ service cloud.firestore {
     match /one_perfiles/{uid} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && uid == currentUID()
-        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion'])
+        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion', 'codigo'])
+        // Código para que te agreguen de amigo.
+        && textoEntre(request.resource.data.get('codigo', ''), 0, 8)
         && request.resource.data.get('puestos', {}) is map
         && request.resource.data.get('puestos', {}).size() <= 3
         && request.resource.data.get('puestos', {}).keys().hasOnly(['5', '7', '11'])
@@ -62,10 +64,54 @@ service cloud.firestore {
       allow read, delete: if isAuthenticated() && uid == currentUID();
       allow create, update: if isAuthenticated() && uid == currentUID()
         && request.resource.data.keys().hasOnly(['amigos', 'bloqueados'])
-        && request.resource.data.get('amigos', []) is list
-        && request.resource.data.get('amigos', []).size() <= 300
+        // Antes, lista de ids; ahora, id -> nombre.
+        && (request.resource.data.get('amigos', {}) is list || request.resource.data.get('amigos', {}) is map)
+        && request.resource.data.get('amigos', {}).size() <= 300
         && request.resource.data.get('bloqueados', {}) is map
         && request.resource.data.get('bloqueados', {}).size() <= 300;
+    }
+
+    // ==========================================================
+    // ONE: avisos de amistad. El id es de_para. Quien recibe el aviso lo agrega y lo borra.
+    // ==========================================================
+    match /one_amistades/{avisoId} {
+      allow read, delete: if isAuthenticated()
+        && (resource.data.de == currentUID() || resource.data.para == currentUID());
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['de', 'para', 'nombre'])
+        && request.resource.data.de == currentUID()
+        && request.resource.data.para is string
+        && request.resource.data.para != currentUID()
+        && avisoId == currentUID() + '_' + request.resource.data.para
+        && textoEntre(request.resource.data.nombre, 1, 40);
+    }
+
+    // ==========================================================
+    // ONE: ideas y quejas de los testers. Todos las leen; cada uno borra las suyas
+    // y suma o saca solo su propio voto.
+    // ==========================================================
+    match /one_ideas/{ideaId} {
+      function cambioMiVoto() {
+        let antes = resource.data.votos.toSet();
+        let ahora = request.resource.data.votos.toSet();
+        let yo = [currentUID()].toSet();
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votos'])
+          && request.resource.data.votos is list
+          && request.resource.data.votos.size() <= 1000
+          && ((ahora.difference(antes) == yo && antes.difference(ahora).size() == 0)
+              || (antes.difference(ahora) == yo && ahora.difference(antes).size() == 0));
+      }
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'tipo', 'texto', 'fecha', 'votos'])
+        && request.resource.data.autorId == currentUID()
+        && textoEntre(request.resource.data.autorNombre, 1, 40)
+        && request.resource.data.tipo in ['idea', 'error', 'queja']
+        && textoEntre(request.resource.data.texto, 1, 500)
+        && request.resource.data.fecha is number
+        && request.resource.data.votos == [];
+      allow update: if isAuthenticated() && cambioMiVoto();
+      allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
     }
 
     // ==========================================================
@@ -270,6 +316,36 @@ service cloud.firestore {
           && textoEntre(request.resource.data.nombre, 1, 30);
         allow delete: if isAuthenticated() && torneo().estado == 'inscripcion'
           && (capitan == currentUID() || torneo().organizadorId == currentUID());
+      }
+
+      // Invitaciones de un capitán a alguien sin equipo. El id es equipo_jugador.
+      match /invitaciones/{invitacionId} {
+        allow read, delete: if isAuthenticated()
+          && (resource.data.equipo == currentUID() || resource.data.jugador == currentUID());
+        allow create: if isAuthenticated()
+          && torneo().estado == 'inscripcion'
+          && request.resource.data.keys().hasOnly(['equipo', 'jugador', 'nombreEquipo'])
+          && request.resource.data.equipo == currentUID()
+          && invitacionId == currentUID() + '_' + request.resource.data.jugador
+          && exists(equipoAfter(currentUID()))
+          && get(inscriptoAfter(request.resource.data.jugador)).data.equipo == ''
+          && textoEntre(request.resource.data.nombreEquipo, 1, 30);
+      }
+
+      // Chat del torneo: quien organiza y los anotados.
+      match /mensajes/{mensajeId} {
+        function anotado() {
+          return torneo().organizadorId == currentUID() || exists(inscriptoAfter(currentUID()));
+        }
+        allow read: if isAuthenticated() && anotado();
+        allow create: if isAuthenticated() && anotado()
+          && torneo().estado != 'cancelado'
+          && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'texto', 'fecha'])
+          && request.resource.data.autorId == currentUID()
+          && textoEntre(request.resource.data.autorNombre, 1, 40)
+          && textoEntre(request.resource.data.texto, 1, 500)
+          && request.resource.data.fecha is number;
+        allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
 
       // Inscriptos: el id es el de la cuenta. equipo vacío es "sin equipo".
