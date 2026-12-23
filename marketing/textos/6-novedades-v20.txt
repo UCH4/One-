@@ -1,0 +1,19 @@
+El partido de todas las semanas ahora se arma solo.
+
+Salieron dos versiones de One el mismo día, la 19 y la 20. Lo principal:
+
+Partido fijo. Lo prendés al crear el partido. Cuando termina, se arma solo el de la semana siguiente y los que jugaron tienen su lugar guardado hasta que confirman. Si uno no viene, liberás su lugar.
+
+Falta uno cerca. Si a tu partido le falta gente y se juega en los próximos 3 días, tocás "Avisar a los de la zona" y les llega un aviso a los que juegan cerca de la cancha. Ojo: solo a los que prendieron el aviso en Configurar, y una vez por partido. ¿Querés jugar más seguido? Prendelo.
+
+Sin la app, igual se anota. El link que pasás por WhatsApp ahora tiene un formulario: tu amigo pone su nombre y su puesto, y vos lo aceptás.
+
+El aviso y el formulario andan en los partidos públicos, no en los que son solo para amigos o de un grupo.
+
+Y además: agregar al calendario, repetir otra semana, lista de espera automática, nivel del partido, alias para pagar, mirar partidos sin cuenta y reportar problemas sacudiendo el teléfono. Y ya no se cierra el mapa en algunos Android.
+
+La beta todavía es chica: el aviso sirve más cuantos más jueguen en tu zona. ¿Tenés Android y jugás con amigos? Anotate en el link de la bio. Es gratis. En iPhone todavía no está.
+
+¿Ya la tenés? Actualizá desde el aviso o en Configurar → Buscar actualización.
+
+#futbol5 #futbolconamigos #futbolamateur #buildinpublic #uchalabs

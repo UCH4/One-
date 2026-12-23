@@ -130,6 +130,7 @@ Los stickers se ponen a mano en Instagram: `publicar.mjs` no sube historias.
 3. **Pregunta** (`4-historias-v18-3.png`): sticker de preguntas entre la tarjeta y el texto de abajo: "¿Qué le sumarías?".
    Las respuestas se comparten sin el nombre de quien la mandó. Si alguna entra en la app, se cuenta: "lo pidieron acá y salió en la versión X".
    Subila cuando la tarjeta de Android esté arreglada (con la insignia, la línea pisa los números), así los que la compartan no la ven cortada.
+   Ya está: la versión 19 la arregló.
 
 ### Reel "Falta 1 arquero" (25 segundos)
 
@@ -183,6 +184,8 @@ Gracias a los que la están probando: quedan como testers fundadores.
 
 ### Calendario
 
+Reemplazado por el de las versiones 19 y 20, más abajo.
+
 | Cuándo | Qué |
 |---|---|
 | Mié 23/12, 19:30 | Carrusel v18 (si `0-hola` y `1-que-es` ya están; si no, hoy van esos dos y el carrusel pasa al mar 29/12, 19:30) |
@@ -192,3 +195,121 @@ Gracias a los que la están probando: quedan como testers fundadores.
 | Jue 31/12 | Nada: es Año Nuevo y nadie arma partido |
 | Mar 5/1 o mié 6/1, 20:00 | Reel (si lo tenés antes, adelantalo: en una cuenta nueva es lo que más llega a gente que no te sigue) |
 | Con la tarjeta arreglada, mar a jue, 20:00 | Historia 3 (tarjeta y preguntas) |
+
+---
+
+## Versiones 19 y 20 (23/12/2026)
+
+Salieron el mismo día, así que van en una sola tanda.
+
+**Qué se eligió:** la tapa es "Partido fijo" porque le sirve a cualquiera que juega todas las semanas con los mismos, aunque en su zona todavía no haya nadie con One: lo usa con su grupo y listo. Enseguida va "Falta uno cerca", con las dos caras (el que organiza y el que quiere jugar más seguido) y la letra chica a la vista. El resto de la 19 y la 20 entra en una sola placa ("Y además").
+
+**Lo que no hay que prometer** (sale del código, no del folleto):
+- El aviso de la zona llega solo a los que prendieron "Avisarme si falta uno cerca" y tienen la zona de su perfil cerca de la cancha (más o menos de 5 a 10 km). Solo en Android: en iPhone no hay avisos.
+- "Avisar a los de la zona" aparece en partidos públicos que se juegan en los próximos 3 días y tienen lugares libres. Una sola vez por partido.
+- El formulario del link también es solo para partidos públicos (no los de "Solo para mis amigos" ni los de un grupo), con lugar libre y que todavía no empezaron.
+- El partido fijo se arma una o dos horas después de que termina el de esa semana, no en el momento. A los que se anotaron sin la app no les llega ningún aviso: su lugar queda guardado con su nombre.
+- La beta es chica: no digas que "te llegan avisos de tu zona" como si hubiera muchos. Por eso el carrusel dice "cuantos más jueguen en tu zona, más sirve".
+
+**Las capturas** están en `fuente/capturas/`, recortadas de capturas reales del emulador (datos de prueba): el interruptor de Partido fijo, el bloque Avisos de Configurar (sin la versión, que en la captura entera se ve abajo) y el mapa. El mapa dice "partidos de prueba" y lleva el crédito de OpenStreetMap, que es obligatorio. Los nombres de las demás placas (Juan, Nico, Fede, Tomi, La Canchita) son de ejemplo.
+
+### Post: carrusel "El de los martes se arma solo" (`6-novedades-v20-1` a `-7`)
+
+`node marketing/publicar.mjs carrusel 6-novedades-v20` (texto: `textos/6-novedades-v20.txt`). Fijalo arriba del perfil en lugar del de la 18.
+
+1. Tapa: el de los martes se arma solo (los dos avisos que llegan).
+2. Lo prendés una vez (captura del interruptor y los lugares guardados con Liberar).
+3. ¿Se bajó uno? Avisá a la zona (el botón y el aviso que llega).
+4. ¿Querés jugar más seguido? (captura de Configurar, con la letra chica).
+5. Sin la app, igual se anota (el link con el formulario).
+6. Y además (lo demás de la 19 y la 20).
+7. ¿Tenés Android y jugás con amigos? (cómo sumarse e insignia de fundador).
+
+El partido de todas las semanas ahora se arma solo.
+
+Salieron dos versiones de One el mismo día, la 19 y la 20. Lo principal:
+
+Partido fijo. Lo prendés al crear el partido. Cuando termina, se arma solo el de la semana siguiente y los que jugaron tienen su lugar guardado hasta que confirman. Si uno no viene, liberás su lugar.
+
+Falta uno cerca. Si a tu partido le falta gente y se juega en los próximos 3 días, tocás "Avisar a los de la zona" y les llega un aviso a los que juegan cerca de la cancha. Ojo: solo a los que prendieron el aviso en Configurar, y una vez por partido. ¿Querés jugar más seguido? Prendelo.
+
+Sin la app, igual se anota. El link que pasás por WhatsApp ahora tiene un formulario: tu amigo pone su nombre y su puesto, y vos lo aceptás.
+
+El aviso y el formulario andan en los partidos públicos, no en los que son solo para amigos o de un grupo.
+
+Y además: agregar al calendario, repetir otra semana, lista de espera automática, nivel del partido, alias para pagar, mirar partidos sin cuenta y reportar problemas sacudiendo el teléfono. Y ya no se cierra el mapa en algunos Android.
+
+La beta todavía es chica: el aviso sirve más cuantos más jueguen en tu zona. ¿Tenés Android y jugás con amigos? Anotate en el link de la bio. Es gratis. En iPhone todavía no está.
+
+¿Ya la tenés? Actualizá desde el aviso o en Configurar → Buscar actualización.
+
+#futbol5 #futbolconamigos #futbolamateur #buildinpublic #uchalabs
+
+### Historias (1080×1920, se suben desde el teléfono)
+
+Los stickers se ponen a mano en Instagram: `publicar.mjs` no sube historias.
+
+1. **Encuesta** (`6-historias-v20-1.png`): sticker de encuesta en el espacio entre la pregunta y la lista, sin pregunta (ya está en la imagen).
+   Opciones: "Yo" / "Otro del grupo" / "Nadie, y así nos va".
+   Después: compartí el resultado tal cual salió y sumá "Para el que siempre arma: partido fijo. Se arma solo cada semana. Link en la bio."
+2. **Avance** (`6-historias-v20-2.png`): sticker de link entre el aviso y "Por ahora, solo en Android", con el texto "Probá la beta",
+   a https://one-avisos.almacena-gemini.workers.dev/bajar
+3. **Pregunta** (`6-historias-v20-3.png`): sticker de preguntas entre el texto y el mapa: "Barrio o ciudad".
+   Sirve para elegir por qué zona arrancar (grupos de WhatsApp y carteles en canchas de esa zona, de a una).
+   Si compartís alguna respuesta, que no se vea quién la mandó.
+
+### Reel "Se bajó el arquero" (20 segundos)
+
+| Segundos | Qué se ve | Texto en pantalla |
+|---|---|---|
+| 0–2 | Teléfono del que organiza, en su partido de hoy: "Falta 1 · arquero". | Hoy 21 h. Se bajó el arquero. |
+| 2–5 | Baja hasta "¿Te falta gente?", toca "Avisar a los de la zona" y "Avisar ahora". | Un toque y avisás a la zona |
+| 5–8 | Otro teléfono, en la pantalla de inicio: llega "Falta 1 arquero cerca". | Le llega al que juega cerca |
+| 8–11 | Toca el aviso: se abre el partido y pide lugar de arquero. | Pide lugar ahí mismo |
+| 11–14 | Vuelve al primero: aviso "Tomi quiere sumarse" → Aceptar. | Lo aceptás |
+| 14–17 | Del otro lado, "¡Te aceptaron!", y el partido queda completo. | Partido completo |
+| 17–20 | Placa final `4-reel-v18-cierre.png` (sirve tal cual). Abajo, chico: "Llega solo a los que prendieron el aviso. Solo Android." | (ya está en la imagen) |
+
+- **Cómo grabarlo:** dos Android (o uno y el emulador) con cuentas de prueba; la segunda con un nombre genérico (Tomi), "Avisarme si falta uno cerca" prendido y la zona del perfil cerca de la cancha.
+  El partido tiene que ser público, para hoy o los próximos 3 días y con el puesto de arquero libre.
+  El aviso sale una sola vez por partido: si la toma sale mal, hace falta otro partido. Grabá los dos teléfonos a la vez.
+  Nada de cuentas, nombres ni zonas de testers reales.
+- **Edición:** grabación de pantalla de Android y CapCut. Texto grande, en el tercio de arriba (abajo lo tapa la barra de Instagram).
+  Audio en tendencia de la biblioteca de Instagram, bajito; sonido de notificación en el segundo 5 y en el 11.
+- **Portada:** `6-reel-v20-portada.png` (lo importante está en el medio, porque la grilla del perfil la recorta).
+- **Texto del reel** (`textos/6-reel-v20.txt`, se sube a mano):
+
+Se bajó el arquero y el partido es hoy. En One tocás "Avisar a los de la zona" y les llega a los que juegan cerca de la cancha.
+
+Solo a los que prendieron el aviso, y una vez por partido. Por ahora, solo en Android.
+
+Beta gratis, link en la bio. Los que entran ahora quedan como tester fundador.
+
+#futbol5 #futbolconamigos #buildinpublic
+
+El reel de la 18 ("Falta 1 arquero" por WhatsApp) se parece mucho a este. Si grabás uno solo, que sea este.
+
+### Para tus grupos de WhatsApp (los tuyos, nada de spam)
+
+Lo mejor de esta versión es usarla con tu propio partido: armá el de todas las semanas como partido fijo y pasá el link en tu grupo. Para que los que no tienen la app se puedan anotar desde el link, el partido no puede ser "Solo para mis amigos".
+
+> Che, el de los martes lo voy a armar en One, una app que estoy haciendo. Queda como partido fijo: cada semana se arma solo y el que jugó tiene el lugar guardado hasta que confirma. El que no tiene la app se anota desde el link que paso acá. Si la quieren probar (beta gratis, Android): https://one-avisos.almacena-gemini.workers.dev/bajar
+
+### Calendario (reemplaza al de la versión 18)
+
+El carrusel de la 20 va en lugar del de la 18: el link y la insignia de fundador ya están en este, y dos carruseles de novedades en la misma semana, en una cuenta nueva, cansan.
+
+| Cuándo | Qué |
+|---|---|
+| Mié 23/12, 19:30 | **Carrusel v20.** Si el de la 18 ya está programado o la cuenta todavía está vacía (van `0-hola` y `1-que-es`), este pasa al mar 29/12, 19:30. |
+| Mié 23/12, 20:30 | Historia v20-1 (encuesta) |
+| Jue 24 y vie 25/12 | Nada: Nochebuena y Navidad |
+| Mar 29/12, 19:30 | Resultado de la encuesta e historia v20-2 (falta uno cerca, con link) |
+| Mié 30/12, 19:30 | Cierre de año (`5-cierre-2026`) |
+| Jue 31/12 | Nada: Año Nuevo |
+| Mar 5/1, 20:00 | Reel v20 "Se bajó el arquero" (si lo tenés antes, adelantalo) |
+| Mié 6/1, 20:00 | Historia v20-3 (¿dónde jugás?) |
+| Jue 7/1, 20:00 | Historia v18-3 (tarjeta y preguntas) |
+
+Las historias v18-1 y v18-2 quedan de reserva. La v18-2 muestra el link sin el formulario: si la usás, mejor después de la placa 5/7.
+El carrusel de la 18 también queda de reserva, para empujar la insignia antes de salir en las tiendas (sacale "Versión 18" de la tapa).

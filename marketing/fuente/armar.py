@@ -94,6 +94,42 @@ h1 .lima, .lima { color: #d8f34e; }
   font-size: 30px; font-weight: 900; margin-right: 24px; vertical-align: middle; }
 .historia { position: absolute; inset: 0; padding: 230px 86px 300px; display: flex; flex-direction: column; }
 .linea .fila { display: grid; grid-template-columns: 250px 1fr; gap: 26px; align-items: baseline; justify-content: start; font-size: 34px; padding: 20px 0; }
+/* Versiones 19 y 20: el aviso que llega al teléfono, recortes de capturas reales, "¿Te falta gente?",
+   los lugares guardados, la lista del grupo y el link del partido con el formulario para anotarse sin la app. */
+.noti { display: flex; gap: 24px; align-items: flex-start; background: #fff; color: #111b17; border-radius: 34px;
+  padding: 28px 34px 30px; box-shadow: 0 24px 60px rgba(0,0,0,.35); text-align: left; }
+.noti img { width: 66px; height: 66px; border-radius: 16px; flex: none; margin-top: 4px; }
+.noti .de { font-size: 24px; color: #5d6964; }
+.noti b { display: block; font-size: 34px; line-height: 1.2; margin-top: 2px; }
+.noti p { font-size: 29px; line-height: 1.32; color: #33403a; margin-top: 6px; text-wrap: pretty; }
+.parejo { text-wrap: pretty; }
+.rotulo { font-size: 24px; font-weight: 700; color: #c9ded3; letter-spacing: 1px; margin: 0 0 12px 4px; }
+.recorte { display: block; width: 100%; border-radius: 28px; border: 3px solid #3b7259; }
+.recorte.suelto { border: 0; border-radius: 0; }
+.credito { font-size: 22px; line-height: 1.4; color: #c9ded3; margin-top: 14px; text-align: center; }
+.flecha { position: relative; width: 4px; height: 44px; margin: 16px auto 34px; background: #d8f34e; }
+.flecha::after { content: ""; position: absolute; left: -12px; bottom: -16px; border: 14px solid transparent; border-top: 18px solid #d8f34e; border-bottom: 0; }
+.urgente { background: #15503a; border-radius: 30px; padding: 32px 38px 36px; }
+.urgente h3 { font-size: 40px; font-weight: 800; }
+.urgente p { font-size: 28px; line-height: 1.35; color: #c9ded3; margin: 8px 0 24px; }
+.urgente .b { display: block; text-align: center; background: #0e3b2a; font-weight: 800; font-size: 32px; padding: 24px; border-radius: 18px; }
+.guardados .tit { font-size: 38px; font-weight: 800; padding-bottom: 10px; }
+.guardados .fila b { margin-left: 30px; }
+.guardados p { font-size: 27px; line-height: 1.35; margin-top: 12px; text-wrap: pretty; }
+.lista { padding: 12px 38px; }
+.lista .fila { display: block; padding: 17px 0; }
+.lista .fila b { display: block; font-size: 33px; }
+.lista .fila span { display: block; font-size: 27px; line-height: 1.3; color: #c9ded3; margin-top: 4px; }
+.chat { width: 600px; background: #fff; color: #111b17; border-radius: 30px 30px 30px 8px; padding: 22px 30px 12px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.35); font-size: 27px; line-height: 1.3; }
+.chat .hora { display: block; text-align: right; font-size: 22px; color: #8a948f; }
+.pagina .formu { padding: 22px 30px 26px; margin-top: 4px; }
+.pagina .campo { display: flex; align-items: center; background: #0e3b2a; border: 2px solid #3b7259; border-radius: 14px;
+  padding: 16px 22px; font-size: 30px; margin-top: 14px; }
+.pagina .cursor { width: 3px; height: 34px; background: #d8f34e; margin-left: 4px; }
+.pagina .baja { width: 16px; height: 16px; border-right: 3px solid #c9ded3; border-bottom: 3px solid #c9ded3; transform: rotate(45deg); margin: -8px 6px 0 auto; }
+.pagina .b3 { display: block; text-align: center; background: #0e3b2a; font-weight: 800; font-size: 32px; padding: 22px; border-radius: 16px; margin-top: 16px; }
+.pagina .formu p { font-size: 25px; margin: 14px 0 0; }
 """
 
 def marca(paso=""):
@@ -151,6 +187,45 @@ def pagina():
       <p>Fede arma fútbol 5 en <b>La Canchita</b>.<br>mar 29/12 20:00</p>
       <div class="panel"><div class="tenue chico">Buscan</div><div class="fila"><span>arquero</span><b class="lima">1</b></div></div>
       <span class="b1">Abrir en One y pedir lugar</span><span class="b2">Bajar One para Android (beta)</span></div>'''
+
+# Un aviso como llega al teléfono. Los títulos y textos son los que manda servidor-avisos (avisos.js y fijo.js).
+def noti(titulo, texto, ancho=880):
+    return (f'<div class="noti" style="width:{ancho}px"><img src="icono.png"><div><span class="de">One · ahora</span>'
+            f'<b>{titulo}</b><p>{texto}</p></div></div>')
+
+# Un pedazo de una captura real de la app (en fuente/capturas/, recortada para que no se vea nada más).
+# suelto: sin marco, para los recortes que ya son un panel (el fondo de la app es el mismo verde de los posts).
+def recorte(archivo, ancho="100%", suelto=False):
+    return f'<img class="recorte{" suelto" if suelto else ""}" src="capturas/{archivo}" style="width:{ancho}">'
+
+# "¿Te falta gente?": lo que ve quien organiza en su partido (UrgenteView en PartidoExtras.swift).
+def urgente():
+    return '''<div class="urgente"><h3>¿Te falta gente?</h3>
+      <p>Avisales a los jugadores que están cerca de la cancha. Les llega a los que lo activaron, una sola vez por partido.</p>
+      <span class="b">Avisar a los de la zona</span></div>'''
+
+# Lugares guardados de un partido fijo o repetido (GuardadosView en PartidoExtras.swift). Nombres de ejemplo.
+def guardados():
+    return '''<div class="panel guardados"><div class="tit">Lugares guardados</div>
+      <div class="fila"><span>Juan</span><span><span class="tenue">Arquero</span><b class="lima">Liberar</b></span></div>
+      <div class="fila"><span>Nico</span><span><span class="tenue">Ala</span><b class="lima">Liberar</b></span></div>
+      <p class="tenue">Falta que confirmen. Si alguien no viene, liberá su lugar y lo puede tomar otro.</p></div>'''
+
+# La lista de todas las semanas en el grupo de WhatsApp (para la encuesta). Nombres de ejemplo.
+def lista_grupo():
+    filas = "".join(f"<br>{i}. {n}" for i, n in enumerate(["Juan", "Nico", "Fede"] + [""] * 7, 1))
+    return f'<div class="chat"><b>Martes 21 h, La Canchita</b>{filas}<br>¿Quién más?<span class="hora">19:42</span></div>'
+
+# El link del partido con el formulario para anotarse sin la app (servidor-avisos/src/partido.js).
+# Es un pedazo de la página: falta "Abrir en One y pedir lugar", que va arriba del formulario, y lo de abajo.
+def pagina_anotarse(zoom=1):
+    return f'''<div class="pagina" style="zoom:{zoom}"><div class="url">one-avisos.almacena-gemini.workers.dev/p/…</div>
+      <h2 style="font-size:64px"><span class="lima">Falta 1</span> para jugar</h2>
+      <p>Fede arma fútbol 5 en <b>La Canchita</b>.<br>mar 29/12 21:00</p>
+      <div class="panel formu"><div class="tenue chico">¿No tenés One? Anotate con tu nombre</div>
+        <div class="campo">Tomi<i class="cursor"></i></div><div class="campo">arquero<i class="baja"></i></div>
+        <span class="b3">Anotarme</span>
+        <p class="tenue">Le llega a Fede. Si te acepta, tu nombre queda en el partido.</p></div></div>'''
 
 POSTS = {
   # Carrusel 1: qué es One.
@@ -217,6 +292,46 @@ POSTS = {
       <div class="fila"><span><b class="nro">3</b>Instalala y entrá</span>{insignia(56)}</div></div>
     <div style="margin-top:40px;display:flex;align-items:center;gap:34px"><span class="boton" style="flex:none">Link en la bio</span>
       <p class="tenue" style="font-size:28px;line-height:1.3">La insignia es para los que entran antes de que One salga en las tiendas.</p></div>''',
+  # Carrusel 6: versiones 19 y 20 (salieron el mismo día). Tapa: partido fijo; después, falta uno cerca y el link sin la app.
+  "6-novedades-v20-1": f'''{marca("Versiones 19 y 20")}<h1 style="font-size:104px">El de los martes<br><span class="lima">se arma solo</span></h1>
+    <p class="texto parejo" style="font-size:35px">Partido fijo: cuando termina, se arma solo el de la semana que viene, con lugar guardado para los que jugaron.</p>
+    <div style="margin-top:40px"><p class="rotulo">A VOS TE LLEGA</p>{noti("Se armó tu partido fijo", "La Canchita, mar 5/1 21:00. Los que jugaron tienen su lugar guardado hasta que confirman.", 908)}</div>
+    <div style="margin-top:26px"><p class="rotulo">Y A LOS QUE JUGARON</p>{noti("Ya está el partido de la semana que viene", "La Canchita, mar 5/1 21:00. Tu lugar de arquero está guardado: tocá para confirmar.", 908)}</div>
+    <div class="abajo"><span class="boton2">Deslizá →</span></div>''',
+  "6-novedades-v20-2": f'''{marca("2/7")}<h1 style="font-size:96px">Lo prendés<br><span class="lima">una vez</span></h1>
+    <p class="texto parejo" style="font-size:34px">Al crear el partido. ¿Una semana no se juega? Cancelás solo esa y la siguiente se arma igual.</p>
+    <div style="margin-top:44px">{recorte("v20-fijo.png")}</div>
+    <div style="margin-top:26px">{guardados()}</div>
+    <p class="tenue abajo" style="font-size:28px">¿No es fijo? En tu partido tocás Repetir otra semana y listo.</p>''',
+  "6-novedades-v20-3": f'''{marca("3/7")}<h1 style="font-size:96px">¿Se bajó uno?<br><span class="lima">Avisá a la zona</span></h1>
+    <p class="texto parejo" style="font-size:34px">Si a tu partido le falta gente y se juega en los próximos 3 días, con un toque les avisás a los que juegan cerca.</p>
+    <div style="margin-top:44px">{urgente()}</div><div class="flecha"></div>
+    <div style="display:flex;justify-content:center">{noti("Falta 1 arquero cerca", "Fútbol 5 en La Canchita, mar 29/12 21:00. Tocá para pedir tu lugar.", 908)}</div>''',
+  "6-novedades-v20-4": f'''{marca("4/7")}<h1 style="font-size:96px;line-height:1.02">¿Querés jugar<br><span class="lima">más seguido?</span></h1>
+    <p class="texto parejo" style="font-size:34px">Prendé el aviso en Configurar y enterate cuando a alguien de tu zona le falta un jugador.</p>
+    <div style="margin-top:50px">{recorte("v20-avisos.png", suelto=True)}</div>
+    <div class="abajo panel" style="padding:28px 34px"><p class="parejo" style="font-size:30px;line-height:1.35">Solo les llega a los que lo prendieron, y por ahora solo en Android. Cuantos más jueguen en tu zona, más sirve.</p></div>''',
+  "6-novedades-v20-5": f'''{marca("5/7")}<h1 style="font-size:96px">Sin la app,<br><span class="lima">igual se anota</span></h1>
+    <p class="texto parejo" style="font-size:33px">El link que pasás por WhatsApp ahora tiene un formulario: tu amigo pone su nombre y su puesto, y vos lo aceptás.</p>
+    <div style="display:flex;justify-content:center;margin-top:36px">{pagina_anotarse(0.82)}</div>
+    <p class="tenue parejo" style="font-size:25px;text-align:center;margin-top:30px">En los partidos públicos: no en los que son solo para amigos o de un grupo.</p>''',
+  "6-novedades-v20-6": f'''{marca("6/7")}<h1 style="font-size:96px">Y <span class="lima">además</span></h1>
+    <div class="panel lista" style="margin-top:44px">
+      <div class="fila"><b>Agregar al calendario</b><span>Con hora, lugar y detalle. También desde el link.</span></div>
+      <div class="fila"><b>Lista de espera automática</b><span>Si alguien se baja, entra solo el primero que esperaba.</span></div>
+      <div class="fila"><b>Nivel y quiénes juegan</b><span>Tranqui, intermedio o competitivo. Abierto, femenino o mixto.</span></div>
+      <div class="fila"><b>Alias para pagar</b><span>El que organiza pone su alias: lo copiás y tocás Ya le pagué.</span></div>
+      <div class="fila"><b>Mirar partidos sin cuenta</b><span>Ves el mapa. La cuenta te la pide para pedir lugar o armar uno.</span></div>
+      <div class="fila"><b>Reportar un problema</b><span>En Configurar o, en Android, sacudiendo el teléfono.</span></div>
+      <div class="fila"><b>Arreglado</b><span>El mapa ya no se cierra en algunos Android.</span></div></div>''',
+  "6-novedades-v20-7": f'''{marca("7/7")}<h1 style="font-size:96px;line-height:1">¿Tenés Android<br>y jugás con<br><span class="lima">amigos?</span></h1>
+    <p class="texto parejo" style="font-size:35px">Sumate a la beta y armá ahí el de todas las semanas. Es gratis.</p>
+    <div class="abajo panel pasos">
+      <div class="fila"><span><b class="nro">1</b>Tocá el link de la bio</span></div>
+      <div class="fila"><span><b class="nro">2</b>Anotate con tu mail</span></div>
+      <div class="fila"><span><b class="nro">3</b>Instalala y creá tu cuenta</span>{insignia(56)}</div></div>
+    <div style="margin-top:40px;display:flex;align-items:center;gap:34px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">¿Primero querés chusmear? Tocá Mirar partidos sin cuenta.</p></div>''',
 }
 
 # Ucha Labs: la identidad del estudio (crema, carbón y un punto lima). Cada proyecto mantiene la suya.
@@ -314,6 +429,23 @@ HISTORIAS = {
     <span class="boton" style="margin-top:60px">Link en la bio</span>
     <div style="margin-top:90px">{insignia(76)}</div>
     <p class="tenue" style="font-size:32px;margin-top:22px">para los que entran ahora</p></div>''',
+  # Historias de las versiones 19 y 20: encuesta (la lista de siempre), avance (falta uno cerca) y pregunta (la zona).
+  "6-historias-v20-1": f'''{marca()}<h1 style="font-size:132px;margin-top:100px">¿Quién arma<br>el de todas<br>las <span class="lima">semanas?</span></h1>
+    <div class="abajo">{lista_grupo()}</div>''',
+  # Avance: primero lo que se prende (captura real) y después el aviso que llega. El sticker de link va abajo del aviso.
+  "6-historias-v20-2": f'''{marca("Versión 20")}<h1 style="font-size:112px;margin-top:60px">Te avisamos<br>si falta <span class="lima">uno<br>cerca</span></h1>
+    <p class="rotulo" style="margin-top:56px">LO PRENDÉS EN CONFIGURAR</p>{recorte("v20-avisos.png", suelto=True)}
+    <p class="rotulo" style="margin-top:40px">Y CUANDO A ALGUIEN DE TU ZONA LE FALTA UNO</p>{noti("Falta 1 arquero cerca", "Fútbol 5 en La Canchita, mar 29/12 21:00. Tocá para pedir tu lugar.", 908)}
+    <p class="tenue abajo" style="font-size:30px">Por ahora, solo en Android.</p>''',
+  # Pregunta: dónde juegan, para elegir la zona por la que arrancar. La captura tiene partidos de prueba y lo dice.
+  "6-historias-v20-3": f'''{marca()}<h1 style="font-size:116px;margin-top:70px">¿Dónde <span class="lima">jugás?</span></h1>
+    <p class="texto parejo" style="font-size:36px">Quiero llenar el mapa de a una zona, así siempre hay partido cerca. Contame barrio o ciudad.</p>
+    <div class="abajo" style="display:flex;flex-direction:column;align-items:center">{recorte("v20-mapa.png", "440px")}
+      <p class="credito">Captura de la app con partidos de prueba<br>Mapa: OpenFreeMap · © OpenStreetMap</p></div>''',
+  # Portada del reel "Se bajó el arquero" (lo importante, en el medio: la grilla del perfil la recorta a 3:4).
+  "6-reel-v20-portada": f'''<div style="margin:auto 0">{marca()}<h1 style="font-size:150px;margin-top:60px">Se bajó<br>el <span class="lima">arquero</span></h1>
+    <p class="texto parejo" style="margin-top:30px">Un toque y les avisás a los que juegan cerca de la cancha.</p>
+    <div style="margin-top:64px">{noti("Falta 1 arquero cerca", "Fútbol 5 en La Canchita, mar 5/1 21:00. Tocá para pedir tu lugar.", 908)}</div></div>''',
 }
 for nombre, cuerpo in HISTORIAS.items():
     sacar(nombre, f'<div class="historia">{cuerpo}</div>', 1080, 1920, clase="")
