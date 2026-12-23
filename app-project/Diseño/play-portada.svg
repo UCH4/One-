@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500">
+  <rect width="1024" height="500" fill="#0E3B2A"/>
+  <g fill="none" stroke="#1F5A42" stroke-width="8"><line x1="700" y1="0" x2="700" y2="500"/><circle cx="700" cy="250" r="170"/></g>
+  <g transform="translate(700 250) scale(.4) translate(-512 -507)">
+    <path d="M512 812 C 440 700 278 600 278 436 A234 234 0 1 1 746 436 C 746 600 584 700 512 812 Z" fill="#D8F34E"/>
+    <path d="M470 318 L566 318 L566 566 L488 566 L488 410 L432 432 L432 362 Z" fill="#0E3B2A"/>
+  </g>
+  <text x="70" y="235" font-family="Helvetica Neue, Arial" font-weight="800" font-size="120" fill="#D8F34E">One</text>
+  <text x="74" y="300" font-family="Helvetica Neue, Arial" font-size="34" fill="#FFFFFF">Te falta uno. Acá está.</text>
+  <text x="74" y="345" font-family="Helvetica Neue, Arial" font-size="26" fill="#C9DED3">Partidos de fútbol cerca tuyo</text>
+</svg>

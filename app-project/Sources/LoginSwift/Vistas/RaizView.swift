@@ -1,8 +1,8 @@
 import SwiftUI
 
-// Las cuatro pestañas, en el orden en que aparecen.
+// Las cinco pestañas, en el orden en que aparecen.
 enum Pestana: Int, CaseIterable, Identifiable, Hashable {
-    case perfil, mapa, crear, avisos
+    case perfil, mapa, crear, competir, avisos
 
     var id: Int { rawValue }
 
@@ -12,6 +12,7 @@ enum Pestana: Int, CaseIterable, Identifiable, Hashable {
         case .perfil: return "Perfil"
         case .mapa: return "Mapa"
         case .crear: return "Crear"
+        case .competir: return "Torneos"
         case .avisos: return "Avisos"
         }
     }
@@ -22,6 +23,7 @@ enum Pestana: Int, CaseIterable, Identifiable, Hashable {
         case .perfil: return "person.fill"
         case .mapa: return "mappin.circle.fill"
         case .crear: return "plus.circle.fill"
+        case .competir: return "trophy.fill"
         case .avisos: return "bell.fill"
         }
     }
@@ -34,6 +36,7 @@ enum Ruta: Hashable {
     /// Perfil de quien mandó la solicitud con ese id.
     case solicitante(String)
     case ajustes
+    case torneo(String)
 }
 
 // Pantalla principal, con las pestañas.
@@ -62,6 +65,7 @@ struct RaizView: View {
                 case .chat(let id): ChatView(partidoId: id)
                 case .solicitante(let id): SolicitanteView(solicitudId: id)
                 case .ajustes: AjustesView()
+                case .torneo(let id): TorneoView(torneoId: id)
                 }
             }
         }
@@ -80,13 +84,14 @@ struct RaizView: View {
         camino.append(ruta)
     }
 
-    // Las cuatro páginas.
+    // Las cinco páginas.
     private var paginas: some View {
         TabView(selection: $pestana) {
             // tag une cada página con su pestaña.
             PerfilView(abrir: abrir).tag(Pestana.perfil)
             BuscarView(abrir: abrir).tag(Pestana.mapa)
             CrearView(abrir: abrir).tag(Pestana.crear)
+            CompetirView(abrir: abrir).tag(Pestana.competir)
             AvisosView(abrir: abrir).tag(Pestana.avisos)
         }
         .deslizable()
@@ -128,7 +133,7 @@ struct RaizView: View {
                 .seleccionado(pestana == opcion)
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 4)
         .background(Tema.barra)
         .background(Tema.barra, ignoresSafeAreaEdges: .bottom)
     }

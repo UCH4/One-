@@ -19,6 +19,10 @@ enum Novedad {
     case pedidosRecibidos([Solicitud])
     case mensajes(String, [Mensaje])
     case jugador(Jugador)
+    case torneos([Torneo])
+    // Id del torneo y sus equipos o inscriptos.
+    case equipos(String, [Equipo])
+    case inscriptos(String, [Inscripto])
     case problema(String)
     // true si los datos están al día con el servidor, false si son los guardados en el teléfono.
     case conexion(Bool)
@@ -33,6 +37,14 @@ enum Cambio {
     case baja(Solicitud)
     case respuesta(Solicitud)
     case mensaje(Mensaje)
+    // Torneo nuevo, o cambios del organizador (fixture, resultados, estado).
+    case torneo(Torneo)
+    // Anotar un equipo: se guarda junto con su capitán como primer jugador.
+    case equipo(Equipo, Inscripto)
+    case bajaEquipo(Equipo)
+    // Anotarse, cambiar de equipo o salir.
+    case inscripto(Inscripto)
+    case bajaInscripto(Inscripto)
 }
 
 /// Lee y escribe en Firestore. Quién puede hacer qué lo deciden las reglas de `firestore.rules`.
@@ -47,6 +59,8 @@ enum Cambio {
     private var misChats: [String] = []
     // Cuántas veces se reintentó cada chat.
     private var intentos: [String: Int] = [:]
+    // Escuchas de equipos e inscriptos del torneo abierto: id del torneo -> conexiones.
+    private var torneoAbierto: [String: [ListenerRegistration]] = [:]
     // Función a la que se le avisan las novedades. La pone la Tienda.
     private var avisar: (Novedad) -> Void = { _ in }
 
@@ -74,6 +88,10 @@ enum Cambio {
     private var perfiles: CollectionReference { base.collection("one_perfiles") }
     private var partidos: CollectionReference { base.collection("one_partidos") }
     private var solicitudes: CollectionReference { base.collection("one_solicitudes") }
+    private var torneos: CollectionReference { base.collection("one_torneos") }
+    // Equipos e inscriptos van adentro de cada torneo.
+    private func equipos(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("equipos") }
+    private func inscriptos(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("inscriptos") }
 
     // Los mensajes están guardados adentro de cada partido.
     private func mensajes(_ partidoId: String) -> CollectionReference {
@@ -94,12 +112,45 @@ enum Cambio {
         escuchar(solicitudes.whereField("jugadorId", isEqualTo: uid), conConexion: false) { .misPedidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
         // Pedidos para mis partidos.
         escuchar(solicitudes.whereField("organizadorId", isEqualTo: uid), conConexion: false) { .pedidosRecibidos($0.compactMap { Fichas.solicitud($0.id, $0.datos) }) }
+        // Torneos de los últimos 90 días en adelante.
+        let hace90: Double = Date().timeIntervalSince1970 - 90.0 * 86400.0
+        escuchar(torneos.whereField("fecha", isGreaterThan: hace90), conConexion: false) { .torneos($0.compactMap { Fichas.torneo($0.id, $0.datos) }) }
+    }
+
+    /// Escucha los equipos e inscriptos de un torneo mientras está abierto en pantalla.
+    func seguirTorneo(_ id: String) {
+        guard torneoAbierto[id] == nil else { return }
+        let falla: () -> Void = { self.avisar(.problema("No se pudo cargar el torneo. Volvé a abrirlo.")) }
+        torneoAbierto[id] = [
+            registrar(equipos(id), conConexion: false, { .equipos(id, $0.compactMap { Fichas.equipo($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla),
+            registrar(inscriptos(id), conConexion: false, { .inscriptos(id, $0.compactMap { Fichas.inscripto($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla)
+        ]
+    }
+
+    func dejarTorneo(_ id: String) {
+        for escucha in torneoAbierto[id] ?? [] { escucha.remove() }
+        torneoAbierto[id] = nil
+    }
+
+    /// Lee una vez los partidos ya jugados y los perfiles, para armar el ranking.
+    func traerRanking() async throws -> [Puntaje] {
+        let ahora: Double = Date().timeIntervalSince1970
+        let jugados = try await partidos.whereField("fecha", isLessThan: ahora).getDocuments()
+        let lista: [Partido] = jugados.documents.compactMap { Fichas.partido($0.documentID, $0.data()) }
+        let gente = try await perfiles.getDocuments()
+        let fichas: [FichaRanking] = gente.documents.compactMap { documento in
+            guard let perfil = Fichas.perfil(documento.documentID, documento.data()) else { return nil }
+            return FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona)
+        }
+        return Ranking.calcular(partidos: lista, perfiles: fichas)
     }
 
     // Deja de escuchar todo, al cerrar la sesión.
     func desconectar() {
         for escucha in escuchas { escucha.remove() }
         for escucha in chats.values { escucha.remove() }
+        for lista in torneoAbierto.values { for escucha in lista { escucha.remove() } }
+        torneoAbierto = [:]
         escuchas = []
         chats = [:]
         misChats = []
@@ -232,7 +283,19 @@ enum Cambio {
         for solicitud in mios where solicitud.estado != .rechazada {
             try await escribir(.baja(solicitud))
         }
-        // 4. El perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
+        // 4. Torneos: sale de todos, y los que organiza se cancelan sin su nombre. El nombre de su equipo queda.
+        let todos = try await torneos.getDocuments(source: .server)
+        for documento in todos.documents {
+            try await inscriptos(documento.documentID).document(uid).delete()
+            let datos = documento.data()
+            guard datos["organizadorId"] as? String == uid else { continue }
+            // Si todavía no terminó, también se cancela.
+            let abierto = [EstadoTorneo.inscripcion.rawValue, EstadoTorneo.jugando.rawValue].contains(datos["estado"] as? String ?? "")
+            var cambio: [String: Any] = ["organizadorNombre": "Cuenta eliminada"]
+            if abierto { cambio["estado"] = EstadoTorneo.cancelado.rawValue }
+            try await documento.reference.updateData(cambio)
+        }
+        // 5. El perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
         try await perfiles.document(uid).delete()
         for solicitud in mios where solicitud.estado == .rechazada {
             try await solicitudes.document(solicitud.id).delete()
@@ -285,6 +348,20 @@ enum Cambio {
             try await lote.commit()
         case .mensaje(let mensaje):
             try await mensajes(mensaje.partidoId).document(mensaje.id).setData(Fichas.datos(mensaje))
+        case .torneo(let torneo):
+            try await torneos.document(torneo.id).setData(Fichas.datos(torneo))
+        case .equipo(let equipo, let capitan):
+            // Juntos: el equipo y su capitán anotado en él.
+            let lote = base.batch()
+            lote.setData(["nombre": equipo.nombre], forDocument: equipos(equipo.torneoId).document(equipo.id))
+            lote.setData(Fichas.datos(capitan), forDocument: inscriptos(capitan.torneoId).document(capitan.id))
+            try await lote.commit()
+        case .bajaEquipo(let equipo):
+            try await equipos(equipo.torneoId).document(equipo.id).delete()
+        case .inscripto(let inscripto):
+            try await inscriptos(inscripto.torneoId).document(inscripto.id).setData(Fichas.datos(inscripto))
+        case .bajaInscripto(let inscripto):
+            try await inscriptos(inscripto.torneoId).document(inscripto.id).delete()
         }
     }
 }
@@ -305,7 +382,8 @@ enum Fichas {
             "nombre": perfil.nombre, "puestos": perfil.puestos, "zona": perfil.zona,
             // Se guarda el punto redondeado, no el exacto.
             "latitud": perfil.punto.aproximada.latitud, "longitud": perfil.punto.aproximada.longitud,
-            "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion
+            "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion,
+            "amigos": perfil.amigos ?? [String]()
         ]
     }
 
@@ -331,8 +409,76 @@ enum Fichas {
             // Si faltan los demás datos, usa valores por defecto.
             radioKm: Int(numero(datos["radioKm"]) ?? 5.0),
             appMapas: AppMapas(rawValue: texto(datos["appMapas"])) ?? .sistema,
-            presentacion: texto(datos["presentacion"])
+            presentacion: texto(datos["presentacion"]),
+            amigos: amigos(datos["amigos"])
         )
+    }
+
+    // Lista de amigos, o nil si no tiene.
+    private static func amigos(_ valor: Any?) -> [String]? {
+        let lista: [String] = (valor as? [Any])?.compactMap { $0 as? String } ?? []
+        return lista.isEmpty ? nil : lista
+    }
+
+    static func datos(_ torneo: Torneo) -> [String: Any] {
+        // Cada partido del fixture, por su id. Los goles van solo si ya se jugó.
+        var fixture: [String: Any] = [:]
+        for partido in torneo.partidos {
+            var datos: [String: Any] = ["ronda": partido.ronda, "local": partido.local, "visitante": partido.visitante]
+            if let gl = partido.golesLocal, let gv = partido.golesVisitante {
+                datos["golesLocal"] = gl
+                datos["golesVisitante"] = gv
+            }
+            fixture[partido.id] = datos
+        }
+        return [
+            "nombre": torneo.nombre, "formato": torneo.formato.rawValue, "zona": torneo.zona,
+            "latitud": torneo.lugar.aproximada.latitud, "longitud": torneo.lugar.aproximada.longitud,
+            "fecha": torneo.fecha.timeIntervalSince1970,
+            "organizadorId": torneo.organizadorId, "organizadorNombre": torneo.organizadorNombre,
+            "maxEquipos": torneo.maxEquipos, "estado": torneo.estado.rawValue, "partidos": fixture
+        ]
+    }
+
+    static func torneo(_ id: String, _ datos: [String: Any]) -> Torneo? {
+        guard let formato = Formato(rawValue: Int(numero(datos["formato"]) ?? 0.0)),
+              let fecha = numero(datos["fecha"]),
+              let organizadorId = datos["organizadorId"] as? String,
+              let estado = EstadoTorneo(rawValue: texto(datos["estado"])) else { return nil }
+        var partidos: [PartidoTorneo] = []
+        if let fixture = datos["partidos"] as? [String: Any] {
+            for (clave, valor) in fixture {
+                guard let p = valor as? [String: Any] else { continue }
+                var partido = PartidoTorneo(id: clave, ronda: Int(numero(p["ronda"]) ?? 0.0), local: texto(p["local"]), visitante: texto(p["visitante"]))
+                if let gl = numero(p["golesLocal"]), let gv = numero(p["golesVisitante"]) {
+                    partido.golesLocal = Int(gl)
+                    partido.golesVisitante = Int(gv)
+                }
+                partidos.append(partido)
+            }
+        }
+        // Ordena por fecha y después por id.
+        partidos.sort { a, b in a.ronda != b.ronda ? a.ronda < b.ronda : a.id < b.id }
+        return Torneo(
+            id: id, nombre: texto(datos["nombre"]), formato: formato, zona: texto(datos["zona"]),
+            lugar: Coordenada(latitud: numero(datos["latitud"]) ?? Coordenada.inicial.latitud, longitud: numero(datos["longitud"]) ?? Coordenada.inicial.longitud),
+            fecha: Date(timeIntervalSince1970: fecha), organizadorId: organizadorId, organizadorNombre: texto(datos["organizadorNombre"]),
+            maxEquipos: Int(numero(datos["maxEquipos"]) ?? 8.0), estado: estado, partidos: partidos
+        )
+    }
+
+    static func equipo(_ id: String, torneoId: String, _ datos: [String: Any]) -> Equipo? {
+        guard let nombre = datos["nombre"] as? String else { return nil }
+        return Equipo(id: id, torneoId: torneoId, nombre: nombre)
+    }
+
+    static func datos(_ inscripto: Inscripto) -> [String: Any] {
+        return ["nombre": inscripto.nombre, "equipo": inscripto.equipo]
+    }
+
+    static func inscripto(_ id: String, torneoId: String, _ datos: [String: Any]) -> Inscripto? {
+        guard let nombre = datos["nombre"] as? String else { return nil }
+        return Inscripto(id: id, torneoId: torneoId, nombre: nombre, equipo: texto(datos["equipo"]))
     }
 
     static func datos(_ partido: Partido) -> [String: Any] {

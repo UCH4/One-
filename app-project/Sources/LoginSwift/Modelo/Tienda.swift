@@ -21,6 +21,13 @@ import Observation
     private let nube: Nube?
     // Jugadores cuyo perfil ya se pidió. Set no acepta repetidos.
     private var jugadoresPedidos: Set<String> = []
+    // Torneos, y los equipos e inscriptos de cada uno (id del torneo -> lista).
+    private(set) var torneos: [Torneo] = []
+    private(set) var equiposPorTorneo: [String: [Equipo]] = [:]
+    private(set) var inscriptosPorTorneo: [String: [Inscripto]] = [:]
+    // Ranking de partidos jugados. Se carga al abrirlo.
+    private(set) var ranking: [Puntaje] = []
+    private(set) var cargandoRanking: Bool = false
 
     // true si usa Firebase.
     var conCuenta: Bool { nube != nil }
@@ -78,6 +85,12 @@ import Observation
             aviso = texto
         case .conexion(let hay):
             if hay { cambiarConexion(true) } else { esperarConexion() }
+        case .torneos(let lista):
+            torneos = lista
+        case .equipos(let torneoId, let lista):
+            equiposPorTorneo[torneoId] = lista
+        case .inscriptos(let torneoId, let lista):
+            inscriptosPorTorneo[torneoId] = lista
         }
     }
 
@@ -425,6 +438,202 @@ import Observation
         datos = DatosDePrueba.crear()
         datos.perfil = miPerfil
         almacen?.guardar(datos)
+    }
+
+    // MARK: Amigos
+
+    func esAmigo(_ id: String) -> Bool { (perfil.amigos ?? []).contains(id) }
+
+    /// Agrega o saca a alguien de mis amigos. Se guarda en mi perfil: solo yo veo mi lista.
+    func alternarAmigo(_ id: String) {
+        guard puedeCambiar(), id != perfil.id else { return }
+        var lista = perfil.amigos ?? []
+        if lista.contains(id) {
+            lista.removeAll(where: { $0 == id })
+        } else {
+            // Las reglas aceptan hasta 300.
+            guard lista.count < 300 else { return }
+            lista.append(id)
+        }
+        datos.perfil.amigos = lista
+        guardar(.perfil(datos.perfil))
+    }
+
+    // MARK: Ranking
+
+    /// Con cuenta lo trae de Firebase; en modo de prueba lo calcula con los datos del teléfono.
+    func cargarRanking() async {
+        guard !cargandoRanking else { return }
+        cargandoRanking = true
+        if let nube {
+            do {
+                ranking = try await nube.traerRanking()
+            } catch {
+                logger.error("No se pudo cargar el ranking: \(error)")
+                aviso = "No se pudo cargar el ranking. Revisá tu conexión."
+            }
+        } else {
+            let gente = [FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona)] + datos.jugadores.map { FichaRanking(id: $0.id, nombre: $0.nombre, zona: $0.zona) }
+            ranking = Ranking.calcular(partidos: datos.partidos, perfiles: gente)
+        }
+        cargandoRanking = false
+    }
+
+    /// alcance: 0 general, 1 mi municipio, 2 amigos. posicion nil: todas.
+    func rankingFiltrado(alcance: Int, posicion: Posicion?) -> [Puntaje] {
+        let miMunicipio = Ranking.municipio(perfil.zona)
+        return ranking.filter { fila in
+            let pasaAlcance: Bool
+            switch alcance {
+            case 1: pasaAlcance = fila.municipio == miMunicipio
+            case 2: pasaAlcance = fila.id == perfil.id || esAmigo(fila.id)
+            default: pasaAlcance = true
+            }
+            return pasaAlcance && (posicion == nil || fila.posicion == posicion)
+        }
+    }
+
+    // MARK: Torneos
+
+    func torneo(_ id: String) -> Torneo? { torneos.first(where: { $0.id == id }) }
+
+    /// Los cancelados solo los ve quien los organizó. Primero los que vienen.
+    var torneosVisibles: [Torneo] {
+        torneos.filter { $0.estado != .cancelado || $0.organizadorId == perfil.id }.sorted { $0.fecha < $1.fecha }
+    }
+
+    func esOrganizador(_ torneo: Torneo) -> Bool { torneo.organizadorId == perfil.id }
+
+    func equipos(_ torneoId: String) -> [Equipo] {
+        (equiposPorTorneo[torneoId] ?? []).sorted { $0.nombre < $1.nombre }
+    }
+
+    func inscriptos(_ torneoId: String) -> [Inscripto] {
+        (inscriptosPorTorneo[torneoId] ?? []).sorted { $0.nombre < $1.nombre }
+    }
+
+    func jugadores(_ equipo: Equipo) -> [Inscripto] {
+        inscriptos(equipo.torneoId).filter { $0.equipo == equipo.id }
+    }
+
+    /// Anotados sin equipo, o cuyo equipo ya no existe.
+    func sueltos(_ torneoId: String) -> [Inscripto] {
+        let ids = Set(equipos(torneoId).map { $0.id })
+        return inscriptos(torneoId).filter { !ids.contains($0.equipo) }
+    }
+
+    func miInscripcion(_ torneoId: String) -> Inscripto? {
+        inscriptos(torneoId).first(where: { $0.id == perfil.id })
+    }
+
+    /// Titulares más 3 suplentes.
+    func cupoEquipo(_ torneo: Torneo) -> Int { torneo.formato.rawValue + 3 }
+
+    func nombreEquipo(_ torneoId: String, _ equipoId: String) -> String {
+        equipos(torneoId).first(where: { $0.id == equipoId })?.nombre ?? "Equipo eliminado"
+    }
+
+    func tabla(_ torneo: Torneo) -> [FilaTabla] { Fixture.tabla(equipos(torneo.id), torneo.partidos) }
+
+    // Empieza y deja de escuchar los equipos e inscriptos de un torneo.
+    func abrirTorneo(_ id: String) { nube?.seguirTorneo(id) }
+    func cerrarTorneo(_ id: String) { nube?.dejarTorneo(id) }
+
+    func crearTorneo(nombre: String, formato: Formato, maxEquipos: Int, zona: String, lugar: Coordenada, fecha: Date) {
+        guard puedeCambiar() else { return }
+        let limpio = String(nombre.trimmingCharacters(in: .whitespaces).prefix(40))
+        guard !limpio.isEmpty else { return }
+        let torneo = Torneo(id: UUID().uuidString, nombre: limpio, formato: formato, zona: String(zona.prefix(60)), lugar: lugar, fecha: fecha, organizadorId: perfil.id, organizadorNombre: perfil.nombre, maxEquipos: min(8, max(3, maxEquipos)))
+        torneos.append(torneo)
+        guardar(.torneo(torneo))
+    }
+
+    /// Anota un equipo nuevo con su capitán. El equipo usa el id del capitán.
+    func anotarEquipo(_ torneoId: String, nombre: String) {
+        guard puedeCambiar(), let torneo = torneo(torneoId), torneo.estado == .inscripcion, miInscripcion(torneoId) == nil else { return }
+        guard equipos(torneoId).count < torneo.maxEquipos else {
+            aviso = "Ya se anotaron todos los equipos. Podés anotarte suelto."
+            return
+        }
+        let limpio = String(nombre.trimmingCharacters(in: .whitespaces).prefix(30))
+        guard !limpio.isEmpty else { return }
+        let equipo = Equipo(id: perfil.id, torneoId: torneoId, nombre: limpio)
+        let yo = Inscripto(id: perfil.id, torneoId: torneoId, nombre: perfil.nombre, equipo: perfil.id)
+        equiposPorTorneo[torneoId] = (equiposPorTorneo[torneoId] ?? []) + [equipo]
+        inscriptosPorTorneo[torneoId] = (inscriptosPorTorneo[torneoId] ?? []).filter { $0.id != yo.id } + [yo]
+        guardar(.equipo(equipo, yo))
+    }
+
+    /// Me anoto en un equipo, o suelto si equipoId está vacío.
+    func sumarme(_ torneoId: String, a equipoId: String) {
+        guard puedeCambiar(), let torneo = torneo(torneoId), torneo.estado == .inscripcion else { return }
+        // El capitán no puede irse de su propio equipo: tiene que darlo de baja.
+        guard equiposPorTorneo[torneoId]?.contains(where: { $0.id == perfil.id }) != true else { return }
+        if let equipo = equipos(torneoId).first(where: { $0.id == equipoId }), jugadores(equipo).count >= cupoEquipo(torneo) {
+            aviso = "Ese equipo ya está completo."
+            return
+        }
+        let yo = Inscripto(id: perfil.id, torneoId: torneoId, nombre: perfil.nombre, equipo: equipoId)
+        inscriptosPorTorneo[torneoId] = (inscriptosPorTorneo[torneoId] ?? []).filter { $0.id != yo.id } + [yo]
+        guardar(.inscripto(yo))
+    }
+
+    /// Me borro del torneo. Si era capitán, también se borra mi equipo y sus jugadores quedan sueltos.
+    func salirDelTorneo(_ torneoId: String) {
+        guard puedeCambiar(), let torneo = torneo(torneoId), torneo.estado == .inscripcion, let yo = miInscripcion(torneoId) else { return }
+        if let equipo = equiposPorTorneo[torneoId]?.first(where: { $0.id == perfil.id }) {
+            equiposPorTorneo[torneoId] = (equiposPorTorneo[torneoId] ?? []).filter { $0.id != equipo.id }
+            guardar(.bajaEquipo(equipo))
+        }
+        inscriptosPorTorneo[torneoId] = (inscriptosPorTorneo[torneoId] ?? []).filter { $0.id != yo.id }
+        guardar(.bajaInscripto(yo))
+    }
+
+    /// El organizador pone a un jugador suelto en un equipo.
+    func ubicar(_ inscripto: Inscripto, en equipoId: String) {
+        guard puedeCambiar(), let torneo = torneo(inscripto.torneoId), esOrganizador(torneo), torneo.estado == .inscripcion else { return }
+        var cambiado = inscripto
+        cambiado.equipo = equipoId
+        inscriptosPorTorneo[inscripto.torneoId] = (inscriptosPorTorneo[inscripto.torneoId] ?? []).filter { $0.id != inscripto.id } + [cambiado]
+        guardar(.inscripto(cambiado))
+    }
+
+    /// Cierra la inscripción y arma el fixture. Hacen falta al menos 3 equipos.
+    func empezarTorneo(_ torneoId: String) {
+        guard puedeCambiar(), var torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado == .inscripcion else { return }
+        let ids = equipos(torneoId).map { $0.id }
+        guard ids.count >= 3 else {
+            aviso = "Hacen falta al menos 3 equipos para empezar."
+            return
+        }
+        torneo.partidos = Fixture.armar(ids)
+        torneo.estado = .jugando
+        cambiarTorneo(torneo)
+    }
+
+    func cargarResultado(_ torneoId: String, partidoId: String, local: Int, visitante: Int) {
+        guard puedeCambiar(), var torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado == .jugando,
+              let indice = torneo.partidos.firstIndex(where: { $0.id == partidoId }) else { return }
+        torneo.partidos[indice].golesLocal = min(99, max(0, local))
+        torneo.partidos[indice].golesVisitante = min(99, max(0, visitante))
+        cambiarTorneo(torneo)
+    }
+
+    func terminarTorneo(_ torneoId: String) {
+        guard puedeCambiar(), var torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado == .jugando else { return }
+        torneo.estado = .terminado
+        cambiarTorneo(torneo)
+    }
+
+    func cancelarTorneo(_ torneoId: String) {
+        guard puedeCambiar(), var torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado != .terminado else { return }
+        torneo.estado = .cancelado
+        cambiarTorneo(torneo)
+    }
+
+    private func cambiarTorneo(_ torneo: Torneo) {
+        if let indice = torneos.firstIndex(where: { $0.id == torneo.id }) { torneos[indice] = torneo }
+        guardar(.torneo(torneo))
     }
 
     // Guarda donde corresponda: en el teléfono o en Firebase.

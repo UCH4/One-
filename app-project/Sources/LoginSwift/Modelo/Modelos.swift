@@ -275,6 +275,8 @@ struct Perfil: Codable, Hashable {
     var appMapas: AppMapas
     // Frase con la que se presenta.
     var presentacion: String = ""
+    /// Ids de los amigos. Opcional para poder leer los datos de prueba guardados antes de que existiera.
+    var amigos: [String]? = nil
 
     // Posicion? porque puede no haber elegido puesto en ese formato.
     func puesto(_ formato: Formato) -> Posicion? { Puestos.leer(puestos, formato) }

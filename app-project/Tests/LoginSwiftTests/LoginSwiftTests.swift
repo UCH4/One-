@@ -221,4 +221,68 @@ import Foundation
         #expect(Fichas.solicitud("s1", Fichas.datos(datos.solicitudes[0])) == datos.solicitudes[0])
         #expect(Fichas.partido("x", ["direccion": "Incompleto"]) == nil)
     }
+
+    @Test func elFixtureEnfrentaATodosUnaVez() throws {
+        for cantidad in 3...8 {
+            let ids = (1...cantidad).map { "e\($0)" }
+            let partidos = Fixture.armar(ids)
+            #expect(partidos.count == cantidad * (cantidad - 1) / 2)
+            // Cada par aparece una sola vez.
+            let pares = Set(partidos.map { [$0.local, $0.visitante].sorted().joined(separator: "-") })
+            #expect(pares.count == partidos.count)
+            // Nadie juega dos veces en la misma fecha.
+            for ronda in Set(partidos.map { $0.ronda }) {
+                let equipos = partidos.filter { $0.ronda == ronda }.flatMap { [$0.local, $0.visitante] }
+                #expect(Set(equipos).count == equipos.count)
+            }
+        }
+    }
+
+    @Test func laTablaOrdenaPorPuntosYDiferencia() throws {
+        let equipos = [Equipo(id: "a", torneoId: "t", nombre: "Atlas"), Equipo(id: "b", torneoId: "t", nombre: "Boca"), Equipo(id: "c", torneoId: "t", nombre: "Cruz")]
+        let partidos = [
+            PartidoTorneo(id: "1", ronda: 1, local: "a", visitante: "b", golesLocal: 2, golesVisitante: 0),
+            PartidoTorneo(id: "2", ronda: 2, local: "b", visitante: "c", golesLocal: 1, golesVisitante: 1),
+            PartidoTorneo(id: "3", ronda: 3, local: "c", visitante: "a", golesLocal: 3, golesVisitante: 0),
+            PartidoTorneo(id: "4", ronda: 3, local: "c", visitante: "b")
+        ]
+        let tabla = Fixture.tabla(equipos, partidos)
+        #expect(tabla.map { $0.id } == ["c", "a", "b"])
+        #expect(tabla[0].puntos == 4)
+        #expect(tabla[1].puntos == 3)
+        #expect(tabla[2].jugados == 2)
+        #expect(tabla[1].diferencia == -1)
+    }
+
+    @Test func elRankingCuentaPartidosJugados() throws {
+        let ahora = Date()
+        let antes = ahora.addingTimeInterval(-3600)
+        let partidos = [
+            Partido(id: "1", formato: Formato.cinco, direccion: "", zona: "", lugar: Coordenada.inicial, fecha: antes, organizadorId: "ana", organizadorNombre: "Ana", cupos: [], aceptados: ["beto": "arquero", "caro": "ala"]),
+            Partido(id: "2", formato: Formato.cinco, direccion: "", zona: "", lugar: Coordenada.inicial, fecha: antes, organizadorId: "beto", organizadorNombre: "Beto", cupos: [], aceptados: ["caro": "ala"]),
+            // No cuentan: futuro y cancelado.
+            Partido(id: "3", formato: Formato.cinco, direccion: "", zona: "", lugar: Coordenada.inicial, fecha: ahora.addingTimeInterval(3600), organizadorId: "ana", organizadorNombre: "Ana", cupos: [], aceptados: ["caro": "ala"]),
+            Partido(id: "4", formato: Formato.cinco, direccion: "", zona: "", lugar: Coordenada.inicial, fecha: antes, organizadorId: "ana", organizadorNombre: "Ana", cupos: [], aceptados: ["caro": "ala"], cancelado: true)
+        ]
+        let perfiles = [FichaRanking(id: "ana", nombre: "Ana", zona: "Burzaco"), FichaRanking(id: "beto", nombre: "Beto", zona: "Palermo"), FichaRanking(id: "caro", nombre: "Caro", zona: "Palermo")]
+        let ranking = Ranking.calcular(partidos: partidos, perfiles: perfiles, ahora: ahora)
+        #expect(ranking.map { $0.id } == ["beto", "caro", "ana"])
+        #expect(ranking.map { $0.partidos } == [2, 2, 1])
+        #expect(ranking.first(where: { $0.id == "caro" })?.posicion == Posicion.ala)
+        #expect(ranking.first(where: { $0.id == "ana" })?.posicion == nil)
+        #expect(Ranking.municipio("Burzaco") == "Almirante Brown")
+    }
+
+    @Test func losTorneosVanYVuelvenIguales() throws {
+        var torneo = Torneo(id: "t", nombre: "Copa", formato: Formato.siete, zona: "Palermo", lugar: Coordenada.inicial.aproximada, fecha: Date(timeIntervalSince1970: 1_900_000_000), organizadorId: "ana", organizadorNombre: "Ana", maxEquipos: 4)
+        torneo.partidos = Fixture.armar(["a", "b", "c", "d"])
+        torneo.partidos[0].golesLocal = 2
+        torneo.partidos[0].golesVisitante = 1
+        torneo.estado = EstadoTorneo.jugando
+        let vuelta = Fichas.torneo("t", Fichas.datos(torneo))
+        #expect(vuelta == torneo)
+        var perfil = DatosDePrueba.crear().perfil
+        perfil.amigos = ["beto"]
+        #expect(Fichas.perfil("yo", Fichas.datos(perfil))?.amigos == ["beto"])
+    }
 }

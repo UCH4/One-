@@ -1,0 +1,208 @@
+import Foundation
+
+// MARK: Torneos
+
+/// En qué etapa está un torneo.
+enum EstadoTorneo: String, Codable, Hashable {
+    // Se anotan equipos y jugadores.
+    case inscripcion
+    // Ya hay fixture: se cargan resultados.
+    case jugando
+    case terminado
+    case cancelado
+
+    var nombre: String {
+        switch self {
+        case .inscripcion: return "Inscripción abierta"
+        case .jugando: return "En juego"
+        case .terminado: return "Terminado"
+        case .cancelado: return "Cancelado"
+        }
+    }
+}
+
+/// Un partido del fixture. Sin goles, todavía no se jugó.
+struct PartidoTorneo: Identifiable, Codable, Hashable {
+    var id: String
+    // Número de fecha: 1, 2, 3...
+    var ronda: Int
+    // Id de cada equipo.
+    var local: String
+    var visitante: String
+    var golesLocal: Int? = nil
+    var golesVisitante: Int? = nil
+
+    var jugado: Bool { golesLocal != nil && golesVisitante != nil }
+}
+
+/// Liga todos contra todos. El fixture y los resultados los carga el organizador.
+struct Torneo: Identifiable, Codable, Hashable {
+    var id: String
+    var nombre: String
+    var formato: Formato
+    var zona: String
+    var lugar: Coordenada
+    // Cuándo arranca.
+    var fecha: Date
+    var organizadorId: String
+    var organizadorNombre: String
+    // Entre 3 y 8 equipos.
+    var maxEquipos: Int
+    var estado: EstadoTorneo = .inscripcion
+    var partidos: [PartidoTorneo] = []
+}
+
+/// Un equipo anotado. Su id es el de su capitán: así cada uno puede anotar uno solo.
+struct Equipo: Identifiable, Codable, Hashable {
+    var id: String
+    var torneoId: String
+    // El capitán es el inscripto con el mismo id que el equipo.
+    var nombre: String
+}
+
+/// Un jugador anotado en un torneo. Con equipo vacío, está suelto y el organizador lo ubica.
+struct Inscripto: Identifiable, Codable, Hashable {
+    // Su id es el de la cuenta.
+    var id: String
+    var torneoId: String
+    var nombre: String
+    var equipo: String
+}
+
+/// Una fila de la tabla de posiciones.
+struct FilaTabla: Identifiable, Hashable {
+    var id: String
+    var nombre: String
+    var jugados: Int = 0
+    var ganados: Int = 0
+    var empatados: Int = 0
+    var perdidos: Int = 0
+    var golesAFavor: Int = 0
+    var golesEnContra: Int = 0
+
+    var puntos: Int { ganados * 3 + empatados }
+    var diferencia: Int { golesAFavor - golesEnContra }
+}
+
+enum Fixture {
+    /// Todos contra todos, una vez. Método del círculo: uno queda fijo y los demás giran.
+    static func armar(_ equipos: [String]) -> [PartidoTorneo] {
+        // Con cantidad impar, uno descansa cada fecha: se agrega un lugar vacío.
+        var lista = equipos
+        if lista.count % 2 == 1 { lista.append("") }
+        let cantidad = lista.count
+        guard cantidad >= 2 else { return [] }
+        var partidos: [PartidoTorneo] = []
+        for ronda in 0..<(cantidad - 1) {
+            for i in 0..<(cantidad / 2) {
+                let a = lista[i]
+                let b = lista[cantidad - 1 - i]
+                // El que juega contra el lugar vacío, descansa.
+                if a.isEmpty || b.isEmpty { continue }
+                // Alterna quién es local para que no sea siempre el mismo.
+                let local = (ronda + i) % 2 == 0 ? a : b
+                let visitante = local == a ? b : a
+                partidos.append(PartidoTorneo(id: "f\(ronda + 1)-\(i + 1)", ronda: ronda + 1, local: local, visitante: visitante))
+            }
+            // Gira todos menos el primero: el último pasa al segundo lugar.
+            let ultimo = lista.removeLast()
+            lista.insert(ultimo, at: 1)
+        }
+        return partidos
+    }
+
+    /// Ordena por puntos, después diferencia de gol, goles a favor y nombre.
+    static func tabla(_ equipos: [Equipo], _ partidos: [PartidoTorneo]) -> [FilaTabla] {
+        var filas: [String: FilaTabla] = [:]
+        for equipo in equipos { filas[equipo.id] = FilaTabla(id: equipo.id, nombre: equipo.nombre) }
+        for partido in partidos {
+            guard let gl = partido.golesLocal, let gv = partido.golesVisitante,
+                  var local = filas[partido.local], var visitante = filas[partido.visitante] else { continue }
+            local.jugados += 1
+            visitante.jugados += 1
+            local.golesAFavor += gl
+            local.golesEnContra += gv
+            visitante.golesAFavor += gv
+            visitante.golesEnContra += gl
+            if gl > gv {
+                local.ganados += 1
+                visitante.perdidos += 1
+            } else if gl < gv {
+                visitante.ganados += 1
+                local.perdidos += 1
+            } else {
+                local.empatados += 1
+                visitante.empatados += 1
+            }
+            filas[partido.local] = local
+            filas[partido.visitante] = visitante
+        }
+        return Array(filas.values).sorted { a, b in
+            if a.puntos != b.puntos { return a.puntos > b.puntos }
+            if a.diferencia != b.diferencia { return a.diferencia > b.diferencia }
+            if a.golesAFavor != b.golesAFavor { return a.golesAFavor > b.golesAFavor }
+            return a.nombre < b.nombre
+        }
+    }
+}
+
+// MARK: Ranking
+
+/// Los partidos jugados de una persona.
+struct Puntaje: Identifiable, Hashable {
+    var id: String
+    var nombre: String
+    var zona: String
+    // Municipio o partido de la provincia, para el ranking por zona.
+    var municipio: String
+    var partidos: Int
+    // Posición que más jugó, o nil si solo organizó.
+    var posicion: Posicion?
+}
+
+/// Datos mínimos de un perfil para el ranking.
+struct FichaRanking: Hashable {
+    var id: String
+    var nombre: String
+    var zona: String
+}
+
+enum Ranking {
+    /// Cada partido ya jugado y no cancelado suma uno al organizador y a cada aceptado.
+    static func calcular(partidos: [Partido], perfiles: [FichaRanking], ahora: Date = Date()) -> [Puntaje] {
+        var cuenta: [String: Int] = [:]
+        // Cuántas veces jugó cada posición: "uid|posicion" -> veces.
+        var veces: [String: Int] = [:]
+        for partido in partidos where !partido.cancelado && partido.fecha < ahora {
+            cuenta[partido.organizadorId] = (cuenta[partido.organizadorId] ?? 0) + 1
+            for (jugador, posicion) in partido.aceptados where jugador != partido.organizadorId {
+                cuenta[jugador] = (cuenta[jugador] ?? 0) + 1
+                let clave = "\(jugador)|\(posicion)"
+                veces[clave] = (veces[clave] ?? 0) + 1
+            }
+        }
+        var resultado: [Puntaje] = []
+        // Solo quien tiene perfil: así no aparecen cuentas borradas.
+        for perfil in perfiles {
+            guard let total = cuenta[perfil.id], total > 0 else { continue }
+            var mejor: Posicion? = nil
+            var maximo = 0
+            for posicion in Posicion.allCases {
+                let n = veces["\(perfil.id)|\(posicion.rawValue)"] ?? 0
+                if n > maximo {
+                    maximo = n
+                    mejor = posicion
+                }
+            }
+            resultado.append(Puntaje(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona, municipio: municipio(perfil.zona), partidos: total, posicion: mejor))
+        }
+        return resultado.sorted { a, b in a.partidos != b.partidos ? a.partidos > b.partidos : a.nombre < b.nombre }
+    }
+
+    /// "Burzaco" -> "Almirante Brown". Si no la conoce, devuelve la zona tal cual.
+    static func municipio(_ zona: String) -> String {
+        let buscada = Localidades.simple(zona)
+        if let localidad = Localidades.todas.first(where: { Localidades.simple($0.nombre) == buscada }) { return localidad.partido }
+        return zona
+    }
+}

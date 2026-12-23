@@ -30,7 +30,10 @@ service cloud.firestore {
     match /one_perfiles/{uid} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && uid == currentUID()
-        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion'])
+        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion', 'amigos'])
+        // Amigos: lista privada de ids, hasta 300.
+        && request.resource.data.get('amigos', []) is list
+        && request.resource.data.get('amigos', []).size() <= 300
         && request.resource.data.get('puestos', {}) is map
         && request.resource.data.get('puestos', {}).size() <= 3
         && request.resource.data.get('puestos', {}).keys().hasOnly(['5', '7', '11'])
@@ -167,6 +170,96 @@ service cloud.firestore {
       // Un pedido rechazado no se puede borrar para volver a insistir, salvo al borrar la cuenta: ya sin perfil.
       allow delete: if isAuthenticated() && resource.data.jugadorId == currentUID()
         && (resource.data.estado != 'rechazada' || !exists(/databases/$(database)/documents/one_perfiles/$(currentUID())));
+    }
+
+    // ==========================================================
+    // ONE: torneos. Liga todos contra todos. El fixture y los resultados van en el torneo
+    // y solo los cambia quien organiza. Cada equipo y cada inscripto es un documento aparte,
+    // para que cada persona toque solo lo suyo.
+    // ==========================================================
+    match /one_torneos/{torneoId} {
+      function torneo() {
+        return get(/databases/$(database)/documents/one_torneos/$(torneoId)).data;
+      }
+      function equipoAfter(id) {
+        return /databases/$(database)/documents/one_torneos/$(torneoId)/equipos/$(id);
+      }
+      function inscriptoAfter(id) {
+        return /databases/$(database)/documents/one_torneos/$(torneoId)/inscriptos/$(id);
+      }
+      function torneoValido(d) {
+        return d.keys().hasOnly(['nombre', 'formato', 'zona', 'latitud', 'longitud', 'fecha', 'organizadorId', 'organizadorNombre', 'maxEquipos', 'estado', 'partidos'])
+          && textoEntre(d.nombre, 1, 40)
+          && d.formato in [5, 7, 11]
+          && textoEntre(d.zona, 0, 60)
+          && puntoValido(d)
+          && d.fecha is number
+          && textoEntre(d.organizadorNombre, 1, 40)
+          && d.maxEquipos is int && d.maxEquipos >= 3 && d.maxEquipos <= 8
+          && d.estado in ['inscripcion', 'jugando', 'terminado', 'cancelado']
+          // Con 8 equipos hay 28 partidos.
+          && d.partidos is map && d.partidos.size() <= 28;
+      }
+
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && request.resource.data.organizadorId == currentUID()
+        && torneoValido(request.resource.data)
+        && request.resource.data.estado == 'inscripcion'
+        && request.resource.data.partidos.size() == 0
+        && request.resource.data.fecha > request.time.toMillis() / 1000 - 300
+        && request.resource.data.fecha < request.time.toMillis() / 1000 + 31622400;
+      // Solo quien organiza. Un torneo terminado o cancelado ya no cambia,
+      // salvo para sacar su nombre al borrar la cuenta.
+      allow update: if isAuthenticated()
+        && resource.data.organizadorId == currentUID()
+        && request.resource.data.organizadorId == currentUID()
+        && torneoValido(request.resource.data)
+        && (resource.data.estado in ['inscripcion', 'jugando']
+            || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['organizadorNombre'])
+                && request.resource.data.organizadorNombre == 'Cuenta eliminada'));
+      allow delete: if false;
+
+      // Equipos: el id es el del capitán, así cada uno anota uno solo.
+      match /equipos/{capitan} {
+        allow read: if isAuthenticated();
+        // Se crea junto con la inscripción del capitán en ese equipo.
+        allow create: if isAuthenticated() && capitan == currentUID()
+          && torneo().estado == 'inscripcion'
+          && request.resource.data.keys().hasOnly(['nombre'])
+          && textoEntre(request.resource.data.nombre, 1, 30)
+          && getAfter(inscriptoAfter(currentUID())).data.equipo == currentUID();
+        allow update: if isAuthenticated() && capitan == currentUID()
+          && torneo().estado == 'inscripcion'
+          && request.resource.data.keys().hasOnly(['nombre'])
+          && textoEntre(request.resource.data.nombre, 1, 30);
+        allow delete: if isAuthenticated() && torneo().estado == 'inscripcion'
+          && (capitan == currentUID() || torneo().organizadorId == currentUID());
+      }
+
+      // Inscriptos: el id es el de la cuenta. equipo vacío es "sin equipo".
+      match /inscriptos/{jugador} {
+        function inscriptoValido(d) {
+          return d.keys().hasOnly(['nombre', 'equipo'])
+            && textoEntre(d.nombre, 1, 40)
+            && d.equipo is string && d.equipo.size() <= 128
+            && (d.equipo == '' || existsAfter(equipoAfter(d.equipo)));
+        }
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && jugador == currentUID()
+          && torneo().estado == 'inscripcion'
+          && inscriptoValido(request.resource.data);
+        // Cada uno cambia de equipo; quien organiza ubica a los que no tienen.
+        allow update: if isAuthenticated()
+          && torneo().estado == 'inscripcion'
+          && inscriptoValido(request.resource.data)
+          && (jugador == currentUID()
+              || (torneo().organizadorId == currentUID()
+                  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['equipo'])));
+        // Uno mismo sale cuando quiere (también al borrar la cuenta); quien organiza, durante la inscripción.
+        allow delete: if isAuthenticated()
+          && (jugador == currentUID() || (torneo().organizadorId == currentUID() && torneo().estado == 'inscripcion'));
+      }
     }
   }
 }

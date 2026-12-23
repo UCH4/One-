@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Fondo verde de la app con la mitad de cancha -->
+  <rect width="1024" height="1024" fill="#0E3B2A"/><g fill="none" stroke="#1F5A42" stroke-width="14"><line x1="0" y1="512" x2="1024" y2="512"/><circle cx="512" cy="512" r="300"/></g>
+  <!-- Sombra suave del pin -->
+  <path d="M512 812 C 440 700 278 600 278 436 A234 234 0 1 1 746 436 C 746 600 584 700 512 812 Z" fill="#000" opacity=".25" transform="translate(0 18)"/>
+  <!-- Pin lima: "acá falta uno" -->
+  <path d="M512 812 C 440 700 278 600 278 436 A234 234 0 1 1 746 436 C 746 600 584 700 512 812 Z" fill="#D8F34E"/>
+  <path d="M470 318 L566 318 L566 566 L488 566 L488 410 L432 432 L432 362 Z" fill="#0E3B2A"/>
+</svg>
