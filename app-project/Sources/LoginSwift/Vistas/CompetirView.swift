@@ -497,6 +497,7 @@ struct RankingView: View {
     var body: some View {
         let filas = tienda.rankingFiltrado(alcance: alcance, posicion: posicion)
         VStack(alignment: .leading, spacing: 12) {
+            Text("Temporada: los partidos de los últimos \(Int(Ranking.diasTemporada)) días.").font(.footnote).foregroundStyle(Tema.tenue)
             HStack(spacing: 8) {
                 ForEach(0..<3, id: \.self) { opcion in
                     Button {

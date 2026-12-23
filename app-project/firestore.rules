@@ -55,7 +55,8 @@ service cloud.firestore {
     match /one_perfiles/{uid} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && uid == currentUID()
-        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion', 'codigo'])
+        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion', 'codigo', 'tester'])
+        && request.resource.data.get('tester', false) is bool
         // Código para que te agreguen de amigo.
         && textoEntre(request.resource.data.get('codigo', ''), 0, 8)
         && request.resource.data.get('puestos', {}) is map

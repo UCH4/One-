@@ -37,7 +37,22 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="onefutbol" android:host="amigo" />
             </intent-filter>
+            <!-- Enlaces de partidos: onefutbol://partido/ID abre ese partido -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onefutbol" android:host="partido" />
+            </intent-filter>
         </activity>
+        <!-- Comparte la imagen de la tarjeta de jugador (Skip/TarjetaAndroid.kt) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.tarjetas"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/tarjetas" />
+        </provider>
         <!-- Muestra los recordatorios agendados (Skip/RecordatoriosAndroid.kt) -->
         <receiver android:name="login.swift.ReceptorRecordatorio" android:exported="false" />
         <!-- Canal de las notificaciones del servidor: el de importancia alta (Skip/RecordatoriosAndroid.kt) -->

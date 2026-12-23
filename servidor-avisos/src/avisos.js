@@ -2,7 +2,7 @@
 // y que lo hizo quien llama (uid). Devuelve { para: [uids], titulo, texto } o null.
 // Está aparte para poder probarlo sin internet (prueba.mjs).
 
-const POSICIONES = {
+export const POSICIONES = {
   arquero: 'arquero', cierre: 'cierre', defensor: 'defensor', central: 'defensor central', lateral: 'lateral',
   lateralDerecho: 'lateral derecho', lateralIzquierdo: 'lateral izquierdo', ala: 'ala', mediocampista: 'mediocampista',
   volante: 'volante por afuera', volanteCentral: 'volante central', volanteDerecho: 'volante derecho',

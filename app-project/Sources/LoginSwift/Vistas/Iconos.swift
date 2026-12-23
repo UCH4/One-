@@ -177,3 +177,36 @@ struct Dibujo: Shape {
         return path
     }
 }
+
+/// Estrella de cinco puntas, dibujada (la misma en iPhone y Android).
+struct Estrella: Shape {
+    func path(in rect: CGRect) -> Path {
+        var camino = Path()
+        let centro = CGPoint(x: rect.midX, y: rect.midY)
+        let afuera = min(rect.width, rect.height) / 2.0
+        let adentro = afuera * 0.45
+        for i in 0..<10 {
+            let radio = i % 2 == 0 ? afuera : adentro
+            let angulo = Double(i) * Double.pi / 5.0 - Double.pi / 2.0
+            let punto = CGPoint(x: centro.x + radio * cos(angulo), y: centro.y + radio * sin(angulo))
+            if i == 0 { camino.move(to: punto) } else { camino.addLine(to: punto) }
+        }
+        camino.closeSubpath()
+        return camino
+    }
+}
+
+/// "Tester fundador": la llevan los que se sumaron durante la beta.
+struct InsigniaTester: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Estrella().fill(Tema.barra).frame(width: 12, height: 12)
+            Text("Tester fundador").font(.caption).fontWeight(.bold).foregroundStyle(Tema.barra)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 24)
+        .background(Tema.lima)
+        .clipShape(Capsule())
+        .accessibilityLabel("Tester fundador")
+    }
+}

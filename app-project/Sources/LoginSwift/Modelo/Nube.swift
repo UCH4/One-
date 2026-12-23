@@ -269,13 +269,9 @@ enum Cambio {
     // MARK: Leer
 
     // Empieza a escuchar los cambios en vivo.
-    func conectar(_ avisar: @escaping (Novedad) -> Void) {
+    func conectar(centro: Coordenada, radioKm: Int, _ avisar: @escaping (Novedad) -> Void) {
         self.avisar = avisar
-        // 86400 segundos son un día: no trae partidos más viejos.
-        let ayer: Double = Date().timeIntervalSince1970 - 86400.0
-        // Partidos. compactMap convierte cada documento y descarta los que están mal.
-        // Esta escucha también avisa si hay conexión.
-        escuchar(partidos.whereField("fecha", isGreaterThan: ayer), conConexion: true) { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }
+        escucharZona(centro: centro, radioKm: radioKm)
         // Los que organizo y en los que juego, aunque ya hayan pasado.
         escuchar(partidos.whereField("organizadorId", isEqualTo: uid), conConexion: false) { .propios("organizo", $0.compactMap { Fichas.partido($0.id, $0.datos) }) }
         escuchar(partidos.whereField("aceptados.\(uid)", isGreaterThan: ""), conConexion: false) { .propios("juego", $0.compactMap { Fichas.partido($0.id, $0.datos) }) }
@@ -396,14 +392,23 @@ enum Cambio {
     /// Lee una vez los partidos ya jugados y los perfiles, para armar el ranking.
     func traerRanking() async throws -> [Puntaje] {
         let ahora: Double = Date().timeIntervalSince1970
-        let jugados = try await partidos.whereField("fecha", isLessThan: ahora).getDocuments()
+        // La temporada: los últimos 90 días. Así la lectura no crece para siempre.
+        let inicio: Double = ahora - Ranking.diasTemporada * 86400.0
+        let jugados = try await partidos.whereField("fecha", isGreaterThan: inicio).whereField("fecha", isLessThan: ahora).getDocuments()
         let lista: [Partido] = jugados.documents.compactMap { Fichas.partido($0.documentID, $0.data()) }
-        let gente = try await perfiles.getDocuments()
-        let fichas: [FichaRanking] = gente.documents.compactMap { documento in
-            guard let perfil = Fichas.perfil(documento.documentID, documento.data()) else { return nil }
-            return FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona)
+        // Solo los perfiles de quienes jugaron, no los de toda la app.
+        var ids = Set<String>()
+        for partido in lista where !partido.cancelado {
+            ids.insert(partido.organizadorId)
+            for id in partido.aceptados.keys { ids.insert(id) }
         }
-        let marcadas = try await faltas.whereField("tipo", isEqualTo: TipoFalta.noVino.rawValue).getDocuments()
+        var fichas: [FichaRanking] = []
+        for id in ids.sorted().prefix(400) {
+            if let datos = try? await perfiles.document(id).getDocument().data(), let perfil = Fichas.perfil(id, datos) {
+                fichas.append(FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona))
+            }
+        }
+        let marcadas = try await faltas.whereField("tipo", isEqualTo: TipoFalta.noVino.rawValue).whereField("fecha", isGreaterThan: inicio).getDocuments()
         let noVinieron: Set<String> = Set(marcadas.documents.compactMap { Fichas.falta($0.data())?.id })
         return Ranking.calcular(partidos: lista, perfiles: fichas, noVinieron: noVinieron)
     }
@@ -422,6 +427,8 @@ enum Cambio {
 
     // Deja de escuchar todo, al cerrar la sesión.
     func desconectar() {
+        escuchaZona?.remove()
+        escuchaZona = nil
         for escucha in escuchas { escucha.remove() }
         for escucha in chats.values { escucha.remove() }
         for lista in torneoAbierto.values { for escucha in lista { escucha.remove() } }
@@ -435,6 +442,34 @@ enum Cambio {
     }
 
     // Abre una conexión y la guarda en la lista.
+    // Escucha de los partidos de la zona: se rehace si la persona cambia de zona.
+    private var escuchaZona: ListenerRegistration? = nil
+
+    /// Solo los partidos futuros en una franja alrededor de la zona, no los de todo el país.
+    /// La franja es de latitud (Firestore filtra por un rango por campo): al menos 50 km para cada lado.
+    func escucharZona(centro: Coordenada, radioKm: Int) {
+        escuchaZona?.remove()
+        // 86400 segundos son un día: no trae partidos más viejos.
+        let ayer: Double = Date().timeIntervalSince1970 - 86400.0
+        // Un grado de latitud son unos 111 km.
+        let grados: Double = Double(max(radioKm * 2, 50)) / 111.0
+        let consulta = partidos
+            .whereField("latitud", isGreaterThan: centro.latitud - grados)
+            .whereField("latitud", isLessThan: centro.latitud + grados)
+            .whereField("fecha", isGreaterThan: ayer)
+        // compactMap convierte cada documento y descarta los que están mal. Esta escucha también avisa si hay conexión.
+        escuchaZona = registrar(consulta, conConexion: true, { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }) {
+            self.avisar(.problema("No se pudieron cargar los datos. Cerrá la app y volvé a abrirla."))
+        }
+    }
+
+    /// Un partido suelto (por ejemplo, el de un enlace que llegó por WhatsApp), aunque sea de otra zona.
+    func traerPartido(_ id: String) async throws -> Partido? {
+        let documento = try await partidos.document(id).getDocument()
+        guard let datos = documento.data() else { return nil }
+        return Fichas.partido(id, datos)
+    }
+
     private func escuchar(_ consulta: Query, conConexion: Bool, _ convertir: @escaping ([Ficha]) -> Novedad) {
         escuchas.append(registrar(consulta, conConexion: conConexion, convertir) {
             self.avisar(.problema("No se pudieron cargar los datos. Cerrá la app y volvé a abrirla."))
@@ -512,7 +547,7 @@ enum Cambio {
                 let documento = try await perfiles.document(id).getDocument()
                 // Sigue solo si existe y se pudo convertir.
                 if let datos = documento.data(), let perfil = Fichas.perfil(id, datos) {
-                    avisar(.jugador(Jugador(id: id, nombre: perfil.nombre, puestos: perfil.puestos, zona: perfil.zona, presentacion: perfil.presentacion)))
+                    avisar(.jugador(Jugador(id: id, nombre: perfil.nombre, puestos: perfil.puestos, zona: perfil.zona, presentacion: perfil.presentacion, tester: perfil.tester)))
                 }
             } catch {
                 logger.error("No se pudo leer el perfil de un jugador: \(error)")
@@ -759,7 +794,7 @@ enum Fichas {
             // Se guarda el punto redondeado, no el exacto.
             "latitud": perfil.punto.aproximada.latitud, "longitud": perfil.punto.aproximada.longitud,
             "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion,
-            "codigo": perfil.codigo
+            "codigo": perfil.codigo, "tester": perfil.tester == true
         ]
     }
 
@@ -812,6 +847,8 @@ enum Fichas {
             appMapas: AppMapas(rawValue: texto(datos["appMapas"])) ?? .sistema,
             presentacion: texto(datos["presentacion"]),
             codigo: texto(datos["codigo"]),
+            // Solo importa si es tester; si no, queda vacío (igual que un perfil nuevo).
+            tester: (datos["tester"] as? Bool) == true ? true : nil,
             amigos: amigos(datos["amigos"])
         )
     }

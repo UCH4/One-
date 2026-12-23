@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpeta desde la que se comparte la imagen de la tarjeta de jugador -->
+<paths>
+    <cache-path name="tarjetas" path="tarjetas/" />
+</paths>

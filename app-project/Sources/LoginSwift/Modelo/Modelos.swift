@@ -331,6 +331,8 @@ struct Perfil: Codable, Hashable {
     var presentacion: String = ""
     /// Código para que te agreguen de amigo. Lo ven todos.
     var codigo: String = ""
+    /// Se sumó durante la beta: lleva la insignia de tester fundador para siempre. Opcional por los datos guardados antes.
+    var tester: Bool? = nil
     /// Amigos: id -> nombre. Opcional para poder leer los datos de prueba guardados antes de que existiera.
     /// Amigos y bloqueados se guardan aparte, en un documento que solo lee su dueño.
     var amigos: [String: String]? = nil
@@ -382,8 +384,15 @@ struct Jugador: Identifiable, Codable, Hashable {
     var puestos: [String: String]
     var zona: String
     var presentacion: String
+    var tester: Bool? = nil
 
     func puesto(_ formato: Formato) -> Posicion? { Puestos.leer(puestos, formato) }
+}
+
+/// Testers fundadores: todo el que use la app mientras dure la beta.
+enum Tester {
+    /// Al salir en las tiendas, pasa a false: los que entren después ya no reciben la insignia.
+    static let betaAbierta: Bool = true
 }
 
 /// Todo lo que la app guarda.

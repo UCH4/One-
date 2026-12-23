@@ -28,6 +28,7 @@ struct SolicitanteView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(solicitud.jugadorNombre).font(Tema.titular(36))
+                if jugador?.tester == true { InsigniaTester() }
                 if let jugador {
                     Text(jugador.zona).foregroundStyle(Tema.tenue)
                 }

@@ -8,6 +8,8 @@ struct PerfilView: View {
     // 0 es "Me uní" y 1 es "Creé".
     @State private var solapa: Int = 0
 
+    @State private var viendoTarjeta: Bool = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -15,6 +17,7 @@ struct PerfilView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tienda.perfil.nombre).font(Tema.titular(36))
+                        if tienda.perfil.tester == true { InsigniaTester() }
                         Text("\(tienda.perfil.zona), hasta \(tienda.perfil.radioKm) km")
                             .foregroundStyle(Tema.tenue)
                         // Cómo te ven los organizadores.
@@ -47,8 +50,9 @@ struct PerfilView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Configurar perfil")
                 }
-                // Mis números.
+                // Mis números y mi tarjeta para compartir.
                 EstadisticasView()
+                BotonSecundario(texto: "Ver mi tarjeta de jugador") { viendoTarjeta = true }
                 // La cancha para elegir puesto. Se guarda al tocar.
                 PuestosView(puestos: tienda.perfil.puestos) { tienda.tocarPuesto($0, $1) }
                 // Las solapas muestran cuántos hay de cada uno.
@@ -60,6 +64,7 @@ struct PerfilView: View {
         }
         .background(Tema.fondo)
         .task { await tienda.cargarReputacion(tienda.perfil.id) }
+        .sheet(isPresented: $viendoTarjeta) { MiTarjetaView() }
     }
 
     // Lista según la solapa elegida.

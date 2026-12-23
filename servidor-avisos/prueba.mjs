@@ -114,4 +114,20 @@ await t('desafío llega al otro organizador', async () => {
 });
 await t('desafío ajeno', async () => assert.equal(await aviso({ tipo: 'desafio', partidoId: 'mio', rivalId: 'suyo' }, 'beto'), null));
 
-console.log(`${bien} de 27 bien`);
+const { paginaPartido, faltantes } = await import('./src/partido.js');
+await t('faltantes descuenta aceptados y guardados', async () => {
+  const f = faltantes({ cupos: { ala: 3, arquero: 1 }, aceptados: { a: 'ala' }, reservados: { b: 'ala', c: 'arquero' } });
+  assert.deepEqual(f, [{ puesto: 'ala', libres: 1 }]);
+});
+await t('página de partido público muestra lo que falta', async () => {
+  const html = await paginaPartido('p1', { direccion: 'Cancha <b>', formato: 5, fecha: ahora + 3600, organizadorNombre: 'Ana', cupos: { ala: 2 }, aceptados: {} }, '').text();
+  assert.ok(html.includes('Faltan 2'));
+  assert.ok(html.includes('Cancha &lt;b&gt;'));
+  assert.ok(html.includes('onefutbol://partido/p1'));
+});
+await t('página de partido privado no muestra datos', async () => {
+  const html = await paginaPartido('p2', { direccion: 'Secreta', formato: 5, fecha: ahora + 3600, privado: true, cupos: { ala: 2 }, aceptados: {} }, '').text();
+  assert.ok(!html.includes('Secreta'));
+});
+
+console.log(`${bien} de 30 bien`);

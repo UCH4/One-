@@ -173,3 +173,8 @@ for nombre, cuerpo in POSTS_LABS.items():
 sacar("perfil-ucha-labs", '''<div style="position:absolute;inset:0;display:grid;place-items:center">
   <div style="position:relative;font-weight:900;font-size:620px;line-height:1;color:#17191B;letter-spacing:-20px;margin-top:-40px">U
   <i style="position:absolute;right:-70px;top:70px;width:120px;height:120px;border-radius:50%;background:#d8f34e;box-shadow:0 0 0 18px #17191B"></i></div></div>''', 1080, 1080)
+
+# Vista previa del enlace de un partido en WhatsApp (1200x630).
+sacar("enlace-partido", f'''<div style="display:flex;flex-direction:column;height:100%;justify-content:center;padding:0 30px">
+  {marca()}<h1 style="font-size:120px;margin-top:40px">¿Te sumás<br>al <span class="lima">partido?</span></h1>
+  <p class="texto" style="font-size:40px">Tocá el link, mirá qué puesto falta y pedí tu lugar.</p></div>''', 1200, 630, clase="")

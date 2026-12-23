@@ -8,6 +8,7 @@
 
 import { armarAviso } from './avisos.js';
 import { paginaInvitacion } from './invitar.js';
+import { paginaPartido } from './partido.js';
 
 export default {
   async fetch(pedido, entorno) {
@@ -19,6 +20,24 @@ export default {
     // Enlace corto para la bio de Instagram: lleva a anotarse en la beta.
     if (pedido.method === 'GET' && (camino === '/bajar' || camino === '/beta') && entorno.DESCARGA_ANDROID) {
       return Response.redirect(entorno.DESCARGA_ANDROID, 302);
+    }
+    // Enlace de un partido para compartir por WhatsApp.
+    if (pedido.method === 'GET' && camino.startsWith('/p/')) {
+      const id = decodeURIComponent(camino.slice(3));
+      if (!/^[A-Za-z0-9_-]{1,160}$/.test(id)) return new Response('No existe', { status: 404 });
+      // La página se guarda un minuto: muchas visitas al mismo link no leen la base cada vez.
+      const guardada = await caches.default.match(pedido);
+      if (guardada) return guardada;
+      try {
+        const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+        const partido = await leerDocumento(entorno.PROYECTO, acceso, `one_partidos/${id}`);
+        const respuesta = paginaPartido(id, partido, entorno.DESCARGA_ANDROID ?? '');
+        await caches.default.put(pedido, respuesta.clone());
+        return respuesta;
+      } catch (error) {
+        console.error('Falló la página del partido', error);
+        return paginaPartido(id, null, entorno.DESCARGA_ANDROID ?? '');
+      }
     }
     if (pedido.method !== 'POST' || new URL(pedido.url).pathname !== '/avisar') {
       return new Response('No existe', { status: 404 });

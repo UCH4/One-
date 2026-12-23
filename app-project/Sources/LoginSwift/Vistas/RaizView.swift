@@ -96,6 +96,10 @@ struct RaizView: View {
         }
         // Llegó un enlace de invitación: agrega a ese amigo.
         .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
+        // Llegó el enlace de un partido: lo abre.
+        .task(id: tienda.partidoPendiente) {
+            if let id = await tienda.usarPartidoPendiente() { camino.append(Ruta.detalle(id)) }
+        }
         .alert("Amigos", isPresented: Binding(get: { !tienda.resultadoEnlace.isEmpty }, set: { if !$0 { tienda.resultadoEnlace = "" } })) {
             Button("OK") { tienda.resultadoEnlace = "" }
         } message: {

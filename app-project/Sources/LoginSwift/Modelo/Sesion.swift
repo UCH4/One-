@@ -33,9 +33,15 @@ import FirebaseAuth
     private var nube: Nube? = nil
     // Código de un enlace de invitación que llegó antes de entrar a la cuenta.
     private var codigoPendiente: String = ""
+    private var partidoPendiente: String = ""
 
     /// Guarda el código del enlace; se agrega a ese amigo apenas la persona está adentro.
     func recibirEnlace(_ enlace: String) {
+        // Enlace de un partido: se abre apenas la persona está adentro.
+        if let id = Tienda.partidoDeEnlace(enlace) {
+            if let tienda, estado == .dentro { tienda.partidoPendiente = id } else { partidoPendiente = id }
+            return
+        }
         guard let codigo = Tienda.codigoDeEnlace(enlace) else { return }
         if let tienda, estado == .dentro {
             tienda.codigoPendiente = codigo
@@ -108,6 +114,8 @@ import FirebaseAuth
         let nueva = Tienda(nube: nube, perfil: perfil)
         nueva.codigoPendiente = codigoPendiente
         codigoPendiente = ""
+        nueva.partidoPendiente = partidoPendiente
+        partidoPendiente = ""
         tienda = nueva
         estado = .dentro
     }

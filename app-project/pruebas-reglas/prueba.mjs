@@ -19,6 +19,8 @@ const daniDb = db('dani'); const dani = () => daniDb;
 const perfil = { nombre: 'Ana', puestos: { '5': 'ala' }, zona: 'Palermo', latitud: -34.58, longitud: -58.43, radioKm: 5, appMapas: 'sistema', presentacion: '' };
 await t('perfil propio', si(setDoc(doc(ana, 'one_perfiles/ana'), perfil)));
 await t('perfil con código', si(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, codigo: 'K7P2QX' })));
+await t('perfil de tester', si(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, codigo: 'K7P2QX', tester: true })));
+await t('tester que no es sí o no', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, tester: 'sí' })));
 await t('código muy largo', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, codigo: 'ABCDEFGHIJ' })));
 await t('perfil ajeno', no(setDoc(doc(ana, 'one_perfiles/beto'), perfil)));
 await t('amigos ya no van en el perfil', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, amigos: ['beto'] })));

@@ -86,7 +86,12 @@ import Observation
         self.datos = Datos(perfil: perfil, partidos: [], solicitudes: [], mensajes: [], jugadores: [])
         self.filtros = Filtros()
         // Escucha las novedades. weak self evita que los objetos queden en memoria para siempre.
-        nube.conectar { [weak self] novedad in self?.recibir(novedad) }
+        nube.conectar(centro: perfil.punto, radioKm: perfil.radioKm) { [weak self] novedad in self?.recibir(novedad) }
+        // Durante la beta, cada cuenta queda marcada como tester fundador.
+        if Tester.betaAbierta && perfil.tester != true {
+            datos.perfil.tester = true
+            nube.enviar(.perfil(datos.perfil))
+        }
         // Avisos push de este teléfono (por ahora, solo Android).
         Task { @MainActor in await nube.registrarNotificaciones() }
         // Los perfiles de antes no tienen código de amigo: se les crea uno.
@@ -215,7 +220,41 @@ import Observation
 
     // first(where:) devuelve el primero que cumple, o nil.
     func partido(_ id: String) -> Partido? {
-        datos.partidos.first(where: { $0.id == id })
+        datos.partidos.first(where: { $0.id == id }) ?? sueltos.first(where: { $0.id == id })
+    }
+
+    // Partidos abiertos desde un enlace que no están en la zona que se escucha.
+    private(set) var sueltos: [Partido] = []
+    // Partido de un enlace que llegó (por WhatsApp); RaizView lo abre.
+    var partidoPendiente: String = ""
+
+    static let paginaPartido = "https://one-avisos.almacena-gemini.workers.dev/p/"
+
+    /// "https://.../p/ID" o "onefutbol://partido/ID" -> ID.
+    static func partidoDeEnlace(_ enlace: String) -> String? {
+        let partes = enlace.split(separator: "/").map { String($0) }
+        guard let i = partes.lastIndex(where: { $0 == "p" || $0 == "partido" }), i + 1 < partes.count else { return nil }
+        let id = partes[i + 1].split(separator: "?").first.map { String($0) } ?? ""
+        // Solo letras sin acentos, números, guiones: así es un id de Firestore o un UUID.
+        let permitidos = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+        guard !id.isEmpty, id.count <= 160 else { return nil }
+        for letra in id where !permitidos.contains(letra) { return nil }
+        return id
+    }
+
+    /// Trae el partido del enlace si no lo tengo. Devuelve su id si se puede abrir.
+    func usarPartidoPendiente() async -> String? {
+        let id = partidoPendiente
+        guard !id.isEmpty else { return nil }
+        partidoPendiente = ""
+        if partido(id) == nil, let nube {
+            guard let traido = try? await nube.traerPartido(id) else {
+                aviso = "No pudimos abrir ese partido. Puede ser privado o que lo hayan borrado."
+                return nil
+            }
+            sueltos.append(traido)
+        }
+        return partido(id) == nil ? nil : id
     }
 
     func solicitud(_ id: String) -> Solicitud? {
@@ -437,6 +476,8 @@ import Observation
         }
         // Si cambió de zona, el mapa vuelve a la nueva.
         if nuevo.punto != perfil.punto { filtros.lugar = nil }
+        // Otra zona u otro radio: escucha los partidos de la zona nueva.
+        if nuevo.punto != perfil.punto || nuevo.radioKm != perfil.radioKm { nube?.escucharZona(centro: nuevo.punto, radioKm: nuevo.radioKm) }
         // Cambia los datos primero, para que se vea al instante...
         datos.perfil = nuevo
         // ...y después los guarda.
@@ -1007,11 +1048,12 @@ import Observation
 
     /// Texto para compartir un partido por WhatsApp.
     func textoParaCompartir(_ partido: Partido) -> String {
-        var texto = "⚽ \(titulo(partido)) para \(partido.formato.nombre)"
-        texto += "\n📍 \(partido.direccion)\(partido.zona.isEmpty ? "" : ", \(partido.zona)")"
-        texto += "\n🗓 \(Fechas.dia(partido.fecha)) a las \(Fechas.hora(partido.fecha))"
-        if partido.precio > 0 { texto += "\n💵 $\(partido.precio) por jugador" }
-        texto += "\nBuscalo en el mapa de One y pedí tu lugar. Mi código de amigo: \(perfil.codigo)"
+        var texto = "\(titulo(partido)) para \(partido.formato.nombre)"
+        texto += "\n\(partido.direccion)\(partido.zona.isEmpty ? "" : ", \(partido.zona)")"
+        texto += "\n\(Fechas.dia(partido.fecha)) a las \(Fechas.hora(partido.fecha))"
+        if partido.precio > 0 { texto += " · $\(partido.precio) por jugador" }
+        // El enlace abre One en este partido; si no la tienen, lleva a bajarla.
+        texto += "\n\nSumate desde One: \(Tienda.paginaPartido)\(partido.id)"
         return texto
     }
 

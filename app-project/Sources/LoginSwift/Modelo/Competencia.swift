@@ -168,6 +168,8 @@ struct FichaRanking: Hashable {
 }
 
 enum Ranking {
+    /// El ranking cuenta la temporada: los partidos de los últimos 90 días.
+    static let diasTemporada: Double = 90.0
     /// Cada partido ya jugado y no cancelado suma uno al organizador y a cada aceptado.
     /// noVinieron: "partido_jugador" de quienes el organizador marcó que faltaron. Esos no suman.
     static func calcular(partidos: [Partido], perfiles: [FichaRanking], noVinieron: Set<String>, ahora: Date = Date()) -> [Puntaje] {

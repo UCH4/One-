@@ -530,4 +530,11 @@ import Foundation
         // Si todavía tiene la 13 instalada, no ve lo de la 14.
         #expect(Novedades.desde(12, hasta: 13).isEmpty)
     }
+
+    @Test func elEnlaceDePartidoTraeElId() {
+        #expect(Tienda.partidoDeEnlace("https://one-avisos.almacena-gemini.workers.dev/p/abc-123") == "abc-123")
+        #expect(Tienda.partidoDeEnlace("onefutbol://partido/abc_123") == "abc_123")
+        #expect(Tienda.partidoDeEnlace("onefutbol://amigo/K7P2QX") == nil)
+        #expect(Tienda.partidoDeEnlace("https://x.dev/p/ma%20lo") == nil)
+    }
 }
