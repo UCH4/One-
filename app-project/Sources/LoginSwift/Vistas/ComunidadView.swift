@@ -252,39 +252,3 @@ struct PasoBienvenida: Hashable {
 }
 
 /// Tres pasos para entender la app, la primera vez.
-struct BienvenidaView: View {
-    let cerrar: () -> Void
-    @State private var paso: Int = 0
-
-    private let pasos: [PasoBienvenida] = [
-        PasoBienvenida(icono: "map.fill", titulo: "Encontrá partidos cerca", texto: "En el Mapa ves los partidos a los que les falta gente. Tocá uno y pedí tu lugar en el puesto que juegues."),
-        PasoBienvenida(icono: "plus.circle.fill", titulo: "¿Te falta uno? Publicalo", texto: "En Crear armás tu partido con los puestos que buscás. Te llegan los pedidos y elegís a quién sumar."),
-        PasoBienvenida(icono: Icono.trofeo, titulo: "Torneos, ranking y amigos", texto: "Armá ligas con tus amigos, sumá partidos en el ranking y cumplí: bajarte a último momento baja tu reputación.")
-    ]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Spacer()
-            Icono(nombre: pasos[paso].icono, tamano: 56.0, color: Tema.lima)
-            Text(pasos[paso].titulo).font(Tema.titular(34))
-            Text(pasos[paso].texto).foregroundStyle(Tema.tenue)
-            Spacer()
-            // Puntitos del paso.
-            HStack(spacing: 8) {
-                ForEach(0..<pasos.count, id: \.self) { i in
-                    Circle().fill(i == paso ? Tema.lima : Tema.panel).frame(width: 8, height: 8)
-                }
-            }
-            BotonPrincipal(texto: paso < pasos.count - 1 ? "Siguiente" : "Empezar") {
-                if paso < pasos.count - 1 { paso += 1 } else { cerrar() }
-            }
-            if paso < pasos.count - 1 {
-                BotonSecundario(texto: "Saltear") { cerrar() }
-            }
-        }
-        .foregroundStyle(Color.white)
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
-    }
-}

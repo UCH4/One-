@@ -231,6 +231,10 @@ struct AjustesView: View {
                 .listRowBackground(Tema.panel)
             }
             // Qué versión está instalada: sirve para saber si ya llegó la última.
+            Section("Ayuda") {
+                Button("Cómo usar One: la guía") { tienda.mostrarBienvenida = true }
+                    .foregroundStyle(Tema.lima)
+            }
             Section {
                 Text("One \(AjustesView.version)").font(.footnote).foregroundStyle(Tema.tenue)
             }

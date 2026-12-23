@@ -308,7 +308,7 @@ struct ResultadoPartidoView: View {
             Text(r.comentario).font(.footnote).foregroundStyle(Tema.tenue)
         }
         HStack(spacing: 6) {
-            Image(systemName: cargado.validado ? "checkmark.circle.fill" : "clock").foregroundStyle(cargado.validado ? Tema.lima : Tema.tenue)
+            Image(systemName: cargado.validado ? "checkmark.circle.fill" : "info.circle.fill").foregroundStyle(cargado.validado ? Tema.lima : Tema.tenue)
             Text(cargado.validado ? "Validado por los que jugaron" : "Falta que lo validen \(Resultado.validacionesNecesarias) de los que jugaron")
                 .font(.footnote)
             if cargado.enContra > 0 {
