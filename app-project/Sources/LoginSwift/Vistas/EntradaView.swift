@@ -164,11 +164,17 @@ struct PrimerPerfilView: View {
                     .enCampo()
                 }
                 .buttonStyle(.plain)
+                // Las reglas de convivencia, que piden las tiendas antes de dejar publicar.
+                Text("Al empezar aceptás las reglas de One: nada de insultos, acoso, discriminación ni contenido ofensivo. Podés reportar o bloquear a cualquiera, y revisamos los reportes en menos de 24 horas. Quien no cumple pierde la cuenta.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
                 MensajeSesion()
                 // Revisa que no falte nada y guarda.
                 BotonPrincipal(texto: "Empezar") {
                     if nombre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         sesion.mensaje = "Escribí tu nombre o apodo."
+                    } else if Moderacion.ofensivo(nombre) {
+                        sesion.mensaje = Moderacion.aviso
                     } else if lugar == nil {
                         sesion.mensaje = "Elegí por dónde jugás, así te mostramos partidos cerca."
                     } else {

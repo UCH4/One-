@@ -172,8 +172,9 @@ struct ChatView: View {
             if mio { Spacer(minLength: 48) }
             VStack(alignment: .leading, spacing: 3) {
                 // El nombre solo hace falta en los ajenos.
+                // Tocar el nombre deja reportar o bloquear.
                 if !mio {
-                    Text(mensaje.autorNombre).font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
+                    MenuModeracion(usuarioId: mensaje.autorId, nombre: mensaje.autorNombre, contexto: "chat:\(partidoId)", etiqueta: mensaje.autorNombre)
                 }
                 Text(mensaje.texto).foregroundStyle(mio ? Tema.barra : Color.white)
             }

@@ -1,5 +1,5 @@
 // Pruebas de firestore.rules contra el emulador local. Nunca tocan los datos reales.
-// Uso: npm test (levanta el emulador, corre esto y lo apaga).
+// Uso: con el emulador de Firestore andando (firebase emulators:start --only firestore), npm test.
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, deleteField, collection, writeBatch } from 'firebase/firestore';
@@ -18,9 +18,26 @@ const ahora = Date.now() / 1000;
 const perfil = { nombre: 'Ana', puestos: { '5': 'ala' }, zona: 'Palermo', latitud: -34.58, longitud: -58.43, radioKm: 5, appMapas: 'sistema', presentacion: '' };
 await t('perfil propio', si(setDoc(doc(ana, 'one_perfiles/ana'), perfil)));
 await t('perfil ajeno', no(setDoc(doc(ana, 'one_perfiles/beto'), perfil)));
-await t('perfil con amigos', si(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, amigos: ['beto', 'caro'] })));
-await t('amigos no lista', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, amigos: 'beto' })));
-await t('demasiados amigos', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, amigos: Array.from({ length: 301 }, (_, i) => 'u' + i) })));
+await t('amigos ya no van en el perfil', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, amigos: ['beto'] })));
+
+// --- Lo privado: amigos y bloqueados, solo para su dueño.
+await t('privado propio', si(setDoc(doc(ana, 'one_privados/ana'), { amigos: ['beto'], bloqueados: {} })));
+await t('leer mi privado', si(getDoc(doc(ana, 'one_privados/ana'))));
+await t('leer privado ajeno', no(getDoc(doc(beto, 'one_privados/ana'))));
+await t('escribir privado ajeno', no(setDoc(doc(beto, 'one_privados/ana'), { amigos: [], bloqueados: {} })));
+await t('amigos no lista', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: 'beto', bloqueados: {} })));
+await t('demasiados amigos', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: Array.from({ length: 301 }, (_, i) => 'u' + i), bloqueados: {} })));
+await t('bloqueados no mapa', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: ['caro'] })));
+await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: {}, mail: 'x' })));
+
+// --- Reportes: se crean, nadie los lee desde la app.
+const reporte = { autorId: 'beto', reportadoId: 'caro', reportadoNombre: 'Caro', motivo: 'insultos', detalle: '', contexto: 'chat:p', fecha: ahora };
+await t('reportar', si(setDoc(doc(beto, 'one_reportes/r1'), reporte)));
+await t('reportar a nombre de otro', no(setDoc(doc(ana, 'one_reportes/r2'), reporte)));
+await t('reportarse a uno mismo', no(setDoc(doc(caro, 'one_reportes/r3'), { ...reporte, autorId: 'caro' })));
+await t('motivo inventado', no(setDoc(doc(beto, 'one_reportes/r4'), { ...reporte, motivo: 'spam' })));
+await t('leer reportes', no(getDoc(doc(beto, 'one_reportes/r1'))));
+await t('borrar reporte', no(deleteDoc(doc(beto, 'one_reportes/r1'))));
 await t('campo extra', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, email: 'a@b.c' })));
 await t('perfil sin cuenta', no(getDoc(doc(nadie, 'one_perfiles/ana'))));
 await t('leer perfiles', si(getDocs(collection(beto, 'one_perfiles'))));
@@ -34,6 +51,9 @@ await t('anotar sin pedido', no(updateDoc(doc(ana, 'one_partidos/p'), { 'aceptad
 await t('pedir lugar', si(setDoc(doc(beto, 'one_solicitudes/p_beto'), { partidoId: 'p', organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: 'ala', estado: 'pendiente' })));
 const b = writeBatch(ana); b.update(doc(ana, 'one_solicitudes/p_beto'), { estado: 'aceptada' }); b.update(doc(ana, 'one_partidos/p'), { 'aceptados.beto': 'ala' });
 await t('aceptar', si(b.commit()));
+// Ana bloquea a Caro: Caro ya no puede pedirle lugar.
+await setDoc(doc(ana, 'one_privados/ana'), { amigos: ['beto'], bloqueados: { caro: 'Caro' } });
+await t('bloqueado no pide lugar', no(setDoc(doc(caro, 'one_solicitudes/p_caro'), { partidoId: 'p', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: 'ala', estado: 'pendiente' })));
 await t('vieja cerrada', no(getDocs(collection(ana, 'Jugadores'))));
 
 // --- Torneos
@@ -44,6 +64,10 @@ await t('torneo jugando de entrada', no(setDoc(doc(ana, 'one_torneos/x'), { ...t
 await t('torneo de 20 equipos', no(setDoc(doc(ana, 'one_torneos/x'), { ...torneo, maxEquipos: 20 })));
 await t('torneo viejo', no(setDoc(doc(ana, 'one_torneos/x'), { ...torneo, fecha: 1 })));
 await t('leer torneo sin cuenta', no(getDoc(doc(nadie, 'one_torneos/t'))));
+await t('bloqueado no se anota', no(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: '' })));
+// Al desbloquearla, vuelve a poder.
+await setDoc(doc(ana, 'one_privados/ana'), { amigos: ['beto'], bloqueados: {} });
+await t('desbloqueada pide lugar', si(setDoc(doc(caro, 'one_solicitudes/p_caro'), { partidoId: 'p', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: 'ala', estado: 'pendiente' })));
 
 // Equipo: se crea junto con el capitán anotado.
 const eq = (yo, nombre) => { const l = writeBatch(yo.db); l.set(doc(yo.db, `one_torneos/t/equipos/${yo.id}`), { nombre }); l.set(doc(yo.db, `one_torneos/t/inscriptos/${yo.id}`), { nombre: yo.id, equipo: yo.id }); return l.commit(); };

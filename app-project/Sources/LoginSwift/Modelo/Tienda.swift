@@ -162,7 +162,7 @@ import Observation
 
     // Pedidos de un partido en un estado, como los pendientes.
     func solicitudes(_ partidoId: String, estado: EstadoSolicitud) -> [Solicitud] {
-        datos.solicitudes.filter { $0.partidoId == partidoId && $0.estado == estado }
+        datos.solicitudes.filter { $0.partidoId == partidoId && $0.estado == estado && !(estado == .pendiente && bloqueado($0.jugadorId)) }
     }
 
     // Cuántos lugares quedan en un puesto.
@@ -226,7 +226,7 @@ import Observation
     // Pedidos que tengo que responder.
     var pedidosPorResponder: [Solicitud] {
         let mios = creados.map { $0.id }
-        return datos.solicitudes.filter { mios.contains($0.partidoId) && $0.estado == .pendiente }
+        return datos.solicitudes.filter { mios.contains($0.partidoId) && $0.estado == .pendiente && !bloqueado($0.jugadorId) }
     }
 
     // Respuestas que me dieron a mí.
@@ -236,7 +236,8 @@ import Observation
 
     // Mensajes de un partido, del más viejo al más nuevo.
     func mensajes(_ partidoId: String) -> [Mensaje] {
-        datos.mensajes.filter { $0.partidoId == partidoId }.sorted { $0.fecha < $1.fecha }
+        // Los de gente bloqueada no se muestran.
+        datos.mensajes.filter { $0.partidoId == partidoId && !bloqueado($0.autorId) }.sorted { $0.fecha < $1.fecha }
     }
 
     // Kilómetros hasta un partido.
@@ -275,6 +276,8 @@ import Observation
         ordenar(datos.partidos.filter { partido in
             // && es "y": se tienen que cumplir todas. La primera: no es mío.
             !esMio(partido)
+                // No lo organiza alguien que bloqueé.
+                && !bloqueado(partido.organizadorId)
                 && !partido.cancelado
                 // No pedí lugar todavía.
                 && miSolicitud(partido.id) == nil
@@ -340,6 +343,11 @@ import Observation
     }
 
     func guardarPerfil(_ nuevo: Perfil) {
+        // Nombre y presentación los ven todos: pasan por el filtro.
+        if Moderacion.ofensivo(nuevo.nombre + " " + nuevo.presentacion) {
+            aviso = Moderacion.aviso
+            return
+        }
         // Si cambió de zona, el mapa vuelve a la nueva.
         if nuevo.punto != perfil.punto { filtros.lugar = nil }
         // Cambia los datos primero, para que se vea al instante...
@@ -355,8 +363,13 @@ import Observation
     }
 
     // Crea un partido y lo publica.
-    func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo]) {
-        guard puedeCambiar() else { return }
+    /// Devuelve false si no se pudo publicar.
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo]) -> Bool {
+        guard puedeCambiar() else { return false }
+        if Moderacion.ofensivo(direccion) {
+            aviso = Moderacion.aviso
+            return false
+        }
         let partido = Partido(
             // UUID genera un código único.
             id: UUID().uuidString, formato: formato, direccion: direccion, zona: zona, lugar: lugar,
@@ -366,6 +379,7 @@ import Observation
         )
         datos.partidos.append(partido)
         guardar(.partido(partido))
+        return true
     }
 
     // Cancela un partido, solo si es mío.
@@ -427,6 +441,10 @@ import Observation
         let limpio = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
         // No manda mensajes vacíos ni a chats ajenos.
         guard !limpio.isEmpty, let partido = partido(partidoId), puedeChatear(partido) else { return }
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return
+        }
         let mensaje = Mensaje(id: UUID().uuidString, partidoId: partidoId, autorId: perfil.id, autorNombre: perfil.nombre, texto: limpio, fecha: Date())
         datos.mensajes.append(mensaje)
         guardar(.mensaje(mensaje))
@@ -444,7 +462,7 @@ import Observation
 
     func esAmigo(_ id: String) -> Bool { (perfil.amigos ?? []).contains(id) }
 
-    /// Agrega o saca a alguien de mis amigos. Se guarda en mi perfil: solo yo veo mi lista.
+    /// Agrega o saca a alguien de mis amigos. Se guarda aparte del perfil: solo yo veo mi lista.
     func alternarAmigo(_ id: String) {
         guard puedeCambiar(), id != perfil.id else { return }
         var lista = perfil.amigos ?? []
@@ -457,6 +475,48 @@ import Observation
         }
         datos.perfil.amigos = lista
         guardar(.perfil(datos.perfil))
+    }
+
+    // MARK: Bloquear y reportar
+
+    func bloqueado(_ id: String) -> Bool { perfil.bloqueados?[id] != nil }
+
+    /// Gente bloqueada, por nombre.
+    var bloqueados: [Bloqueado] {
+        (perfil.bloqueados ?? [:]).map { Bloqueado(id: $0.key, nombre: $0.value) }.sorted { $0.nombre < $1.nombre }
+    }
+
+    /// Deja de ver sus partidos, torneos, mensajes y pedidos, y no puede pedirte lugar.
+    func bloquear(_ id: String, nombre: String) {
+        guard puedeCambiar(), id != perfil.id else { return }
+        var lista = perfil.bloqueados ?? [:]
+        // Las reglas aceptan hasta 300.
+        guard lista.count < 300 else { return }
+        lista[id] = String(nombre.prefix(40))
+        datos.perfil.bloqueados = lista
+        // Si era amigo, deja de serlo.
+        datos.perfil.amigos = (perfil.amigos ?? []).filter { $0 != id }
+        guardar(.perfil(datos.perfil))
+    }
+
+    func desbloquear(_ id: String) {
+        guard puedeCambiar() else { return }
+        var lista = perfil.bloqueados ?? [:]
+        lista[id] = nil
+        datos.perfil.bloqueados = lista.isEmpty ? nil : lista
+        guardar(.perfil(datos.perfil))
+    }
+
+    /// Manda un reporte. Lo revisa quien administra la app.
+    func reportar(_ id: String, nombre: String, motivo: MotivoReporte, detalle: String, contexto: String) {
+        guard puedeCambiar(), id != perfil.id else { return }
+        let reporte = Reporte(
+            id: UUID().uuidString, autorId: perfil.id, reportadoId: id, reportadoNombre: String(nombre.prefix(40)),
+            motivo: motivo, detalle: String(detalle.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)),
+            contexto: String(contexto.prefix(128)), fecha: Date()
+        )
+        // Sin cuenta no hay a quién mandarlo.
+        if let nube { nube.enviar(.reporte(reporte)) }
     }
 
     // MARK: Ranking
@@ -489,7 +549,7 @@ import Observation
             case 2: pasaAlcance = fila.id == perfil.id || esAmigo(fila.id)
             default: pasaAlcance = true
             }
-            return pasaAlcance && (posicion == nil || fila.posicion == posicion)
+            return pasaAlcance && !bloqueado(fila.id) && (posicion == nil || fila.posicion == posicion)
         }
     }
 
@@ -499,7 +559,7 @@ import Observation
 
     /// Los cancelados solo los ve quien los organizó. Primero los que vienen.
     var torneosVisibles: [Torneo] {
-        torneos.filter { $0.estado != .cancelado || $0.organizadorId == perfil.id }.sorted { $0.fecha < $1.fecha }
+        torneos.filter { ($0.estado != .cancelado || $0.organizadorId == perfil.id) && !bloqueado($0.organizadorId) }.sorted { $0.fecha < $1.fecha }
     }
 
     func esOrganizador(_ torneo: Torneo) -> Bool { torneo.organizadorId == perfil.id }
@@ -539,13 +599,18 @@ import Observation
     func abrirTorneo(_ id: String) { nube?.seguirTorneo(id) }
     func cerrarTorneo(_ id: String) { nube?.dejarTorneo(id) }
 
-    func crearTorneo(nombre: String, formato: Formato, maxEquipos: Int, zona: String, lugar: Coordenada, fecha: Date) {
-        guard puedeCambiar() else { return }
+    @discardableResult func crearTorneo(nombre: String, formato: Formato, maxEquipos: Int, zona: String, lugar: Coordenada, fecha: Date) -> Bool {
+        guard puedeCambiar() else { return false }
         let limpio = String(nombre.trimmingCharacters(in: .whitespaces).prefix(40))
-        guard !limpio.isEmpty else { return }
+        guard !limpio.isEmpty else { return false }
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return false
+        }
         let torneo = Torneo(id: UUID().uuidString, nombre: limpio, formato: formato, zona: String(zona.prefix(60)), lugar: lugar, fecha: fecha, organizadorId: perfil.id, organizadorNombre: perfil.nombre, maxEquipos: min(8, max(3, maxEquipos)))
         torneos.append(torneo)
         guardar(.torneo(torneo))
+        return true
     }
 
     /// Anota un equipo nuevo con su capitán. El equipo usa el id del capitán.
@@ -557,6 +622,10 @@ import Observation
         }
         let limpio = String(nombre.trimmingCharacters(in: .whitespaces).prefix(30))
         guard !limpio.isEmpty else { return }
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return
+        }
         let equipo = Equipo(id: perfil.id, torneoId: torneoId, nombre: limpio)
         let yo = Inscripto(id: perfil.id, torneoId: torneoId, nombre: perfil.nombre, equipo: perfil.id)
         equiposPorTorneo[torneoId] = (equiposPorTorneo[torneoId] ?? []) + [equipo]

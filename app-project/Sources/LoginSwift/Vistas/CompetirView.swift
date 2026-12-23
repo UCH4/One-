@@ -87,6 +87,7 @@ struct CrearTorneoView: View {
     private var pendiente: String? {
         if tienda.sinConexion { return "Necesitás internet para armar un torneo." }
         if nombre.trimmingCharacters(in: .whitespaces).isEmpty { return "Ponele un nombre." }
+        if Moderacion.ofensivo(nombre) { return Moderacion.aviso }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         return nil
     }
@@ -149,8 +150,9 @@ struct CrearTorneoView: View {
                     Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
                 }
                 BotonPrincipal(texto: "Abrir inscripción", activo: pendiente == nil) {
-                    tienda.crearTorneo(nombre: nombre, formato: formato, maxEquipos: maxEquipos, zona: zona, lugar: lugar?.punto ?? tienda.perfil.punto, fecha: fecha)
-                    dismiss()
+                    if tienda.crearTorneo(nombre: nombre, formato: formato, maxEquipos: maxEquipos, zona: zona, lugar: lugar?.punto ?? tienda.perfil.punto, fecha: fecha) {
+                        dismiss()
+                    }
                 }
             }
             .foregroundStyle(Color.white)
@@ -209,6 +211,7 @@ struct TorneoView: View {
                 Text("Desde \(Fechas.dia(torneo.fecha)) \(Fechas.hora(torneo.fecha)). Organiza \(tienda.esOrganizador(torneo) ? "vos" : torneo.organizadorNombre).")
                     .foregroundStyle(Tema.tenue)
                 Text(torneo.estado.nombre).fontWeight(.semibold).foregroundStyle(torneo.estado == .cancelado ? Tema.aviso : Tema.lima)
+                MenuModeracion(usuarioId: torneo.organizadorId, nombre: torneo.organizadorNombre, contexto: "torneo:\(torneo.id)", etiqueta: "Reportar o bloquear al organizador")
             }
             switch torneo.estado {
             case .inscripcion: inscripcion(torneo)
@@ -271,6 +274,8 @@ struct TorneoView: View {
                 Text(equipo.nombre).font(.headline)
                 Spacer()
                 Text("\(jugadores.count) de \(tienda.cupoEquipo(torneo))").font(.footnote).foregroundStyle(Tema.tenue)
+                // Para reportar el nombre del equipo: responde su capitán.
+                MenuModeracion(usuarioId: equipo.id, nombre: jugadores.first(where: { $0.id == equipo.id })?.nombre ?? equipo.nombre, contexto: "torneo:\(torneo.id)")
             }
             Text(jugadores.map { $0.id == equipo.id ? "\($0.nombre) (capitán)" : $0.nombre }.joined(separator: ", "))
                 .font(.subheadline)
@@ -315,7 +320,10 @@ struct TorneoView: View {
             TextField("Nombre del equipo", text: $nombreEquipo, prompt: Text("Nombre del equipo").foregroundStyle(Tema.tenue))
                 .textFieldStyle(.plain)
                 .enCampo()
-            BotonPrincipal(texto: "Anotar", activo: !nombreEquipo.trimmingCharacters(in: .whitespaces).isEmpty) {
+            if Moderacion.ofensivo(nombreEquipo) {
+                Text(Moderacion.aviso).font(.footnote).foregroundStyle(Tema.aviso)
+            }
+            BotonPrincipal(texto: "Anotar", activo: !nombreEquipo.trimmingCharacters(in: .whitespaces).isEmpty && !Moderacion.ofensivo(nombreEquipo)) {
                 tienda.anotarEquipo(torneoId, nombre: nombreEquipo)
                 anotandoEquipo = false
             }

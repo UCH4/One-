@@ -281,8 +281,36 @@ import Foundation
         torneo.estado = EstadoTorneo.jugando
         let vuelta = Fichas.torneo("t", Fichas.datos(torneo))
         #expect(vuelta == torneo)
+        // Amigos y bloqueados van en el documento privado, no en el perfil.
         var perfil = DatosDePrueba.crear().perfil
         perfil.amigos = ["beto"]
-        #expect(Fichas.perfil("yo", Fichas.datos(perfil))?.amigos == ["beto"])
+        perfil.bloqueados = ["caro": "Caro"]
+        #expect(Fichas.datos(perfil)["amigos"] == nil)
+        let leido = Fichas.conPrivado(Fichas.privado(perfil), perfil)
+        #expect(leido.amigos == ["beto"])
+        #expect(leido.bloqueados == ["caro": "Caro"])
+    }
+
+    @Test func elFiltroFrenaInsultosYNoPalabrasComunes() throws {
+        #expect(Moderacion.ofensivo("Sos un pelotudo"))
+        #expect(Moderacion.ofensivo("PUTOS"))
+        #expect(Moderacion.ofensivo("hijo de puta"))
+        #expect(Moderacion.ofensivo("p3l0tudo"))
+        #expect(!Moderacion.ofensivo("La computadora de la cancha"))
+        #expect(!Moderacion.ofensivo("Disputa del título"))
+        #expect(!Moderacion.ofensivo("Cancha Los Pumas"))
+        #expect(!Moderacion.ofensivo(""))
+    }
+
+    @Test func bloquearOcultaSusPartidos() throws {
+        let t = tienda()
+        t.filtros = Filtros()
+        let partido = try #require(t.disponibles().first)
+        t.bloquear(partido.organizadorId, nombre: partido.organizadorNombre)
+        #expect(t.bloqueado(partido.organizadorId))
+        #expect(!t.disponibles().contains(where: { $0.organizadorId == partido.organizadorId }))
+        #expect(t.bloqueados.map { $0.nombre } == [partido.organizadorNombre])
+        t.desbloquear(partido.organizadorId)
+        #expect(t.disponibles().contains(where: { $0.id == partido.id }))
     }
 }

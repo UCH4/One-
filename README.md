@@ -34,6 +34,8 @@
 
 ¿Te falta gente a vos? Publicás el partido con los puestos que buscás y te llegan los pedidos.
 
+En la pestaña **Torneos** se arma una liga todos contra todos de 3 a 8 equipos, con fixture y tabla automáticos, y hay un **ranking** de partidos jugados: general, por municipio y entre amigos.
+
 | Perfil | Mapa | Partido |
 |:---:|:---:|:---:|
 | <img src="docs/capturas/perfil.jpg" width="240" alt="Perfil con una cancha para elegir el puesto"> | <img src="docs/capturas/mapa.jpg" width="240" alt="Mapa de Buenos Aires con la hora de cada partido"> | <img src="docs/capturas/partido.jpg" width="240" alt="Detalle de un partido, con mapa, fecha y lugares"> |
@@ -160,14 +162,29 @@ La app muestra lo último que se cargó: tus partidos creados, a los que te unis
 - Podés borrar tu cuenta y tus datos desde la configuración del perfil.
 - Del perfil se guarda un punto redondeado a 1 km aproximadamente, nunca tu dirección.
 - El chat de un partido lo leen solo quien organiza y los jugadores aceptados.
+- Tus amigos y la gente que bloqueaste están en un documento que solo podés leer vos.
 - Los permisos se controlan en el servidor, en [`firestore.rules`](app-project/firestore.rules), y no solo en la app.
+
+### Convivencia
+
+- Desde un partido, un pedido, un torneo o el nombre de alguien en el chat podés **reportar** o **bloquear**.
+- Si bloqueás a alguien, dejás de ver sus partidos, torneos, mensajes y pedidos, y el servidor no lo deja pedirte lugar ni anotarse en tus torneos. No se le avisa.
+- Los reportes los ve solo quien administra la app, desde la consola de Firebase.
+- Nombres, canchas, torneos, equipos y mensajes pasan por un filtro de insultos ([`Moderacion.swift`](app-project/Sources/LoginSwift/Modelo/Moderacion.swift)).
 
 ### Tests
 
-Prueban los filtros, los cupos, los pedidos y los enlaces de mapas, en Swift y también en el código traducido a Kotlin. Se corren desde `app-project`:
+Prueban los filtros, los cupos, los pedidos, los torneos, el ranking y los enlaces de mapas, en Swift y también en el código traducido a Kotlin. Se corren desde `app-project`:
 
 ```bash
 swift test
+```
+
+Las reglas de Firebase tienen sus propias pruebas en [`pruebas-reglas`](app-project/pruebas-reglas), contra el emulador local:
+
+```bash
+firebase emulators:start --only firestore --project demo-reglas   # en otra terminal
+cd pruebas-reglas && npm install && npm test
 ```
 
 Los detalles para desarrollar y publicar la beta están en las [notas técnicas](app-project/README.md).

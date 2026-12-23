@@ -45,6 +45,8 @@ enum Cambio {
     // Anotarse, cambiar de equipo o salir.
     case inscripto(Inscripto)
     case bajaInscripto(Inscripto)
+    // Reportar a alguien.
+    case reporte(Reporte)
 }
 
 /// Lee y escribe en Firestore. Quién puede hacer qué lo deciden las reglas de `firestore.rules`.
@@ -86,6 +88,10 @@ enum Cambio {
     private var base: Firestore { Firestore.firestore() }
     // Una colección es como una carpeta de documentos. Hay una por tipo de dato.
     private var perfiles: CollectionReference { base.collection("one_perfiles") }
+    // Amigos y bloqueados: un documento por persona que solo lee ella.
+    private var privados: CollectionReference { base.collection("one_privados") }
+    // Reportes: se escriben desde la app y se leen solo desde la consola de Firebase.
+    private var reportes: CollectionReference { base.collection("one_reportes") }
     private var partidos: CollectionReference { base.collection("one_partidos") }
     private var solicitudes: CollectionReference { base.collection("one_solicitudes") }
     private var torneos: CollectionReference { base.collection("one_torneos") }
@@ -246,15 +252,21 @@ enum Cambio {
     /// nil si la cuenta todavía no tiene perfil.
     func traerPerfil() async throws -> Perfil? {
         let documento = try await perfiles.document(uid).getDocument()
-        guard let datos = documento.data() else { return nil }
-        return Fichas.perfil(uid, datos)
+        guard let datos = documento.data(), let perfil = Fichas.perfil(uid, datos) else { return nil }
+        // Suma lo privado. Si todavía no existe, quedan los amigos viejos del perfil.
+        guard let privado = try await privados.document(uid).getDocument().data() else { return perfil }
+        return Fichas.conPrivado(privado, perfil)
     }
 
     // MARK: Escribir
 
     // setData crea el documento, o lo reemplaza si ya existía.
     func guardarPerfil(_ perfil: Perfil) async throws {
-        try await perfiles.document(uid).setData(Fichas.datos(perfil))
+        // Lo público y lo privado juntos.
+        let lote = base.batch()
+        lote.setData(Fichas.datos(perfil), forDocument: perfiles.document(uid))
+        lote.setData(Fichas.privado(perfil), forDocument: privados.document(uid))
+        try await lote.commit()
     }
 
     // MARK: Borrar la cuenta
@@ -295,7 +307,8 @@ enum Cambio {
             if abierto { cambio["estado"] = EstadoTorneo.cancelado.rawValue }
             try await documento.reference.updateData(cambio)
         }
-        // 5. El perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
+        // 5. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
+        try await privados.document(uid).delete()
         try await perfiles.document(uid).delete()
         for solicitud in mios where solicitud.estado == .rechazada {
             try await solicitudes.document(solicitud.id).delete()
@@ -362,6 +375,8 @@ enum Cambio {
             try await inscriptos(inscripto.torneoId).document(inscripto.id).setData(Fichas.datos(inscripto))
         case .bajaInscripto(let inscripto):
             try await inscriptos(inscripto.torneoId).document(inscripto.id).delete()
+        case .reporte(let reporte):
+            try await reportes.document(reporte.id).setData(Fichas.datos(reporte))
         }
     }
 }
@@ -382,8 +397,32 @@ enum Fichas {
             "nombre": perfil.nombre, "puestos": perfil.puestos, "zona": perfil.zona,
             // Se guarda el punto redondeado, no el exacto.
             "latitud": perfil.punto.aproximada.latitud, "longitud": perfil.punto.aproximada.longitud,
-            "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion,
-            "amigos": perfil.amigos ?? [String]()
+            "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion
+        ]
+    }
+
+    /// Lo que solo ve su dueño.
+    static func privado(_ perfil: Perfil) -> [String: Any] {
+        return ["amigos": perfil.amigos ?? [String](), "bloqueados": perfil.bloqueados ?? [String: String]()]
+    }
+
+    /// El perfil con sus amigos y bloqueados.
+    static func conPrivado(_ datos: [String: Any], _ original: Perfil) -> Perfil {
+        var perfil = original
+        perfil.amigos = amigos(datos["amigos"])
+        var bloqueados: [String: String] = [:]
+        if let mapa = datos["bloqueados"] as? [String: Any] {
+            for (id, nombre) in mapa { bloqueados[id] = texto(nombre) }
+        }
+        perfil.bloqueados = bloqueados.isEmpty ? nil : bloqueados
+        return perfil
+    }
+
+    static func datos(_ reporte: Reporte) -> [String: Any] {
+        return [
+            "autorId": reporte.autorId, "reportadoId": reporte.reportadoId, "reportadoNombre": reporte.reportadoNombre,
+            "motivo": reporte.motivo.rawValue, "detalle": reporte.detalle, "contexto": reporte.contexto,
+            "fecha": reporte.fecha.timeIntervalSince1970
         ]
     }
 

@@ -28,6 +28,7 @@ struct SolicitanteView: View {
                 if let jugador {
                     Text(jugador.zona).foregroundStyle(Tema.tenue)
                 }
+                MenuModeracion(usuarioId: solicitud.jugadorId, nombre: solicitud.jugadorNombre, contexto: "partido:\(solicitud.partidoId)", etiqueta: "Reportar o bloquear")
             }
             if let jugador {
                 if !jugador.presentacion.isEmpty { Text(jugador.presentacion) }

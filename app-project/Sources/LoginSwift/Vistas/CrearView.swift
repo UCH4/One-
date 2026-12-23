@@ -46,6 +46,7 @@ struct CrearView: View {
         // Revisa en orden y muestra lo primero que falta.
         if lugar == nil { return "Falta marcar dónde se juega." }
         if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }
+        if Moderacion.ofensivo(direccion) { return Moderacion.aviso }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         if total == 0 { return "Elegí al menos un jugador." }
         // Tiene que quedar al menos un lugar para quien organiza.
@@ -147,13 +148,15 @@ struct CrearView: View {
     private func publicar() {
         // Vuelve a controlar, por las dudas.
         guard pendiente == nil, let lugar else { return }
-        tienda.crear(
+        // Si no se pudo publicar, el formulario queda como estaba.
+        let publicado = tienda.crear(
             formato: formato,
             // Limpia el texto y lo corta en el máximo que aceptan las reglas.
             direccion: String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)),
             zona: String(lugar.zona.prefix(60)), lugar: lugar.punto, fecha: fecha,
             cupos: formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
         )
+        guard publicado else { return }
         // Deja el formulario vacío para el próximo.
         direccion = ""
         sugerido = ""

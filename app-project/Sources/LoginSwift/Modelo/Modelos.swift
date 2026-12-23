@@ -276,7 +276,10 @@ struct Perfil: Codable, Hashable {
     // Frase con la que se presenta.
     var presentacion: String = ""
     /// Ids de los amigos. Opcional para poder leer los datos de prueba guardados antes de que existiera.
+    /// Amigos y bloqueados se guardan aparte, en un documento que solo lee su dueño.
     var amigos: [String]? = nil
+    /// A quién bloqueó: id -> nombre, para poder mostrar la lista y desbloquear.
+    var bloqueados: [String: String]? = nil
 
     // Posicion? porque puede no haber elegido puesto en ese formato.
     func puesto(_ formato: Formato) -> Posicion? { Puestos.leer(puestos, formato) }

@@ -96,6 +96,9 @@ struct AjustesView: View {
     // Muestra el borrador o, si no se cambió nada, el perfil guardado.
     private var perfil: Perfil { borrador ?? tienda.perfil }
 
+    // Nombre y frase los ven todos: no pueden tener palabras prohibidas.
+    private var textoOfensivo: Bool { Moderacion.ofensivo(perfil.nombre + " " + perfil.presentacion) }
+
     // Cambia la distancia, siempre entre 1 y 50 km.
     private func cambiarRadio(_ km: Int) {
         var p = perfil
@@ -111,8 +114,25 @@ struct AjustesView: View {
                 TextField("Nombre", text: Binding(get: { perfil.nombre }, set: { var p = perfil; p.nombre = $0; borrador = p }))
                 // Corta en 200 letras, el máximo que aceptan las reglas.
                 TextField("Cómo jugás, en una frase", text: Binding(get: { perfil.presentacion }, set: { var p = perfil; p.presentacion = String($0.prefix(200)); borrador = p }))
+                if textoOfensivo {
+                    Text(Moderacion.aviso).font(.footnote).foregroundStyle(Tema.aviso)
+                }
             }
             .listRowBackground(Tema.panel)
+            // Solo si bloqueó a alguien.
+            if !tienda.bloqueados.isEmpty {
+                Section("Bloqueados") {
+                    ForEach(tienda.bloqueados) { persona in
+                        HStack {
+                            Text(persona.nombre)
+                            Spacer()
+                            Button("Desbloquear") { tienda.desbloquear(persona.id) }
+                                .foregroundStyle(Tema.lima)
+                        }
+                    }
+                }
+                .listRowBackground(Tema.panel)
+            }
             Section("Dónde buscar") {
                 Button {
                     elegirZona = true
@@ -175,11 +195,14 @@ struct AjustesView: View {
                     // Limpia el nombre, guarda y cierra.
                     var nuevo = perfil
                     nuevo.nombre = String(nuevo.nombre.trimmingCharacters(in: .whitespaces).prefix(40))
+                    // Amigos y bloqueados pueden haber cambiado mientras se editaba: van los actuales.
+                    nuevo.amigos = tienda.perfil.amigos
+                    nuevo.bloqueados = tienda.perfil.bloqueados
                     tienda.guardarPerfil(nuevo)
                     dismiss()
                 }
                 // No deja guardar sin nombre.
-                .disabled(perfil.nombre.trimmingCharacters(in: .whitespaces).isEmpty)
+                .disabled(perfil.nombre.trimmingCharacters(in: .whitespaces).isEmpty || textoOfensivo)
             }
         }
         // Pide confirmación antes de borrar.

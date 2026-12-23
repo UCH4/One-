@@ -43,6 +43,7 @@ struct DetalleView: View {
                     dato("Formato", partido.formato.nombre)
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                 }
+                MenuModeracion(usuarioId: partido.organizadorId, nombre: partido.organizadorNombre, contexto: "partido:\(partido.id)", etiqueta: "Reportar o bloquear al organizador")
                 // Abre la app de mapas preferida.
                 BotonPrincipal(texto: "Cómo llegar") { navegar(partido, con: tienda.perfil.appMapas) }
                 // Menú para usar otra.
