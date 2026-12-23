@@ -232,11 +232,12 @@ struct MensajeSesion: View {
 
 extension View {
     /// Caja de los campos para escribir.
-    func enCampo() -> some View {
+    /// Dentro de un recuadro (Tema.panel), con fondo: Tema.fondo.
+    func enCampo(fondo: Color = Tema.panel) -> some View {
         return padding(.horizontal, 14)
             .frame(maxWidth: .infinity)
             .frame(height: Tema.altoCampo)
-            .background(Tema.panel)
+            .background(fondo)
             .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 }

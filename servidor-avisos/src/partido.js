@@ -67,6 +67,8 @@ export function paginaPartido(id, p, descargaAndroid, ahora = Date.now() / 1000)
   .boton { display: block; text-align: center; text-decoration: none; font-weight: 700; padding: 16px; border-radius: 12px; margin-bottom: 12px; }
   .principal { background: #d8f34e; color: #0a2c1f; }
   .secundario { background: #15503a; color: #fff; }
+  /* Dentro del recuadro, el botón va más oscuro: con el mismo verde no se ve. */
+  .panel .secundario { background: #0e3b2a; }
   .nota { font-size: 14px; }
   form p { margin: 8px 0 0; }
   input, select { box-sizing: border-box; width: 100%; font: inherit; color: #fff; background: #0e3b2a; border: 1px solid #3b7259;

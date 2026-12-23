@@ -138,9 +138,11 @@ struct FilaLista: View {
 }
 
 // Botón grande para acciones menos importantes.
+// Dentro de un recuadro (Tema.panel) va con fondo: Tema.fondo, si no se pierde contra el recuadro.
 struct BotonSecundario: View {
     let texto: String
     var color: Color = Color.white
+    var fondo: Color = Tema.panel
     let accion: () -> Void
 
     var body: some View {
@@ -150,7 +152,7 @@ struct BotonSecundario: View {
                 .foregroundStyle(color)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(Tema.panel)
+                .background(fondo)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)

@@ -28,7 +28,7 @@ struct ConfirmarView: View {
                 Text("Confirmá tu lugar: así el organizador sabe con quién cuenta.").font(.footnote).foregroundStyle(Tema.tenue)
                 HStack(spacing: 8) {
                     BotonPrincipal(texto: "Voy") { tienda.confirmar(partido.id) }
-                    BotonSecundario(texto: "No puedo", color: Tema.aviso) { noPuedo() }
+                    BotonSecundario(texto: "No puedo", color: Tema.aviso, fondo: Tema.fondo) { noPuedo() }
                 }
             }
         } else if tienda.juego(partido) && partido.confirmados[tienda.perfil.id] == true && partido.fecha > Date() {
@@ -116,7 +116,7 @@ struct EquiposView: View {
                     }
                 }
                 if tienda.esMio(partido) && !partido.cancelado {
-                    BotonSecundario(texto: partido.equipos.isEmpty ? "Armar equipos parejos" : "Volver a armar") { tienda.armarEquipos(partido.id) }
+                    BotonSecundario(texto: partido.equipos.isEmpty ? "Armar equipos parejos" : "Volver a armar", fondo: Tema.fondo) { tienda.armarEquipos(partido.id) }
                 }
             }
         }
@@ -209,7 +209,7 @@ struct DesafioView: View {
                             Text("\(otro.organizadorNombre) · \(otro.direccion), \(Fechas.hora(otro.fecha))").font(.footnote).foregroundStyle(Tema.tenue)
                             HStack(spacing: 8) {
                                 BotonPrincipal(texto: "Aceptar") { tienda.aceptarDesafio(partido.id, de: otro.id, equipo: equipo) }
-                                BotonSecundario(texto: "Ver") { abrir(.detalle(otro.id)) }
+                                BotonSecundario(texto: "Ver", fondo: Tema.fondo) { abrir(.detalle(otro.id)) }
                             }
                         }
                     }
@@ -219,8 +219,8 @@ struct DesafioView: View {
                             .foregroundStyle(Tema.tenue)
                         TextField("Nombre de tu equipo", text: $equipo, prompt: Text("Nombre de tu equipo").foregroundStyle(Tema.tenue))
                             .textFieldStyle(.plain)
-                            .enCampo()
-                        BotonSecundario(texto: "Desafiar a otro partido") { eligiendo = true }
+                            .enCampo(fondo: Tema.fondo)
+                        BotonSecundario(texto: "Desafiar a otro partido", fondo: Tema.fondo) { eligiendo = true }
                     }
                 }
                 .sheet(isPresented: $eligiendo) { elegir }
@@ -291,7 +291,7 @@ struct ResultadoPartidoView: View {
                         .foregroundStyle(Tema.tenue)
                 }
                 if tienda.puedoCargarResultado(partido) && !editando {
-                    BotonSecundario(texto: tienda.resultados[partido.id] == nil ? "Cargar resultado" : "Corregir") { empezar() }
+                    BotonSecundario(texto: tienda.resultados[partido.id] == nil ? "Cargar resultado" : "Corregir", fondo: Tema.fondo) { empezar() }
                 }
             }
             .task { await tienda.cargarResultado(partido.id) }
@@ -430,7 +430,7 @@ struct PagoView: View {
                     if tienda.pagosAvisados.contains(partido.id) {
                         Text("Le avisaste que pagaste. Cuando lo vea, lo marca.").font(.footnote).foregroundStyle(Tema.tenue)
                     } else if tienda.puedoAvisarPago(partido) {
-                        BotonSecundario(texto: "Ya le pagué") { tienda.avisarPago(partido.id) }
+                        BotonSecundario(texto: "Ya le pagué", fondo: Tema.fondo) { tienda.avisarPago(partido.id) }
                     }
                 }
             }
@@ -496,7 +496,7 @@ struct UrgenteView: View {
                     Text("Avisales a los jugadores que están cerca de la cancha. Les llega a los que lo activaron, una sola vez por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
-                    BotonSecundario(texto: "Avisar a los de la zona") { confirmar = true }
+                    BotonSecundario(texto: "Avisar a los de la zona", fondo: Tema.fondo) { confirmar = true }
                 }
             }
             .padding(14)

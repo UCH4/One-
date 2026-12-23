@@ -248,7 +248,7 @@ struct TorneoView: View {
                     Text("Te invitaron a \(invitacion.nombreEquipo)").font(.headline).foregroundStyle(Tema.lima)
                     HStack(spacing: 10) {
                         BotonPrincipal(texto: "Sumarme") { tienda.responderInvitacion(invitacion, aceptar: true) }
-                        BotonSecundario(texto: "No, gracias") { tienda.responderInvitacion(invitacion, aceptar: false) }
+                        BotonSecundario(texto: "No, gracias", fondo: Tema.fondo) { tienda.responderInvitacion(invitacion, aceptar: false) }
                     }
                 }
                 .padding(12)
