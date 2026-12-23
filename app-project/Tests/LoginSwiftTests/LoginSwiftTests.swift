@@ -526,6 +526,7 @@ import Foundation
     @Test func novedadesSoloLasQueNoVio() {
         #expect(Novedades.desde(13, hasta: 14).count == Novedades.lista.filter { $0.version == 14 }.count)
         #expect(Novedades.desde(14, hasta: 14).isEmpty)
+        #expect(Novedades.desde(14, hasta: 15).count == 2)
         // Si todavía tiene la 13 instalada, no ve lo de la 14.
         #expect(Novedades.desde(12, hasta: 13).isEmpty)
     }
