@@ -110,6 +110,38 @@ POSTS = {
       <p class="texto" style="margin-top:30px">Actualizá desde el aviso de la app.</p></div>''',
 }
 
+# Ucha Labs: la identidad del estudio (crema, carbón y un punto lima). Cada proyecto mantiene la suya.
+LABS = """
+body.labs, .labs .hoja { background: #F5EFE2; color: #17191B; }
+.labs h1 { color: #17191B; }
+.labs .lima { color: #17191B; background: linear-gradient(transparent 62%, #d8f34e 62%); }
+.labs .texto { color: #4A4D50; }
+.labs .boton { background: #17191B; color: #F5EFE2; }
+.labs .panel { background: #EAE1CF; }
+.labs .fila + .fila { border-top-color: #D8CCB4; }
+.labs .tenue { color: #6B6E71; }
+.labsmarca { display: flex; align-items: center; gap: 14px; font-weight: 800; font-size: 34px; letter-spacing: 0.5px; }
+.labsmarca i { width: 22px; height: 22px; border-radius: 50%; background: #d8f34e; box-shadow: 0 0 0 4px #17191B; }
+"""
+def labsmarca(paso=""):
+    p = f'<span class="paso" style="color:#6B6E71">{paso}</span>' if paso else ""
+    return f'<div class="labsmarca"><i></i>Ucha Labs{p}</div>'
+
+POSTS_LABS = {
+  "0-hola-1": f'''{labsmarca("1/3")}<h1>Hola,<br>soy <span class="lima">Ucha</span></h1>
+    <p class="texto">Armo apps chiquitas para problemas de todos los días. Y las cuento acá, desde cero: lo que sale, lo que no y lo que aprendo.</p>
+    <div class="abajo"><span class="boton">Deslizá →</span></div>''',
+  "0-hola-2": f'''{labsmarca("2/3")}<h1 style="font-size:100px">Qué vas a<br>ver <span class="lima">acá</span></h1>
+    <div class="abajo panel">
+      <div class="fila"><span>Cada proyecto, desde la idea</span></div>
+      <div class="fila"><span>Versiones nuevas y qué cambió</span></div>
+      <div class="fila"><span>Cómo se hace por dentro</span></div>
+      <div class="fila"><span>Betas para probar antes que nadie</span></div></div>''',
+  "0-hola-3": f'''{labsmarca("3/3")}<h1 style="font-size:100px">El primero:<br><span class="lima">One</span></h1>
+    <p class="texto">Para que nunca te falte uno para el fútbol. Encontrá partidos cerca, pedí tu puesto y armá el tuyo en segundos.</p>
+    <div class="abajo"><span class="boton">Probala: link en la bio</span><p class="texto" style="font-size:30px">Beta gratis para Android.</p></div>''',
+}
+
 SALIDA.mkdir(exist_ok=True)
 for nombre, cuerpo in POSTS.items():
     html = AQUI / f"{nombre}.html"
@@ -119,3 +151,19 @@ for nombre, cuerpo in POSTS.items():
                    check=True, capture_output=True)
     html.unlink()
     print("listo", nombre)
+
+def sacar(nombre, cuerpo, ancho, alto, clase="labs"):
+    html = AQUI / f"{nombre}.html"
+    html.write_text(f'<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>{ESTILO}{LABS}body{{width:{ancho}px;height:{alto}px}}.hoja{{width:{ancho}px;height:{alto}px}}</style></head><body class="{clase}"><div class="hoja">{cuerpo}</div></body></html>')
+    subprocess.run([CHROME, "--headless=new", "--hide-scrollbars", "--force-device-scale-factor=1",
+                    f"--screenshot={SALIDA / (nombre + '.png')}", f"--window-size={ancho},{alto}", html.as_uri()],
+                   check=True, capture_output=True)
+    html.unlink()
+    print("listo", nombre)
+
+for nombre, cuerpo in POSTS_LABS.items():
+    sacar(nombre, cuerpo, 1080, 1350)
+# Foto de perfil: una U carbón con el punto lima, sobre crema. Instagram la recorta en círculo.
+sacar("perfil-ucha-labs", '''<div style="position:absolute;inset:0;display:grid;place-items:center">
+  <div style="position:relative;font-weight:900;font-size:620px;line-height:1;color:#17191B;letter-spacing:-20px;margin-top:-40px">U
+  <i style="position:absolute;right:-70px;top:70px;width:120px;height:120px;border-radius:50%;background:#d8f34e;box-shadow:0 0 0 18px #17191B"></i></div></div>''', 1080, 1080)

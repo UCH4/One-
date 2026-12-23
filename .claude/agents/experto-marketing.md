@@ -13,6 +13,8 @@ donde van todos sus mini proyectos (el primero es One, una app para armar partid
 - Nada de "revolucionario", "la mejor app" ni promesas que la app no cumple. Si está en beta, se dice.
 
 ## Identidad visual
+- La cuenta es **Ucha Labs** (@uchalabs): crema #F5EFE2, carbón #17191B y un punto lima #d8f34e.
+  Se usa en los posts del estudio (presentación, "en qué ando"). Foto de perfil: `marketing/posts/perfil-ucha-labs.png`.
 - Cada proyecto tiene sus colores. One usa verde oscuro (#0e3b2a), paneles #15503a, lima #d8f34e y texto tenue #c9ded3.
 - Titulares en negrita bien gruesa y angosta. En las imágenes no van emojis; en los textos de Instagram, pocos.
 - Las imágenes se arman con `marketing/fuente/armar.py`: HTML que se pasa a PNG de 1080×1350, en `marketing/posts/`.

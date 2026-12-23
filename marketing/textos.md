@@ -1,4 +1,12 @@
-# Instagram de One
+# Instagram de Ucha Labs
+
+La cuenta es el estudio (Ucha Labs) y cada proyecto tiene su serie. Orden para arrancar:
+1. `0-hola` (carrusel de 3): quién sos.
+2. `1-que-es` (carrusel de 6): qué es One.
+3. `2-testers`: el llamado a testers.
+4. `3-novedades-v14`, y después una de novedades por versión.
+
+Foto de perfil: `posts/perfil-ucha-labs.png`.
 
 Las imágenes están en `posts/` (1080×1350, el formato vertical de Instagram).
 Para cambiarlas: editá `fuente/armar.py` y corré `python3 marketing/fuente/armar.py`.
@@ -7,9 +15,10 @@ Para cambiarlas: editá `fuente/armar.py` y corré `python3 marketing/fuente/arm
 (lleva a anotarse en la beta de Android).
 
 **Bio sugerida:**
-> ⚽ One: armá tu partido en un toque
-> Encontrá jugadores cerca · Nadie se baja
-> Beta abierta para Android 👇
+> Apps chiquitas para problemas de todos los días.
+> Hechas por Ucha, desde Argentina.
+> Ahora: One, armá tu partido (beta Android)
+> ↓ probala
 
 ---
 
