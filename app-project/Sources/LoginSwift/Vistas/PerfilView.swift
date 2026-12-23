@@ -108,6 +108,7 @@ struct AjustesView: View {
     // true muestra el cartel de confirmación.
     @State private var confirmarReinicio: Bool = false
     @State private var elegirZona: Bool = false
+    @State private var recordatorios: Bool = Recordatorios.activados
     // Ventana para borrar la cuenta abierta.
     @State private var borrarCuenta: Bool = false
 
@@ -163,6 +164,16 @@ struct AjustesView: View {
                 }
                 // Botones de más y menos.
                 Stepper("Cerca es hasta \(perfil.radioKm) km", onIncrement: { cambiarRadio(1) }, onDecrement: { cambiarRadio(-1) })
+            }
+            .listRowBackground(Tema.panel)
+            Section("Avisos") {
+                // Recordatorios que agenda el teléfono antes de cada partido.
+                Toggle("Recordatorios de partidos", isOn: Binding(get: { recordatorios }, set: {
+                    recordatorios = $0
+                    Recordatorios.activados = $0
+                    tienda.agendarRecordatorios(forzar: true)
+                }))
+                .tint(Tema.lima)
             }
             .listRowBackground(Tema.panel)
             Section("Cómo llegar") {

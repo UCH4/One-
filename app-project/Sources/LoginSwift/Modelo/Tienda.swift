@@ -139,6 +139,7 @@ import Observation
         datos.partidos = Array(porId.values)
         nube?.seguirChats(conChat.map { $0.id })
         recordarPartidos()
+        agendarRecordatorios()
     }
 
     // Pide los perfiles que faltan de quienes quieren sumarse.
@@ -1016,6 +1017,19 @@ import Observation
         guard let texto = UserDefaults.standard.string(forKey: "one_vistos"), let data = texto.data(using: .utf8),
               let vistos = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
         return vistos
+    }
+
+    // MARK: Recordatorios
+
+    // Los últimos que se agendaron, para no rehacerlos si nada cambió.
+    private var agendados: [Recordatorio] = []
+
+    /// Vuelve a agendar los recordatorios si cambiaron mis partidos.
+    func agendarRecordatorios(forzar: Bool = false) {
+        let nuevos = Recordatorios.para(datos.partidos, yo: perfil.id)
+        guard forzar || nuevos != agendados else { return }
+        agendados = nuevos
+        Task { @MainActor in await Recordatorios.programar(nuevos) }
     }
 
     // MARK: Clima

@@ -402,4 +402,25 @@ import Foundation
         #expect(Clima.enlace(Coordenada.inicial, fecha)?.absoluteString.contains("start_hour=2026-12-24T21:00") == true)
         #expect(!Clima.hayPronostico(Date().addingTimeInterval(30.0 * 86400.0)))
     }
+
+    @Test func losRecordatoriosAvisanAntesDelLimiteYUnaHoraAntes() throws {
+        let ahora = Date()
+        var datos = DatosDePrueba.crear()
+        // p1: juego. p7: organizo. Los dos dentro de 6 horas.
+        for id in ["p1", "p7"] {
+            let i = try #require(datos.partidos.firstIndex(where: { $0.id == id }))
+            datos.partidos[i].fecha = ahora.addingTimeInterval(6.0 * 3600.0)
+        }
+        let lista = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora)
+        let deP1 = lista.filter { $0.id.hasPrefix("p1-") }
+        let deP7 = lista.filter { $0.id.hasPrefix("p7-") }
+        // Jugador: el del límite (3 h 30 antes) y el de una hora antes.
+        #expect(deP1.count == 2)
+        #expect(abs(deP1[0].fecha.timeIntervalSince(ahora) - 2.5 * 3600.0) < 1.0)
+        // Organizador: solo el de una hora antes.
+        #expect(deP7.count == 1)
+        // A 2 horas del partido ya no hay aviso de límite.
+        let tarde = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora.addingTimeInterval(4.0 * 3600.0))
+        #expect(tarde.filter { $0.id.hasPrefix("p1-") }.map { $0.id } == ["p1-hora"])
+    }
 }

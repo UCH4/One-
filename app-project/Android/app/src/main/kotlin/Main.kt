@@ -58,6 +58,7 @@ open class MainActivity: AppCompatActivity {
         logger.info("starting activity")
         UIApplication.launch(this)
         PermisoUbicacion.registrar(this)
+        PermisoAvisos.registrar(this)
         enableEdgeToEdge()
 
         setContent {
