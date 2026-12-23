@@ -13,6 +13,7 @@ const si = (p) => assertSucceeds(p), no = (p) => assertFails(p);
 const db = (uid) => env.authenticatedContext(uid).firestore();
 const ana = db('ana'), beto = db('beto'), caro = db('caro'), nadie = env.unauthenticatedContext().firestore();
 const ahora = Date.now() / 1000;
+const daniDb = db('dani'); const dani = () => daniDb;
 
 // --- Perfiles
 const perfil = { nombre: 'Ana', puestos: { '5': 'ala' }, zona: 'Palermo', latitud: -34.58, longitud: -58.43, radioKm: 5, appMapas: 'sistema', presentacion: '' };
@@ -232,6 +233,82 @@ await t('org termina', si(updateDoc(doc(ana, 'one_torneos/t'), { estado: 'termin
 await t('terminado no cambia', no(updateDoc(doc(ana, 'one_torneos/t'), { estado: 'jugando' })));
 await t('saca su nombre al borrar cuenta', si(updateDoc(doc(ana, 'one_torneos/t'), { organizadorNombre: 'Cuenta eliminada' })));
 await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
+
+// --- ¿Venís?, quién pagó, equipos, grupos y figura.
+{
+  const base = { formato: 5, direccion: 'Cancha', zona: 'Palermo', latitud: -34.58, longitud: -58.43, organizadorId: 'ana', organizadorNombre: 'Ana', cupos: { ala: 2 }, cancelado: false, puestoOrganizador: 'arquero' };
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_partidos/futuro'), { ...base, fecha: ahora + 86400, aceptados: { beto: 'ala' } });
+    await setDoc(doc(c.firestore(), 'one_partidos/jugado'), { ...base, fecha: ahora - 7200, aceptados: { beto: 'ala', caro: 'ala' } });
+    await setDoc(doc(c.firestore(), 'one_partidos/viejo'), { ...base, fecha: ahora - 10 * 86400, aceptados: { beto: 'ala' } });
+  });
+  await t('confirmo que voy', si(updateDoc(doc(beto, 'one_partidos/futuro'), { 'confirmados.beto': true })));
+  await t('no confirmo por otro', no(updateDoc(doc(beto, 'one_partidos/futuro'), { 'confirmados.caro': true })));
+  await t('sin estar aceptado no confirmo', no(updateDoc(doc(caro, 'one_partidos/futuro'), { 'confirmados.caro': true })));
+  await t('organizador marca quién pagó', si(updateDoc(doc(ana, 'one_partidos/futuro'), { pagaron: { beto: true } })));
+  await t('organizador arma equipos', si(updateDoc(doc(ana, 'one_partidos/futuro'), { equipos: { ana: 0, beto: 1 } })));
+  await t('jugador no marca pagos', no(updateDoc(doc(beto, 'one_partidos/futuro'), { pagaron: { beto: true, caro: true } })));
+
+  const grupo = { nombre: 'Los del martes', duenoId: 'ana', miembros: { ana: 'Ana', beto: 'Beto' }, ids: ['ana', 'beto'] };
+  await t('crear grupo', si(setDoc(doc(ana, 'one_grupos/g1'), grupo)));
+  await t('integrante lee el grupo', si(getDoc(doc(beto, 'one_grupos/g1'))));
+  await t('ajeno no lee el grupo', no(getDoc(doc(caro, 'one_grupos/g1'))));
+  await t('mis grupos', si(getDocs(query(collection(beto, 'one_grupos'), where('ids', 'array-contains', 'beto')))));
+  await t('grupo con ids que no coinciden', no(setDoc(doc(ana, 'one_grupos/g2'), { ...grupo, ids: ['ana'] })));
+  await t('chat del grupo', si(setDoc(doc(beto, 'one_grupos/g1/mensajes/m1'), { autorId: 'beto', autorNombre: 'Beto', texto: 'hola', fecha: 1 })));
+  await t('ajeno no escribe en el grupo', no(setDoc(doc(caro, 'one_grupos/g1/mensajes/m2'), { autorId: 'caro', autorNombre: 'Caro', texto: 'hola', fecha: 1 })));
+  await t('partido del grupo', si(setDoc(doc(ana, 'one_partidos/pg'), { ...partido, grupoId: 'g1' })));
+  await t('integrante pide lugar', si(setDoc(doc(beto, 'one_solicitudes/pg_beto'), { partidoId: 'pg', organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: 'ala', estado: 'pendiente' })));
+  await t('ajeno no pide lugar', no(setDoc(doc(caro, 'one_solicitudes/pg_caro'), { partidoId: 'pg', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: 'ala', estado: 'pendiente' })));
+  await t('el dueño no se saca a otro como si se fuera', no(updateDoc(doc(caro, 'one_grupos/g1'), { 'miembros.beto': deleteField(), ids: ['ana'] })));
+  await t('me voy del grupo', si(updateDoc(doc(beto, 'one_grupos/g1'), { 'miembros.beto': deleteField(), ids: ['ana'] })));
+
+  const voto = (quien, a, partidoId = 'jugado') => setDoc(doc(db(quien), `one_votos/${partidoId}_${quien}`), { partidoId, votante: quien, elegido: a });
+  await t('voto a la figura', si(voto('beto', 'caro')));
+  await t('cambio mi voto', si(voto('beto', 'ana')));
+  await t('no me voto a mí', no(voto('caro', 'caro')));
+  await t('no voto a alguien que no jugó', no(voto('caro', 'dani')));
+  await t('no voto antes del partido', no(voto('beto', 'ana', 'futuro')));
+  await t('no voto después de 7 días', no(voto('beto', 'ana', 'viejo')));
+  await t('no voto sin haber jugado', no(voto('dani', 'beto')));
+}
+
+// --- Lugar guardado, desafío vs y resultado validado.
+{
+  const base = { formato: 5, direccion: 'Cancha', zona: 'Palermo', latitud: -34.58, longitud: -58.43, organizadorId: 'ana', organizadorNombre: 'Ana', cupos: { ala: 2, arquero: 1 }, cancelado: false, puestoOrganizador: 'arquero' };
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_partidos/guardado'), { ...base, fecha: ahora + 86400, aceptados: {}, reservados: { caro: 'ala' }, invitados: { beto: 'ala' } });
+    await setDoc(doc(c.firestore(), 'one_partidos/otro'), { ...base, organizadorId: 'beto', organizadorNombre: 'Beto', fecha: ahora + 86400, aceptados: {} });
+    await setDoc(doc(c.firestore(), 'one_partidos/hecho'), { ...base, fecha: ahora - 7200, aceptados: { beto: 'ala', caro: 'ala' } });
+  });
+  const sumarme = (quien, puesto, partidoId = 'guardado') => {
+    const f = db(quien);
+    const lote = writeBatch(f);
+    lote.set(doc(f, `one_solicitudes/${partidoId}_${quien}`), { partidoId, organizadorId: 'ana', jugadorId: quien, jugadorNombre: quien, posicion: puesto, estado: 'aceptada' });
+    lote.update(doc(f, `one_partidos/${partidoId}`), { [`aceptados.${quien}`]: puesto });
+    return lote.commit();
+  };
+  await t('amigo con lugar guardado se suma', si(sumarme('caro', 'ala')));
+  await t('invitado se suma', si(sumarme('beto', 'ala')));
+  await t('sin lugar guardado no se suma directo', no(sumarme('dani', 'ala')));
+  await t('no se suma en otro puesto', no(sumarme('dani', 'arquero')));
+  await t('organizador desafía a otro partido', si(updateDoc(doc(ana, 'one_partidos/guardado'), { vsId: 'otro', equipo: 'Los Pibes' })));
+  await t('otro no enlaza mi partido', no(updateDoc(doc(beto, 'one_partidos/guardado'), { vsId: 'x', equipo: 'X' })));
+
+  const resultado = { golesA: 5, golesB: 3, goles: { beto: 2 }, comentario: 'Golazo', version: 1 };
+  await t('organizador carga el resultado', si(setDoc(doc(ana, 'one_resultados/hecho'), resultado)));
+  await t('jugador no carga el resultado', no(setDoc(doc(beto, 'one_resultados/hecho'), { ...resultado, version: 2 })));
+  await t('no se carga antes de jugar', no(setDoc(doc(ana, 'one_resultados/guardado'), resultado)));
+  await t('jugador valida', si(setDoc(doc(beto, 'one_resultados/hecho/validaciones/beto'), { deAcuerdo: true, version: 1 })));
+  await t('no valida por otro', no(setDoc(doc(beto, 'one_resultados/hecho/validaciones/caro'), { deAcuerdo: true, version: 1 })));
+  await t('quien no jugó no valida', no(setDoc(doc(dani(), 'one_resultados/hecho/validaciones/dani'), { deAcuerdo: true, version: 1 })));
+  await t('organizador no se valida solo', no(setDoc(doc(ana, 'one_resultados/hecho/validaciones/ana'), { deAcuerdo: true, version: 1 })));
+  await t('corregir sube la versión', si(setDoc(doc(ana, 'one_resultados/hecho'), { ...resultado, golesA: 6, version: 2 })));
+  await t('no se corrige sin subir la versión', no(setDoc(doc(ana, 'one_resultados/hecho'), { ...resultado, golesA: 9, version: 2 })));
+  await t('validar una versión vieja no sirve', no(setDoc(doc(caro, 'one_resultados/hecho/validaciones/caro'), { deAcuerdo: true, version: 1 })));
+  await t('jugador lee el resultado', si(getDoc(doc(caro, 'one_resultados/hecho'))));
+  await t('ajeno no lee el resultado', no(getDoc(doc(dani(), 'one_resultados/hecho'))));
+}
 
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();

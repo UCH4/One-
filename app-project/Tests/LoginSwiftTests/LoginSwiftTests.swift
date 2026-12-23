@@ -82,7 +82,7 @@ import Foundation
         let puesto = try #require(t.posicionesLibres(libre).first)
         let pedido = try #require(t.pedidosPorResponder.first)
         t.cambiarConexion(false)
-        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(3600.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String]())
+        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(3600.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:])
         t.pedirLugar(libre.id, posicion: puesto)
         #expect(!t.responder(pedido.id, aceptar: true))
         #expect(!t.aviso.isEmpty)
@@ -180,7 +180,7 @@ import Foundation
         let almacen = AlmacenLocal(nombre: "prueba-\(UUID().uuidString).json")
         let t = Tienda(almacen: almacen)
         let lugar = Coordenada(latitud: -34.6, longitud: -58.4)
-        t.crear(formato: Formato.siete, direccion: "Cancha nueva", zona: "Almagro", lugar: lugar, fecha: Date().addingTimeInterval(7200.0), cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1), Cupo(posicion: Posicion.defensor, cantidad: 0)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String]())
+        t.crear(formato: Formato.siete, direccion: "Cancha nueva", zona: "Almagro", lugar: lugar, fecha: Date().addingTimeInterval(7200.0), cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1), Cupo(posicion: Posicion.defensor, cantidad: 0)], precio: 0, nota: "", semanas: 1, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:])
         t.enviar("  hola  ", a: "p1")
         let otra = Tienda(almacen: almacen)
         let creado = try #require(otra.creados.first(where: { $0.direccion == "Cancha nueva" }))
@@ -382,7 +382,7 @@ import Foundation
         let t = tienda()
         let antes = t.creados.count
         let fecha = Date().addingTimeInterval(86400.0)
-        t.crear(formato: Formato.cinco, direccion: "Los Martes", zona: "Centro", lugar: Coordenada.inicial, fecha: fecha, cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 3, puesto: nil, privado: false, equipos: [String]())
+        t.crear(formato: Formato.cinco, direccion: "Los Martes", zona: "Centro", lugar: Coordenada.inicial, fecha: fecha, cupos: [Cupo(posicion: Posicion.ala, cantidad: 1)], precio: 0, nota: "", semanas: 3, puesto: nil, privado: false, equipos: [String](), grupoId: "", reservados: [:], invitados: [:])
         let nuevos = t.creados.filter { $0.direccion == "Los Martes" }
         #expect(t.creados.count == antes + 3)
         #expect(abs(nuevos[2].fecha.timeIntervalSince(nuevos[0].fecha) - 14.0 * 86400.0) < 1.0)
@@ -434,7 +434,7 @@ import Foundation
     @Test func elPartidoVsCreaDosEquiposEnlazados() {
         let t = tienda()
         let antes = t.datos.partidos.count
-        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(86400.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 2)], precio: 0, nota: "", semanas: 1, puesto: Posicion.arquero, privado: false, equipos: ["Los Pibes", ""])
+        t.crear(formato: Formato.cinco, direccion: "Cancha", zona: "Centro", lugar: Coordenada.inicial, fecha: Date().addingTimeInterval(86400.0), cupos: [Cupo(posicion: Posicion.ala, cantidad: 2)], precio: 0, nota: "", semanas: 1, puesto: Posicion.arquero, privado: false, equipos: ["Los Pibes", ""], grupoId: "", reservados: [:], invitados: [:])
         let nuevos = Array(t.datos.partidos.suffix(t.datos.partidos.count - antes))
         #expect(nuevos.count == 2)
         #expect(nuevos[0].vsId == nuevos[1].id)
@@ -460,5 +460,66 @@ import Foundation
             #expect(formato.alineacion.values.reduce(0, +) == formato.rawValue)
             #expect(formato.alineacion.keys.allSatisfy { formato.posiciones.contains($0) })
         }
+    }
+
+    @Test func equiposParejosReparteArquerosYLineas() {
+        let jugadores: [String: String] = ["a1": "arquero", "a2": "arquero", "d1": "cierre", "d2": "cierre", "m1": "ala", "m2": "ala", "m3": "ala", "m4": "ala", "p1": "pivot", "p2": "pivot"]
+        let equipos = EquiposParejos.armar(jugadores, puntos: ["m1": 3, "m2": 2])
+        #expect(equipos.count == 10)
+        // Un arquero en cada equipo, y cinco por lado.
+        #expect(equipos["a1"] != equipos["a2"])
+        #expect(equipos.values.filter { $0 == 0 }.count == 5)
+        // Los dos más votados quedan separados.
+        #expect(equipos["m1"] != equipos["m2"])
+    }
+
+    @Test func estadisticasCuentanLoJugado() {
+        let ahora = Date()
+        var datos = DatosDePrueba.crear()
+        for i in datos.partidos.indices { datos.partidos[i].fecha = ahora.addingTimeInterval(-86400.0) }
+        let e = Estadisticas.calcular(datos.partidos, yo: "yo", ahora: ahora)
+        let jugados = datos.partidos.filter { !$0.cancelado && ($0.aceptados["yo"] != nil || ($0.organizadorId == "yo" && !$0.puestoOrganizador.isEmpty)) }.count
+        #expect(e.jugados == jugados)
+        #expect(e.organizados == datos.partidos.filter { !$0.cancelado && $0.organizadorId == "yo" }.count)
+    }
+
+    @Test func elResultadoNecesitaValidacionesDeLaVersionActual() {
+        let r = Resultado(partidoId: "p", golesA: 3, golesB: 2, goles: [:], comentario: "", version: 2)
+        var cargado = ResultadoCargado(resultado: r, validaciones: [Validacion(jugadorId: "a", deAcuerdo: true, version: 1), Validacion(jugadorId: "b", deAcuerdo: true, version: 2)])
+        #expect(!cargado.validado)
+        cargado.validaciones.append(Validacion(jugadorId: "c", deAcuerdo: true, version: 2))
+        #expect(cargado.validado)
+        cargado.validaciones.append(Validacion(jugadorId: "d", deAcuerdo: false, version: 2))
+        #expect(cargado.enContra == 1)
+    }
+
+    @Test func losLugaresGuardadosOcupanYLlenoDejaSerSuplente() throws {
+        var datos = DatosDePrueba.crear()
+        let i = try #require(datos.partidos.firstIndex(where: { $0.organizadorId != "yo" && !$0.cancelado && $0.fecha > Date() && $0.aceptados["yo"] == nil }))
+        let cupo = try #require(datos.partidos[i].cupos.first(where: { $0.cantidad > 0 }))
+        // Todo el puesto guardado para amigos: no queda libre.
+        var guardados: [String: String] = [:]
+        for n in 0..<cupo.cantidad { guardados["amigo\(n)"] = cupo.posicion.rawValue }
+        datos.partidos[i].reservados = guardados
+        datos.partidos[i].aceptados = [:]
+        let id = datos.partidos[i].id
+        datos.solicitudes.removeAll(where: { $0.partidoId == id })
+        let t = Tienda(almacen: AlmacenEnMemoria(datos: datos))
+        let partido = try #require(t.partido(id))
+        #expect(t.libres(partido, cupo.posicion) == 0)
+        // Igual puedo anotarme: queda de suplente.
+        t.pedirLugar(id, posicion: cupo.posicion)
+        let pedido = try #require(t.miSolicitud(id))
+        #expect(t.esSuplente(pedido))
+    }
+
+    @Test func venisSePreguntaUnDiaAntes() throws {
+        let ahora = Date()
+        var datos = DatosDePrueba.crear()
+        let i = try #require(datos.partidos.firstIndex(where: { $0.id == "p1" }))
+        datos.partidos[i].fecha = ahora.addingTimeInterval(30.0 * 3600.0)
+        #expect(Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora).contains(where: { $0.id == "p1-venis" }))
+        datos.partidos[i].confirmados = ["yo": true]
+        #expect(!Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora).contains(where: { $0.id == "p1-venis" }))
     }
 }

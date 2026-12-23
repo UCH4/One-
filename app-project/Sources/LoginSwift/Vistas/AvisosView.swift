@@ -112,6 +112,8 @@ struct ChatView: View {
     var esTorneo: Bool = false
     // Chat privado: partidoId es el id del amigo.
     var esAmigo: Bool = false
+    // Chat de un grupo fijo: partidoId es el id del grupo.
+    var esGrupo: Bool = false
     @Environment(Tienda.self) var tienda
     // Mensaje que se está escribiendo.
     @State private var texto: String = ""
@@ -123,7 +125,7 @@ struct ChatView: View {
                 ScrollView {
                     VStack(spacing: 10) {
                         if mensajes.isEmpty {
-                            Vacio(titulo: "Sin mensajes todavía", detalle: esAmigo ? "Solo lo ven ustedes dos." : (esTorneo ? "Escribí el primero: armá equipo o coordiná las fechas." : "Escribí el primero para coordinar el partido."))
+                            Vacio(titulo: "Sin mensajes todavía", detalle: esGrupo ? "Lo ven todos los del grupo." : esAmigo ? "Solo lo ven ustedes dos." : (esTorneo ? "Escribí el primero: armá equipo o coordiná las fechas." : "Escribí el primero para coordinar el partido."))
                         }
                         ForEach(mensajes) { mensaje in
                             // id marca cada mensaje, para poder ir hasta él.
@@ -135,7 +137,7 @@ struct ChatView: View {
                 // Cuando llega uno nuevo, baja hasta el final.
                 .onChange(of: mensajes.count) { _, _ in
                     // Lo que llega con el chat abierto ya está leído.
-                    if !esTorneo && !esAmigo { tienda.marcarLeido(partidoId) }
+                    if !esTorneo && !esAmigo && !esGrupo { tienda.marcarLeido(partidoId) }
                     if let ultimo = mensajes.last {
                         withAnimation { lector.scrollTo(ultimo.id) }
                     }
@@ -151,7 +153,9 @@ struct ChatView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 Button {
                     // Envía y vacía el campo.
-                    if esAmigo {
+                    if esGrupo {
+                        tienda.enviarGrupo(texto, a: partidoId)
+                    } else if esAmigo {
                         tienda.enviarAmigo(texto, a: partidoId)
                     } else if esTorneo {
                         tienda.enviarTorneo(texto, a: partidoId)
@@ -182,7 +186,9 @@ struct ChatView: View {
         .tituloChico()
         // El chat del torneo se escucha solo mientras está abierto.
         .onAppear {
-            if esAmigo {
+            if esGrupo {
+                tienda.abrirChatGrupo(partidoId)
+            } else if esAmigo {
                 tienda.abrirChatAmigo(partidoId)
             } else if esTorneo {
                 tienda.abrirChatTorneo(partidoId)
@@ -192,17 +198,20 @@ struct ChatView: View {
         }
         .onDisappear {
             if esAmigo { tienda.cerrarChatAmigo(partidoId) }
+            if esGrupo { tienda.cerrarChatGrupo(partidoId) }
             if esTorneo { tienda.cerrarChatTorneo(partidoId) }
         }
     }
 
     private var titulo: String {
+        if esGrupo { return tienda.grupo(partidoId)?.nombre ?? "Grupo" }
         if esAmigo { return tienda.nombreAmigo(partidoId) }
         if esTorneo { return tienda.torneo(partidoId)?.nombre ?? "Torneo" }
         return tienda.partido(partidoId)?.direccion ?? "Chat"
     }
 
     private var mensajes: [Mensaje] {
+        if esGrupo { return tienda.mensajesGrupo(partidoId) }
         if esAmigo { return tienda.mensajesAmigo(partidoId) }
         return esTorneo ? tienda.mensajesTorneo(partidoId) : tienda.mensajes(partidoId)
     }

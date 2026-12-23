@@ -47,10 +47,12 @@ struct PerfilView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Configurar perfil")
                 }
+                // Mis números.
+                EstadisticasView()
                 // La cancha para elegir puesto. Se guarda al tocar.
                 PuestosView(puestos: tienda.perfil.puestos) { tienda.tocarPuesto($0, $1) }
                 // Las solapas muestran cuántos hay de cada uno.
-                Solapas(nombres: ["Me uní (\(tienda.unidos.count))", "Creé (\(tienda.creados.count))"], elegida: $solapa)
+                Solapas(nombres: ["Me uní (\(tienda.unidos.count))", "Creé (\(tienda.creados.count))", "Historial"], elegida: $solapa)
                 lista
             }
             .foregroundStyle(Color.white)
@@ -67,7 +69,9 @@ struct PerfilView: View {
 
     // Muestra un mensaje si está vacía, o una tarjeta por partido.
     @ViewBuilder private var lista: some View {
-        if partidos.isEmpty {
+        if solapa == 2 {
+            historial
+        } else if partidos.isEmpty {
             Vacio(
                 titulo: solapa == 0 ? "Todavía no te uniste a ninguno" : "Todavía no creaste partidos",
                 detalle: solapa == 0 ? "Buscá uno cerca en la pestaña Mapa." : "Armá el primero en la pestaña Crear."
@@ -80,6 +84,24 @@ struct PerfilView: View {
                         abrir(.detalle(partido.id))
                     } label: {
                         FilaPartido(partido: partido, titulo: partido.direccion, estado: estado(partido))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // Los partidos ya jugados, con su resultado.
+    @ViewBuilder private var historial: some View {
+        if tienda.historial.isEmpty {
+            Vacio(titulo: "Todavía no jugaste", detalle: "Cuando juegues, acá queda cada partido con su resultado, los goles y la cancha.")
+        } else {
+            VStack(spacing: 10) {
+                ForEach(tienda.historial) { partido in
+                    Button {
+                        abrir(.detalle(partido.id))
+                    } label: {
+                        FilaHistorial(partido: partido)
                     }
                     .buttonStyle(.plain)
                 }

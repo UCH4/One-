@@ -35,6 +35,9 @@ enum Novedad {
     case mensajesTorneo(String, [Mensaje])
     // Chat privado con un amigo: id del amigo y mensajes.
     case mensajesAmigo(String, [Mensaje])
+    // Mis grupos fijos, y el chat de uno mientras está abierto.
+    case grupos([Grupo])
+    case mensajesGrupo(String, [Mensaje])
     // Ideas y quejas de los testers.
     case ideas([Idea])
     case problema(String)
@@ -80,6 +83,25 @@ enum Cambio {
     case mensajeTorneo(String, Mensaje)
     // Mensaje privado a un amigo: id del amigo.
     case mensajeAmigo(String, Mensaje)
+    // "¿Venís?": confirmo que voy al partido (id).
+    case confirmo(String)
+    // Quien organiza marca quién pagó y arma los equipos parejos (id del partido y el mapa completo).
+    case pagos(String, [String: Bool])
+    case equipos(String, [String: Int])
+    // Grupos fijos: crear o cambiar (quien lo creó), borrar, salirme y escribir en su chat.
+    case grupo(Grupo)
+    case bajaGrupo(String)
+    case salirGrupo(String)
+    case mensajeGrupo(String, Mensaje)
+    // Mi voto a la figura de un partido.
+    case figura(Voto)
+    // Un amigo reservado o invitado se suma solo: su pedido ya aceptado y su lugar, juntos.
+    case meSumo(Solicitud)
+    // Vincular mi partido con el de otro organizador para jugar "vs" (id del mío, id del rival, nombre de mi equipo).
+    case vinculo(String, String, String)
+    // Resultado de un partido (lo carga quien organiza) y la validación de un jugador (id del partido).
+    case resultado(Resultado)
+    case validacion(String, Validacion)
     case idea(Idea)
     case bajaIdea(String)
     // Sumar o sacar mi voto a una idea: id y si lo sumo.
@@ -136,6 +158,26 @@ enum Cambio {
     private var faltas: CollectionReference { base.collection("one_faltas") }
     // Token de notificaciones de cada teléfono de la persona.
     private var tokens: CollectionReference { base.collection("one_tokens") }
+    // Grupos fijos y votos a la figura.
+    private var grupos: CollectionReference { base.collection("one_grupos") }
+    private var votos: CollectionReference { base.collection("one_votos") }
+    // Resultados de los partidos jugados, con las validaciones de los que fueron.
+    private var resultados: CollectionReference { base.collection("one_resultados") }
+
+    /// El resultado de un partido y sus validaciones (nil si todavía no se cargó).
+    func traerResultado(_ partidoId: String) async throws -> ResultadoCargado? {
+        let documento = try await resultados.document(partidoId).getDocument()
+        guard let datos = documento.data(), let resultado = Fichas.resultado(partidoId, datos) else { return nil }
+        let lista = try await resultados.document(partidoId).collection("validaciones").getDocuments()
+        var validaciones: [Validacion] = []
+        for d in lista.documents {
+            let v = d.data()
+            if let deAcuerdo = v["deAcuerdo"] as? Bool {
+                validaciones.append(Validacion(jugadorId: d.documentID, deAcuerdo: deAcuerdo, version: Int(Fichas.numeroPublico(v["version"]) ?? 0.0)))
+            }
+        }
+        return ResultadoCargado(resultado: resultado, validaciones: validaciones)
+    }
 
     /// Dirección del servidor de avisos (servidor-avisos/, en Cloudflare). Vacía: no se avisa.
     static let servidorAvisos = "https://one-avisos.almacena-gemini.workers.dev/avisar"
@@ -180,6 +222,8 @@ enum Cambio {
         case .invitacion(let i): evento = ["tipo": "invitacion", "torneoId": i.torneoId, "invitacionId": i.id]
         case .mensajeTorneo(let torneoId, let m): evento = ["tipo": "mensajeTorneo", "torneoId": torneoId, "mensajeId": m.id]
         case .mensajeAmigo(let amigoId, let m): evento = ["tipo": "mensajeAmigo", "charlaId": Nube.charla(uid, amigoId), "mensajeId": m.id]
+        case .mensajeGrupo(let grupoId, let m): evento = ["tipo": "mensajeGrupo", "grupoId": grupoId, "mensajeId": m.id]
+        case .vinculo(let partidoId, let rivalId, _): evento = ["tipo": "desafio", "partidoId": partidoId, "rivalId": rivalId]
         // Partido nuevo: les avisa a mis amigos.
         case .partido(let p): evento = ["tipo": "partidoNuevo", "partidoId": p.id]
         default: return
@@ -242,6 +286,8 @@ enum Cambio {
         // Torneos de los últimos 90 días en adelante.
         let hace90: Double = Date().timeIntervalSince1970 - 90.0 * 86400.0
         escuchar(torneos.whereField("fecha", isGreaterThan: hace90), conConexion: false) { .torneos($0.compactMap { Fichas.torneo($0.id, $0.datos) }) }
+        // Mis grupos fijos.
+        escuchar(grupos.whereField("ids", arrayContains: uid), conConexion: false) { .grupos($0.compactMap { Fichas.grupo($0.id, $0.datos) }) }
         // Quién me agregó de amigo.
         escuchar(amistades.whereField("para", isEqualTo: uid), conConexion: false) { fichas in
             .meAgregaron(fichas.compactMap { (ficha: Ficha) -> Persona? in
@@ -297,6 +343,33 @@ enum Cambio {
         chats[clave] = registrar(mensajesTorneo(id), conConexion: false, { .mensajesTorneo(id, $0.compactMap { Fichas.mensaje($0.id, partidoId: clave, $0.datos) }) }) {
             self.chats[clave] = nil
         }
+    }
+
+    /// El chat de un grupo, mientras está abierto.
+    func seguirChatGrupo(_ grupoId: String) {
+        let clave = "grupo:" + grupoId
+        guard chats[clave] == nil else { return }
+        chats[clave] = registrar(grupos.document(grupoId).collection("mensajes"), conConexion: false, { .mensajesGrupo(grupoId, $0.compactMap { Fichas.mensaje($0.id, partidoId: clave, $0.datos) }) }) {
+            self.chats[clave] = nil
+        }
+    }
+
+    func dejarChatGrupo(_ grupoId: String) {
+        let clave = "grupo:" + grupoId
+        chats[clave]?.remove()
+        chats[clave] = nil
+    }
+
+    /// Votos a la figura de un partido.
+    func traerVotos(_ partidoId: String) async throws -> [Voto] {
+        let lista = try await votos.whereField("partidoId", isEqualTo: partidoId).getDocuments()
+        return lista.documents.compactMap { Fichas.voto($0.data()) }
+    }
+
+    /// Cuántas veces votaron a alguien como figura.
+    func traerVotosRecibidos(_ jugadorId: String) async throws -> Int {
+        let lista = try await votos.whereField("elegido", isEqualTo: jugadorId).getDocuments()
+        return lista.documents.count
     }
 
     /// El chat con un amigo, mientras está abierto.
@@ -510,6 +583,17 @@ enum Cambio {
         }
         let mias = try await ideas.whereField("autorId", isEqualTo: uid).getDocuments(source: .server)
         for documento in mias.documents { try await documento.reference.delete() }
+        // Sus votos a la figura, y sus grupos: borra los que creó y sale de los demás.
+        let votados = try await votos.whereField("votante", isEqualTo: uid).getDocuments(source: .server)
+        for documento in votados.documents { try await documento.reference.delete() }
+        let misGrupos = try await grupos.whereField("ids", arrayContains: uid).getDocuments(source: .server)
+        for documento in misGrupos.documents {
+            if documento.data()["duenoId"] as? String == uid {
+                try await documento.reference.delete()
+            } else {
+                try await escribir(.salirGrupo(documento.documentID))
+            }
+        }
         // 6. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
         try await tokens.document(uid).delete()
         try await privados.document(uid).delete()
@@ -621,6 +705,33 @@ enum Cambio {
             try await mensajesTorneo(torneoId).document(mensaje.id).setData(Fichas.datos(mensaje))
         case .mensajeAmigo(let amigoId, let mensaje):
             try await mensajesAmigo(amigoId).document(mensaje.id).setData(Fichas.datos(mensaje))
+        case .confirmo(let partidoId):
+            try await partidos.document(partidoId).updateData(["confirmados.\(uid)": true])
+        case .pagos(let partidoId, let mapa):
+            try await partidos.document(partidoId).updateData(["pagaron": mapa])
+        case .equipos(let partidoId, let mapa):
+            try await partidos.document(partidoId).updateData(["equipos": mapa])
+        case .grupo(let grupo):
+            try await grupos.document(grupo.id).setData(Fichas.datos(grupo))
+        case .bajaGrupo(let id):
+            try await grupos.document(id).delete()
+        case .salirGrupo(let id):
+            try await grupos.document(id).updateData(["miembros.\(uid)": FieldValue.delete(), "ids": FieldValue.arrayRemove([uid])])
+        case .mensajeGrupo(let grupoId, let mensaje):
+            try await grupos.document(grupoId).collection("mensajes").document(mensaje.id).setData(Fichas.datos(mensaje))
+        case .figura(let voto):
+            try await votos.document(voto.id).setData(Fichas.datos(voto))
+        case .meSumo(let solicitud):
+            let lote = base.batch()
+            lote.setData(Fichas.datos(solicitud), forDocument: solicitudes.document(solicitud.id))
+            lote.updateData(["aceptados.\(uid)": solicitud.posicion.rawValue], forDocument: partidos.document(solicitud.partidoId))
+            try await lote.commit()
+        case .resultado(let r):
+            try await resultados.document(r.partidoId).setData(Fichas.datos(r))
+        case .validacion(let partidoId, let v):
+            try await resultados.document(partidoId).collection("validaciones").document(uid).setData(["deAcuerdo": v.deAcuerdo, "version": v.version])
+        case .vinculo(let partidoId, let rivalId, let equipo):
+            try await partidos.document(partidoId).updateData(["vsId": rivalId, "equipo": equipo])
         case .idea(let idea):
             try await ideas.document(idea.id).setData(Fichas.datos(idea))
         case .bajaIdea(let id):
@@ -790,7 +901,8 @@ enum Fichas {
             "cupos": cupos, "aceptados": partido.aceptados, "cancelado": partido.cancelado,
             "precio": partido.precio, "nota": partido.nota,
             "puestoOrganizador": partido.puestoOrganizador, "privado": partido.privado,
-            "vsId": partido.vsId, "equipo": partido.equipo
+            "vsId": partido.vsId, "equipo": partido.equipo, "grupoId": partido.grupoId,
+            "reservados": partido.reservados, "invitados": partido.invitados
         ]
     }
 
@@ -820,8 +932,71 @@ enum Fichas {
             cupos: cupos, aceptados: aceptados, cancelado: datos["cancelado"] as? Bool ?? false,
             precio: Int(numero(datos["precio"]) ?? 0.0), nota: texto(datos["nota"]),
             puestoOrganizador: texto(datos["puestoOrganizador"]), privado: datos["privado"] as? Bool ?? false,
-            vsId: texto(datos["vsId"]), equipo: texto(datos["equipo"])
+            vsId: texto(datos["vsId"]), equipo: texto(datos["equipo"]), grupoId: texto(datos["grupoId"]),
+            confirmados: marcas(datos["confirmados"]), pagaron: marcas(datos["pagaron"]), equipos: numeros(datos["equipos"]),
+            reservados: textos(datos["reservados"]), invitados: textos(datos["invitados"])
         )
+    }
+
+    /// Un mapa id -> texto.
+    private static func textos(_ valor: Any?) -> [String: String] {
+        var lista: [String: String] = [:]
+        if let mapa = valor as? [String: Any] {
+            for (id, t) in mapa { lista[id] = texto(t) }
+        }
+        return lista
+    }
+
+    /// Un mapa id -> sí, sin los que no.
+    private static func marcas(_ valor: Any?) -> [String: Bool] {
+        var lista: [String: Bool] = [:]
+        if let mapa = valor as? [String: Any] {
+            for (id, marca) in mapa where marca as? Bool == true { lista[id] = true }
+        }
+        return lista
+    }
+
+    /// Un mapa id -> número.
+    private static func numeros(_ valor: Any?) -> [String: Int] {
+        var lista: [String: Int] = [:]
+        if let mapa = valor as? [String: Any] {
+            for (id, n) in mapa { if let numero = numero(n) { lista[id] = Int(numero) } }
+        }
+        return lista
+    }
+
+    static func datos(_ grupo: Grupo) -> [String: Any] {
+        return ["nombre": grupo.nombre, "duenoId": grupo.duenoId, "miembros": grupo.miembros, "ids": Array(grupo.miembros.keys).sorted()]
+    }
+
+    static func grupo(_ id: String, _ datos: [String: Any]) -> Grupo? {
+        guard let dueno = datos["duenoId"] as? String else { return nil }
+        var miembros: [String: String] = [:]
+        if let mapa = datos["miembros"] as? [String: Any] {
+            for (persona, nombre) in mapa { miembros[persona] = texto(nombre) }
+        }
+        return Grupo(id: id, nombre: texto(datos["nombre"]), duenoId: dueno, miembros: miembros)
+    }
+
+    static func datos(_ r: Resultado) -> [String: Any] {
+        return ["golesA": r.golesA, "golesB": r.golesB, "goles": r.goles, "comentario": r.comentario, "version": r.version]
+    }
+
+    static func resultado(_ partidoId: String, _ datos: [String: Any]) -> Resultado? {
+        guard let a = numero(datos["golesA"]), let b = numero(datos["golesB"]) else { return nil }
+        return Resultado(partidoId: partidoId, golesA: Int(a), golesB: Int(b), goles: numeros(datos["goles"]), comentario: texto(datos["comentario"]), version: Int(numero(datos["version"]) ?? 1.0))
+    }
+
+    /// Lee un número desde fuera de Fichas.
+    static func numeroPublico(_ valor: Any?) -> Double? { numero(valor) }
+
+    static func datos(_ voto: Voto) -> [String: Any] {
+        return ["partidoId": voto.partidoId, "votante": voto.votante, "elegido": voto.elegido]
+    }
+
+    static func voto(_ datos: [String: Any]) -> Voto? {
+        guard let partidoId = datos["partidoId"] as? String, let votante = datos["votante"] as? String, let elegido = datos["elegido"] as? String else { return nil }
+        return Voto(partidoId: partidoId, votante: votante, elegido: elegido)
     }
 
     // Los pedidos y los mensajes siguen la misma idea: uno convierte de ida y otro de vuelta.

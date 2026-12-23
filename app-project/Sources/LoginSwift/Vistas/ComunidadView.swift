@@ -15,6 +15,22 @@ struct AmigosView: View {
                 Text("Amigos").font(Tema.titular(36))
                 Text("Chateá con tus amigos y enterate cuando arman un partido. Cuando alguien te agrega con tu enlace o tu código, quedan amigos los dos.")
                     .foregroundStyle(Tema.tenue)
+                // Grupos fijos: los de siempre.
+                NavigationLink(value: Ruta.grupos) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Grupos").font(.headline)
+                            Text(tienda.grupos.isEmpty ? "Armá uno con los de siempre" : "\(tienda.grupos.count) grupos").font(.footnote).foregroundStyle(Tema.tenue)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(Tema.tenue)
+                    }
+                    .foregroundStyle(Color.white)
+                    .padding(14)
+                    .background(Tema.panel)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
                 tuCodigo
                 agregar
                 lista

@@ -36,6 +36,15 @@ struct CrearView: View {
     @State private var equipo2: String = ""
     // Si cambió los contadores a mano, no se vuelven a completar solos.
     @State private var tocoCantidades: Bool = false
+    // "Estoy solo yo": se busca todo el equipo menos mi puesto. Si no, todo arranca en 0.
+    @State private var soloYo: Bool = false
+    // Amigos que ya juegan (lugar guardado) e invitados con prioridad: id -> puesto.
+    // Los que no tienen la app van como "ext:Nombre".
+    @State private var yaJuegan: [String: String] = [:]
+    @State private var invitados: [String: String] = [:]
+    @State private var sumando: Bool = false
+    // Partido de un grupo fijo ("" es para todos).
+    @State private var grupoId: String = ""
 
     var body: some View {
         ScrollView {
@@ -66,11 +75,11 @@ struct CrearView: View {
         if Moderacion.ofensivo(direccion + " " + nota + " " + equipo1 + " " + equipo2) { return Moderacion.aviso }
         if !precio.isEmpty && Int(precio) == nil { return "El precio va en números, sin puntos." }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
-        if total == 0 { return "Elegí al menos un jugador." }
-        // Si juego, mi lugar ya está ocupado.
+        if total == 0 && yaJuegan.isEmpty { return "Elegí al menos un jugador, o tocá \"Estoy solo yo\"." }
+        // Si juego, mi lugar ya está ocupado. Los amigos que ya juegan también.
         // En un vs, cada equipo tiene la mitad.
-        let maximo = (vs ? formato.rawValue : formato.jugadores) - (miPuesto == nil ? 0 : 1)
-        if total > maximo { return "Para \(formato.nombre) podés buscar hasta \(maximo) jugadores." }
+        let maximo = (vs ? formato.rawValue : formato.jugadores) - (miPuesto == nil ? 0 : 1) - yaJuegan.count
+        if total > maximo { return "Para \(formato.nombre) podés buscar hasta \(maximo) jugadores más." }
         return nil
     }
 
@@ -164,6 +173,10 @@ struct CrearView: View {
             // Arranca con todo el equipo por buscar, menos yo.
             .onChange(of: miPuesto) { _, _ in completar() }
             .onChange(of: vs) { _, _ in completar() }
+            .onChange(of: soloYo) { _, _ in
+                tocoCantidades = false
+                completar()
+            }
             .onChange(of: formato) { _, nuevo in
                 // Con otro formato cambian los puestos: vuelve al del perfil.
                 if !elegiPuesto || !(miPuesto.map { nuevo.posiciones.contains($0) } ?? true) {
@@ -173,9 +186,11 @@ struct CrearView: View {
                 tocoCantidades = false
                 completar()
             }
+            jugadoresSumados
             VStack(alignment: .leading, spacing: 8) {
                 Text(vs ? "¿A quién busca cada equipo?" : "¿A quién buscás?").font(.headline)
-                Text("Viene completo con todo lo que falta. Bajá los puestos que ya tengas cubiertos.")
+                Toggle("Estoy solo yo", isOn: $soloYo).tint(Tema.lima)
+                Text(soloYo ? "Se busca todo el equipo menos tu puesto. Bajá lo que ya tengas cubierto." : "Sumá los puestos que te faltan, o tocá \"Estoy solo yo\" para buscar el equipo entero.")
                     .font(.footnote)
                     .foregroundStyle(Tema.tenue)
                 // Un contador por cada puesto del formato.
@@ -196,6 +211,17 @@ struct CrearView: View {
                 // Privado: no aparece en el mapa de quienes no son tus amigos.
                 Toggle("Solo para mis amigos", isOn: $privado)
                     .tint(Tema.lima)
+                if !tienda.grupos.isEmpty {
+                    Text("¿Para quién?").font(.subheadline).foregroundStyle(Tema.tenue)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            chipPuesto("Para todos", elegido: grupoId.isEmpty) { grupoId = "" }
+                            ForEach(tienda.grupos, id: \.id) { grupo in
+                                chipPuesto(grupo.nombre, elegido: grupoId == grupo.id) { grupoId = grupo.id }
+                            }
+                        }
+                    }
+                }
                 if privado {
                     Text("Lo ven y lo pueden pedir solo tus amigos (\(tienda.amigos.count)).").font(.footnote).foregroundStyle(Tema.tenue)
                 }
@@ -242,10 +268,66 @@ struct CrearView: View {
         .accessibilityLabel(nombre)
     }
 
-    /// Pone en los contadores todo lo que falta para el partido, si la persona no los cambió.
+    /// Con "Estoy solo yo" pone todo lo que falta menos mi puesto; si no, todo en 0. No pisa lo que la persona tocó.
     private func completar() {
         guard !tocoCantidades else { return }
-        cantidades = formato.faltan(equipos: vs ? 1 : 2, sinContar: miPuesto)
+        if soloYo {
+            var faltan = formato.faltan(equipos: vs ? 1 : 2, sinContar: miPuesto)
+            // Los amigos que ya juegan ocupan su puesto.
+            for puesto in yaJuegan.values {
+                if let posicion = Posicion(rawValue: puesto) { faltan[posicion] = max(0, (faltan[posicion] ?? 0) - 1) }
+            }
+            cantidades = faltan
+        } else {
+            cantidades = [:]
+        }
+    }
+
+    // Amigos que ya juegan o invitados con prioridad.
+    @ViewBuilder private var jugadoresSumados: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Amigos y conocidos").font(.headline)
+            Text("Si un amigo ya juega, guardale el lugar: le llega el partido a su cuenta y lo confirma con un toque. Si lo invitás, le llega primero el aviso pero el lugar sigue abierto. Si no tiene la app, anotalo con su nombre.")
+                .font(.footnote)
+                .foregroundStyle(Tema.tenue)
+            ForEach(yaJuegan.keys.sorted(), id: \.self) { id in
+                filaSumado(id, puesto: yaJuegan[id] ?? "", detalle: id.hasPrefix("ext:") ? "Sin la app: lugar guardado" : "Ya juega: lugar guardado") {
+                    yaJuegan[id] = nil
+                    completar()
+                }
+            }
+            ForEach(invitados.keys.sorted(), id: \.self) { id in
+                filaSumado(id, puesto: invitados[id] ?? "", detalle: "Invitado con prioridad") { invitados[id] = nil }
+            }
+            BotonSecundario(texto: "Sumar amigos o conocidos") { sumando = true }
+        }
+        .sheet(isPresented: $sumando) {
+            SumarJugadoresView(formato: formato, yaJuegan: $yaJuegan, invitados: $invitados) {
+                sumando = false
+                // Un invitado busca su lugar: si ese puesto estaba en 0, se abre uno.
+                for puesto in invitados.values {
+                    if let posicion = Posicion(rawValue: puesto) {
+                        let pedidos = invitados.values.filter { $0 == puesto }.count
+                        if (cantidades[posicion] ?? 0) < pedidos { cantidades[posicion] = pedidos }
+                    }
+                }
+                completar()
+            }
+        }
+    }
+
+    private func filaSumado(_ id: String, puesto: String, detalle: String, quitar: @escaping () -> Void) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(SumarJugadoresView.nombre(id, tienda: tienda))
+                Text("\(Posicion(rawValue: puesto)?.nombre ?? "") · \(detalle)").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+            Spacer()
+            Button(action: quitar) {
+                Text("Quitar").font(.footnote).foregroundStyle(Tema.aviso).frame(minHeight: 40)
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     // Botón de un puesto: lima si está elegido.
@@ -274,10 +356,14 @@ struct CrearView: View {
             // Limpia el texto y lo corta en el máximo que aceptan las reglas.
             direccion: String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)),
             zona: String(lugar.zona.prefix(60)), lugar: lugar.punto, fecha: fecha,
-            cupos: formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) },
+            // Los lugares guardados también son cupos del partido (ya ocupados).
+            cupos: formato.posiciones.map { posicion in
+                Cupo(posicion: posicion, cantidad: (cantidades[posicion] ?? 0) + yaJuegan.values.filter { $0 == posicion.rawValue }.count)
+            },
             precio: Int(precio) ?? 0, nota: nota, semanas: semanas,
             puesto: miPuesto, privado: privado,
-            equipos: vs ? [equipo1, equipo2] : [String]()
+            equipos: vs ? [equipo1, equipo2] : [String](),
+            grupoId: grupoId, reservados: yaJuegan, invitados: invitados
         )
         guard publicado else { return }
         // Deja el formulario vacío para el próximo.
@@ -293,6 +379,10 @@ struct CrearView: View {
         vs = false
         equipo1 = ""
         equipo2 = ""
+        soloYo = false
+        yaJuegan = [:]
+        invitados = [:]
+        grupoId = ""
         elegiPuesto = false
         miPuesto = tienda.perfil.puesto(formato)
         completar()
@@ -339,7 +429,7 @@ struct PedidosView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(solicitud.jugadorNombre).font(.headline)
-                                Text("Quiere jugar de \(solicitud.posicion.nombre.lowercased())")
+                                Text(tienda.esSuplente(solicitud) ? "Suplente de \(solicitud.posicion.nombre.lowercased()): aceptalo si alguien se baja" : "Quiere jugar de \(solicitud.posicion.nombre.lowercased())")
                                     .font(.subheadline)
                                     .foregroundStyle(Tema.tenue)
                             }
@@ -383,5 +473,103 @@ struct RespuestaView: View {
     private var hayLugar: Bool {
         guard let partido = tienda.partido(solicitud.partidoId) else { return false }
         return tienda.libres(partido, solicitud.posicion) > 0
+    }
+}
+
+/// Elegir puesto y sumar amigos (ya juegan o invitados) o a alguien sin la app.
+struct SumarJugadoresView: View {
+    let formato: Formato
+    @Binding var yaJuegan: [String: String]
+    @Binding var invitados: [String: String]
+    let listo: () -> Void
+    @Environment(Tienda.self) var tienda
+    @State private var puesto: Posicion? = nil
+    @State private var nombreSinApp: String = ""
+
+    /// Nombre para mostrar: amigo, o el escrito para alguien sin la app.
+    static func nombre(_ id: String, tienda: Tienda) -> String {
+        id.hasPrefix("ext:") ? String(id.dropFirst(4)) : tienda.nombreAmigo(id)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("1. ¿De qué juega?").font(.headline)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(formato.posiciones) { posicion in
+                                Button {
+                                    puesto = posicion
+                                } label: {
+                                    Text(posicion.nombre)
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(puesto == posicion ? Tema.barra : Color.white)
+                                        .padding(.horizontal, 14)
+                                        .frame(height: 40)
+                                        .background(puesto == posicion ? Tema.lima : Tema.panel)
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    if let puesto {
+                        Text("2. ¿Quién?").font(.headline)
+                        if tienda.amigos.isEmpty {
+                            Text("Todavía no tenés amigos en la app. Agregalos desde tu perfil.").font(.footnote).foregroundStyle(Tema.tenue)
+                        }
+                        ForEach(tienda.amigos.filter { yaJuegan[$0.id] == nil && invitados[$0.id] == nil }) { amigo in
+                            HStack(spacing: 8) {
+                                Text(amigo.nombre)
+                                Spacer()
+                                Button {
+                                    yaJuegan[amigo.id] = puesto.rawValue
+                                } label: {
+                                    Text("Ya juega").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.barra).padding(.horizontal, 12).frame(height: 36).background(Tema.lima).clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                Button {
+                                    invitados[amigo.id] = puesto.rawValue
+                                } label: {
+                                    Text("Invitar").font(.footnote).fontWeight(.semibold).foregroundStyle(Color.white).padding(.horizontal, 12).frame(height: 36).background(Tema.panel).clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Text("Alguien sin la app").font(.subheadline).foregroundStyle(Tema.tenue)
+                        HStack(spacing: 8) {
+                            TextField("Nombre", text: $nombreSinApp, prompt: Text("Nombre").foregroundStyle(Tema.tenue))
+                                .textFieldStyle(.plain)
+                                .enCampo()
+                            Button {
+                                agregarSinApp(puesto)
+                            } label: {
+                                Text("Anotar").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.barra).padding(.horizontal, 14).frame(height: 44).background(Tema.lima).clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .foregroundStyle(Color.white)
+                .padding(20)
+            }
+            .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+            .navigationTitle("Sumar jugadores")
+            .tituloChico()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Listo") { listo() } }
+            }
+        }
+    }
+
+    private func agregarSinApp(_ puesto: Posicion) {
+        // Sin puntos ni barras: el nombre va de clave en la base.
+        let recortado = nombreSinApp.trimmingCharacters(in: .whitespacesAndNewlines)
+        let limpio = String(recortado.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: "/", with: "").replacingOccurrences(of: "`", with: "").prefix(30))
+        guard !limpio.isEmpty, !Moderacion.ofensivo(limpio), yaJuegan.count < 20 else { return }
+        yaJuegan["ext:" + limpio] = puesto.rawValue
+        nombreSinApp = ""
     }
 }

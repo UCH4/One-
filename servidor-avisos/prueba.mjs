@@ -12,6 +12,12 @@ const docs = {
   'one_partidos/p/mensajes/viejo': { autorId: 'caro', autorNombre: 'Caro', texto: 'Hola', fecha: ahora - 3600 },
   'one_charlas/ana_beto/mensajes/m3': { autorId: 'beto', autorNombre: 'Beto', texto: '¿Jugás el jueves?', fecha: ahora },
   'one_privados/ana': { amigos: { beto: 'Beto', caro: 'Caro' } },
+  'one_partidos/pr': { direccion: 'Cancha 2', fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', aceptados: {}, cancelado: false, reservados: { beto: 'arquero' }, invitados: { caro: 'ala' } },
+  'one_partidos/pg': { direccion: 'Cancha 3', fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', aceptados: {}, cancelado: false, grupoId: 'g1' },
+  'one_grupos/g1': { nombre: 'Los del martes', duenoId: 'ana', ids: ['ana', 'dani'], miembros: { ana: 'Ana', dani: 'Dani' } },
+  'one_grupos/g1/mensajes/mg': { autorId: 'dani', autorNombre: 'Dani', texto: '¿Quién trae pelota?', fecha: ahora },
+  'one_partidos/mio': { direccion: 'Cancha 4', fecha: ahora + 86400, organizadorId: 'ana', equipo: 'Los Pibes', vsId: 'suyo', aceptados: {}, cancelado: false },
+  'one_partidos/suyo': { direccion: 'Cancha 4', fecha: ahora + 86400, organizadorId: 'beto', equipo: 'Los del Barrio', vsId: '', aceptados: {}, cancelado: false },
   'one_torneos/t': { nombre: 'Copa', organizadorId: 'ana' },
   'one_torneos/t/invitaciones/beto_caro': { equipo: 'beto', jugador: 'caro', nombreEquipo: 'Los Pibes' },
   'one_torneos/t/mensajes/m2': { autorId: 'beto', autorNombre: 'Beto', texto: '¿Quién juega?', fecha: ahora },
@@ -71,7 +77,7 @@ await t('mensaje de amigo avisa al otro', async () => {
 });
 await t('mensaje de amigo ajeno', async () => assert.equal(await aviso({ tipo: 'mensajeAmigo', charlaId: 'ana_beto', mensajeId: 'm3' }, 'caro'), null));
 await t('partido nuevo avisa a los amigos', async () => {
-  const a = await aviso({ tipo: 'partidoNuevo', partidoId: 'p' }, 'ana');
+  const [a] = await aviso({ tipo: 'partidoNuevo', partidoId: 'p' }, 'ana');
   assert.deepEqual(a.para, ['beto', 'caro']);
   assert.equal(a.unaVez, 'partido-ana');
 });
@@ -83,4 +89,29 @@ await t('página de invitación', async () => {
   assert.doesNotMatch(html, /<script>/);
 });
 
-console.log(`${bien} de 21 bien`);
+await t('reservados e invitados reciben su aviso y los amigos el general', async () => {
+  const lista = await aviso({ tipo: 'partidoNuevo', partidoId: 'pr' }, 'ana');
+  assert.equal(lista[0].titulo, 'Ana te sumó a su partido');
+  assert.deepEqual(lista[0].para, ['beto']);
+  assert.equal(lista[1].titulo, 'Ana te quiere de ala');
+  // beto y caro ya recibieron el suyo: no les llega el general.
+  assert.equal(lista.length, 2);
+});
+await t('partido de grupo avisa al grupo', async () => {
+  const lista = await aviso({ tipo: 'partidoNuevo', partidoId: 'pg' }, 'ana');
+  assert.deepEqual(lista[0].para, ['dani']);
+  assert.equal(lista[0].titulo, 'Los del martes: nuevo partido');
+});
+await t('mensaje de grupo', async () => {
+  const a = await aviso({ tipo: 'mensajeGrupo', grupoId: 'g1', mensajeId: 'mg' }, 'dani');
+  assert.deepEqual(a.para, ['ana']);
+});
+await t('mensaje de grupo ajeno', async () => assert.equal(await aviso({ tipo: 'mensajeGrupo', grupoId: 'g1', mensajeId: 'mg' }, 'beto'), null));
+await t('desafío llega al otro organizador', async () => {
+  const a = await aviso({ tipo: 'desafio', partidoId: 'mio', rivalId: 'suyo' }, 'ana');
+  assert.deepEqual(a.para, ['beto']);
+  assert.equal(a.titulo, 'Los Pibes desafía a tu partido');
+});
+await t('desafío ajeno', async () => assert.equal(await aviso({ tipo: 'desafio', partidoId: 'mio', rivalId: 'suyo' }, 'beto'), null));
+
+console.log(`${bien} de 27 bien`);

@@ -27,20 +27,27 @@ export default {
       const acceso = await tokenDeGoogle(cuenta);
       const leer = (camino) => leerDocumento(entorno.PROYECTO, acceso, camino);
       const listar = (camino) => listarDocumentos(entorno.PROYECTO, acceso, camino);
-      const aviso = await armarAviso(evento, uid, leer, listar, Date.now() / 1000);
-      if (!aviso) return new Response('Nada para avisar', { status: 200 });
-      // Algunos avisos se mandan una sola vez cada 30 minutos (se anota en la caché de Cloudflare).
-      if (aviso.unaVez) {
-        const clave = new Request(`https://avisos.one/una-vez/${aviso.unaVez}`);
-        if (await caches.default.match(clave)) return new Response('Ya se avisó', { status: 200 });
-        await caches.default.put(clave, new Response('1', { headers: { 'Cache-Control': 'max-age=1800' } }));
-      }
+      const resultado = await armarAviso(evento, uid, leer, listar, Date.now() / 1000);
+      if (!resultado) return new Response('Nada para avisar', { status: 200 });
+      // Puede haber varios avisos distintos (por ejemplo, los invitados y los amigos).
+      const avisos = Array.isArray(resultado) ? resultado : [resultado];
       let enviados = 0;
-      // Cloudflare gratis permite 50 pedidos a internet por llamada: hasta 15 personas y 2 teléfonos cada una.
-      for (const destino of aviso.para.slice(0, 15)) {
-        const tokens = (await leer(`one_tokens/${destino}`))?.tokens ?? [];
-        for (const token of tokens.slice(-2)) {
-          if (await enviar(entorno.PROYECTO, acceso, token, aviso.titulo, aviso.texto)) enviados++;
+      // Cloudflare gratis permite 50 pedidos a internet por llamada: hasta 15 personas en total y 2 teléfonos cada una.
+      let personas = 0;
+      for (const aviso of avisos) {
+        // Algunos avisos se mandan una sola vez cada 30 minutos (se anota en la caché de Cloudflare).
+        if (aviso.unaVez) {
+          const clave = new Request(`https://avisos.one/una-vez/${aviso.unaVez}`);
+          if (await caches.default.match(clave)) continue;
+          await caches.default.put(clave, new Response('1', { headers: { 'Cache-Control': 'max-age=1800' } }));
+        }
+        for (const destino of aviso.para) {
+          if (personas >= 15) break;
+          personas++;
+          const tokens = (await leer(`one_tokens/${destino}`))?.tokens ?? [];
+          for (const token of tokens.slice(-2)) {
+            if (await enviar(entorno.PROYECTO, acceso, token, aviso.titulo, aviso.texto)) enviados++;
+          }
         }
       }
       return Response.json({ enviados });

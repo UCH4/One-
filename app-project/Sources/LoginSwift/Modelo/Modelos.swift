@@ -214,6 +214,19 @@ struct Partido: Identifiable, Codable, Hashable {
     /// Nombre de este equipo en un partido vs.
     var equipo: String = ""
 
+    /// Partido de un grupo fijo: solo lo ven sus integrantes ("" si no es de un grupo).
+    var grupoId: String = ""
+    /// Quiénes confirmaron que van ("¿Venís?").
+    var confirmados: [String: Bool] = [:]
+    /// Quiénes ya pagaron: lo marca quien organiza.
+    var pagaron: [String: Bool] = [:]
+    /// Equipos parejos armados por quien organiza: id -> 0 o 1.
+    var equipos: [String: Int] = [:]
+    /// Amigos que ya juegan: su lugar queda guardado hasta que lo confirman con un toque (id -> puesto).
+    var reservados: [String: String] = [:]
+    /// Amigos invitados con prioridad: les llega el aviso, pero el lugar sigue abierto para cualquiera (id -> puesto).
+    var invitados: [String: String] = [:]
+
     var esVs: Bool { !vsId.isEmpty }
 
     /// Desde cuántas horas antes ya no se puede bajar gratis ni sacar a nadie.

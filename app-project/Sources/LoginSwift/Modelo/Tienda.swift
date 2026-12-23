@@ -31,6 +31,15 @@ import Observation
     private(set) var mensajesPorTorneo: [String: [Mensaje]] = [:]
     // Chats privados: id del amigo -> mensajes.
     private(set) var mensajesPorAmigo: [String: [Mensaje]] = [:]
+    // Mis grupos fijos y sus chats.
+    private(set) var grupos: [Grupo] = []
+    private(set) var mensajesPorGrupo: [String: [Mensaje]] = [:]
+    // Votos a la figura de cada partido.
+    private(set) var votosPorPartido: [String: [Voto]] = [:]
+    // Cuántas veces me votaron figura (nil hasta que se carga).
+    private(set) var misVotosFigura: Int? = nil
+    // Resultados cargados de los partidos jugados.
+    private(set) var resultados: [String: ResultadoCargado] = [:]
     // Código de amigo que llegó por un enlace de invitación, para agregarlo al entrar.
     var codigoPendiente: String = ""
     // Resultado de agregar con un enlace, para mostrarlo.
@@ -139,6 +148,10 @@ import Observation
             mensajesPorTorneo[torneoId] = mensajes
         case .mensajesAmigo(let amigoId, let mensajes):
             mensajesPorAmigo[amigoId] = mensajes
+        case .grupos(let lista):
+            grupos = lista.sorted { $0.nombre < $1.nombre }
+        case .mensajesGrupo(let grupoId, let mensajes):
+            mensajesPorGrupo[grupoId] = mensajes
         case .ideas(let lista):
             ideas = lista
         }
@@ -234,8 +247,10 @@ import Observation
         let pedidos = partido.cupos.filter { $0.posicion == posicion }.reduce(0) { $0 + $1.cantidad }
         // Cuántos ya están ocupados.
         let ocupados = partido.aceptados.values.filter { $0 == posicion.rawValue }.count
+        // Los amigos reservados que todavía no confirmaron también ocupan su lugar.
+        let guardados = partido.reservados.filter { $0.value == posicion.rawValue && partido.aceptados[$0.key] == nil }.count
         // max evita un número negativo.
-        return max(0, pedidos - ocupados)
+        return max(0, pedidos - ocupados - guardados)
     }
 
     // Puestos donde todavía falta alguien.
@@ -350,12 +365,13 @@ import Observation
                 && !partido.cancelado
                 // Los privados, solo si quien organiza es mi amigo.
                 && (!partido.privado || esAmigo(partido.organizadorId))
+                // Los de un grupo, solo si estoy en el grupo.
+                && (partido.grupoId.isEmpty || grupos.contains(where: { $0.id == partido.grupoId }))
                 // No pedí lugar todavía.
                 && miSolicitud(partido.id) == nil
                 // No pasó.
                 && partido.fecha > ahora
-                // Queda lugar.
-                && lugaresLibres(partido) > 0
+                // Lleno también se ve: te podés anotar de suplente.
                 && pasaFiltros(partido, ahora: ahora)
         })
     }
@@ -436,7 +452,7 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String]) -> Bool {
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String]) -> Bool {
         guard puedeCambiar() else { return false }
         // Partido vs: dos nombres de equipo. Vacío: partido común.
         let nombres = equipos.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)) }
@@ -466,7 +482,8 @@ import Observation
                         cupos: buscados.filter { $0.cantidad > 0 }, aceptados: [:], cancelado: false,
                         precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
                         puestoOrganizador: i == 0 ? (puesto?.rawValue ?? "") : "", privado: privado,
-                        vsId: ids[1 - i], equipo: nombres[i].isEmpty ? "Equipo \(i + 1)" : nombres[i]
+                        vsId: ids[1 - i], equipo: nombres[i].isEmpty ? "Equipo \(i + 1)" : nombres[i], grupoId: grupoId,
+                        reservados: i == 0 ? reservados : [:], invitados: i == 0 ? invitados : [:]
                     )
                     datos.partidos.append(equipo)
                     guardar(.partido(equipo))
@@ -483,7 +500,8 @@ import Observation
                 cupos: cupos.filter { $0.cantidad > 0 },
                 aceptados: [:], cancelado: false,
                 precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
-                puestoOrganizador: puesto?.rawValue ?? "", privado: privado
+                puestoOrganizador: puesto?.rawValue ?? "", privado: privado, grupoId: grupoId,
+                reservados: reservados, invitados: invitados
             )
             datos.partidos.append(partido)
             guardar(.partido(partido))
@@ -514,7 +532,8 @@ import Observation
     // Pide un lugar. El guard controla que se pueda.
     func pedirLugar(_ partidoId: String, posicion: Posicion) {
         guard puedeCambiar() else { return }
-        guard let partido = partido(partidoId), !esMio(partido), miSolicitud(partidoId) == nil, libres(partido, posicion) > 0 else { return }
+        // Si el puesto está lleno, el pedido queda de suplente: el organizador lo acepta si alguien se baja.
+        guard let partido = partido(partidoId), !esMio(partido), miSolicitud(partidoId) == nil, partido.cupos.contains(where: { $0.posicion == posicion }) else { return }
         // El id junta partido y jugador: así nadie puede pedir dos veces.
         let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: posicion, estado: .pendiente)
         datos.solicitudes.append(solicitud)
@@ -1199,6 +1218,306 @@ import Observation
         let mensaje = Mensaje(id: UUID().uuidString, partidoId: "torneo:" + torneoId, autorId: perfil.id, autorNombre: perfil.nombre, texto: limpio, fecha: Date())
         mensajesPorTorneo[torneoId] = (mensajesPorTorneo[torneoId] ?? []) + [mensaje]
         nube?.enviar(.mensajeTorneo(torneoId, mensaje))
+    }
+
+    // MARK: ¿Venís?, lista de espera, equipos, pagos y figura
+
+    /// Juego en este partido (no lo organizo).
+    func juego(_ partido: Partido) -> Bool { partido.aceptados[perfil.id] != nil }
+
+    /// "¿Venís?": se pregunta desde 48 horas antes a los aceptados que no confirmaron.
+    func debeConfirmar(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        juego(partido) && !partido.cancelado && partido.confirmados[perfil.id] != true
+            && partido.fecha > ahora && partido.horasParaEmpezar(ahora) <= 48.0
+    }
+
+    func confirmar(_ partidoId: String) {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), juego(datos.partidos[indice]) else { return }
+        datos.partidos[indice].confirmados[perfil.id] = true
+        guardar(.confirmo(partidoId))
+        agendarRecordatorios(forzar: true)
+    }
+
+    /// Suplente: pidió un puesto que ya está lleno.
+    func esSuplente(_ solicitud: Solicitud) -> Bool {
+        guard solicitud.estado == .pendiente, let partido = partido(solicitud.partidoId) else { return false }
+        return libres(partido, solicitud.posicion) == 0
+    }
+
+    /// Me guardaron un lugar o me invitaron, y todavía no estoy: el puesto, si puedo sumarme.
+    func lugarParaMi(_ partido: Partido) -> Posicion? {
+        guard !partido.cancelado, partido.fecha > Date(), !esMio(partido), partido.aceptados[perfil.id] == nil, miSolicitud(partido.id) == nil else { return nil }
+        if let puesto = partido.reservados[perfil.id] { return Posicion(rawValue: puesto) }
+        if let puesto = partido.invitados[perfil.id], let posicion = Posicion(rawValue: puesto), libres(partido, posicion) > 0 { return posicion }
+        return nil
+    }
+
+    /// Me sumo directo al lugar que me guardaron o al que me invitaron.
+    func sumarme(_ partidoId: String) {
+        guard puedeCambiar(), let partido = partido(partidoId), let puesto = lugarParaMi(partido) else { return }
+        let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: puesto, estado: .aceptada)
+        datos.solicitudes.append(solicitud)
+        if let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }) {
+            datos.partidos[indice].aceptados[perfil.id] = puesto.rawValue
+        }
+        guardar(.meSumo(solicitud))
+    }
+
+    /// Partidos donde me guardaron un lugar o me invitaron, para avisarme.
+    var meInvitaron: [Partido] {
+        datos.partidos.filter { lugarParaMi($0) != nil }.sorted { $0.fecha < $1.fecha }
+    }
+
+    /// Quien organiza marca o desmarca que alguien pagó.
+    func alternarPago(_ partidoId: String, _ jugadorId: String) {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
+        var pagos = datos.partidos[indice].pagaron
+        pagos[jugadorId] = pagos[jugadorId] == true ? nil : true
+        datos.partidos[indice].pagaron = pagos
+        guardar(.pagos(partidoId, pagos))
+    }
+
+    /// Todos los que juegan, quien organiza incluido si juega: id -> puesto.
+    func plantel(_ partido: Partido) -> [String: String] {
+        var lista = partido.aceptados
+        if !partido.puestoOrganizador.isEmpty { lista[partido.organizadorId] = partido.puestoOrganizador }
+        return lista
+    }
+
+    /// Arma (o vuelve a armar) dos equipos parejos con los que juegan.
+    func armarEquipos(_ partidoId: String) {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
+        let partido = datos.partidos[indice]
+        // Los votos de figura de este partido, si hay, ayudan a separar a los mejores.
+        var puntos: [String: Int] = [:]
+        for voto in votosPorPartido[partidoId] ?? [] { puntos[voto.elegido] = (puntos[voto.elegido] ?? 0) + 1 }
+        let equipos = EquiposParejos.armar(plantel(partido), puntos: puntos)
+        datos.partidos[indice].equipos = equipos
+        guardar(.equipos(partidoId, equipos))
+    }
+
+    /// Se vota hasta 7 días después, entre los que jugaron.
+    func puedoVotar(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        guard !partido.cancelado, partido.fecha < ahora, ahora.timeIntervalSince(partido.fecha) < Voto.dias * 86400.0 else { return false }
+        return plantel(partido)[perfil.id] != nil || esMio(partido)
+    }
+
+    func cargarVotos(_ partidoId: String) async {
+        guard let nube else { return }
+        if let lista = try? await nube.traerVotos(partidoId) { votosPorPartido[partidoId] = lista }
+    }
+
+    func miVoto(_ partidoId: String) -> String? {
+        votosPorPartido[partidoId]?.first(where: { $0.votante == perfil.id })?.elegido
+    }
+
+    func votosDe(_ partidoId: String, _ jugadorId: String) -> Int {
+        (votosPorPartido[partidoId] ?? []).filter { $0.elegido == jugadorId }.count
+    }
+
+    /// La figura: el más votado, si hay votos.
+    func figura(_ partido: Partido) -> String? {
+        var mejor: String? = nil
+        var votos = 0
+        for id in plantel(partido).keys.sorted() {
+            let n = votosDe(partido.id, id)
+            if n > votos {
+                votos = n
+                mejor = id
+            }
+        }
+        return mejor
+    }
+
+    func votarFigura(_ partidoId: String, _ elegido: String) {
+        guard puedeCambiar(), let partido = partido(partidoId), puedoVotar(partido), elegido != perfil.id, plantel(partido)[elegido] != nil else { return }
+        let voto = Voto(partidoId: partidoId, votante: perfil.id, elegido: elegido)
+        var lista = (votosPorPartido[partidoId] ?? []).filter { $0.votante != perfil.id }
+        lista.append(voto)
+        votosPorPartido[partidoId] = lista
+        guardar(.figura(voto))
+    }
+
+    /// Mis números para el perfil.
+    var estadisticas: Estadisticas {
+        var numeros = Estadisticas.calcular(datos.partidos, yo: perfil.id)
+        numeros.votosFigura = misVotosFigura ?? 0
+        return numeros
+    }
+
+    func cargarEstadisticas() async {
+        guard let nube else { return }
+        if let n = try? await nube.traerVotosRecibidos(perfil.id) { misVotosFigura = n }
+    }
+
+    // MARK: Resultado e historial
+
+    /// Se carga desde que empieza hasta 7 días después.
+    func puedoCargarResultado(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        esMio(partido) && !partido.cancelado && partido.fecha < ahora && ahora.timeIntervalSince(partido.fecha) < Voto.dias * 86400.0
+    }
+
+    /// Valida quien jugó y no organiza.
+    func puedoValidar(_ partido: Partido) -> Bool {
+        !partido.cancelado && partido.fecha < Date() && juego(partido) && resultados[partido.id] != nil
+    }
+
+    func cargarResultado(_ partidoId: String) async {
+        guard let nube else { return }
+        if let cargado = try? await nube.traerResultado(partidoId) { resultados[partidoId] = cargado }
+    }
+
+    /// Quien organiza guarda (o corrige) el resultado. Cada corrección pide validar de nuevo.
+    func guardarResultado(_ partidoId: String, golesA: Int, golesB: Int, goles: [String: Int], comentario: String) {
+        guard puedeCambiar(), let partido = partido(partidoId), puedoCargarResultado(partido) else { return }
+        let texto = String(comentario.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+        if Moderacion.ofensivo(texto) {
+            aviso = Moderacion.aviso
+            return
+        }
+        // Solo goles de los que jugaron, y entre 0 y 30.
+        let plantel = plantel(partido)
+        var limpios: [String: Int] = [:]
+        for (id, n) in goles where plantel[id] != nil && n > 0 { limpios[id] = min(n, 30) }
+        let version = (resultados[partidoId]?.resultado.version ?? 0) + 1
+        let resultado = Resultado(partidoId: partidoId, golesA: max(0, min(golesA, 99)), golesB: max(0, min(golesB, 99)), goles: limpios, comentario: texto, version: version)
+        resultados[partidoId] = ResultadoCargado(resultado: resultado, validaciones: [])
+        guardar(.resultado(resultado))
+    }
+
+    /// "Fui y es correcto" o "no es así".
+    func validar(_ partidoId: String, deAcuerdo: Bool) {
+        guard puedeCambiar(), let partido = partido(partidoId), puedoValidar(partido), var cargado = resultados[partidoId] else { return }
+        let validacion = Validacion(jugadorId: perfil.id, deAcuerdo: deAcuerdo, version: cargado.resultado.version)
+        cargado.validaciones = cargado.validaciones.filter { $0.jugadorId != perfil.id } + [validacion]
+        resultados[partidoId] = cargado
+        guardar(.validacion(partidoId, validacion))
+    }
+
+    func miValidacion(_ partidoId: String) -> Validacion? {
+        guard let cargado = resultados[partidoId] else { return nil }
+        return cargado.validaciones.first(where: { $0.jugadorId == perfil.id && $0.version == cargado.resultado.version })
+    }
+
+    /// Partidos que ya jugué u organicé, del más nuevo al más viejo.
+    var historial: [Partido] {
+        datos.partidos.filter { !$0.cancelado && $0.fecha < Date() && (esMio($0) || juego($0)) }.sorted { $0.fecha > $1.fecha }
+    }
+
+    /// Nombre de cualquiera que jugó ese partido.
+    func nombreEn(_ partido: Partido, _ id: String) -> String {
+        jugadoresDe(partido).first(where: { $0.id == id })?.nombre ?? "Jugador"
+    }
+
+    // MARK: Vs entre dos organizadores
+
+    /// Partidos de otros organizadores con los que puedo jugar vs: mismo formato, mismo día y sin rival.
+    func rivalesPosibles(_ partido: Partido) -> [Partido] {
+        datos.partidos.filter { otro in
+            otro.id != partido.id && otro.organizadorId != perfil.id && !otro.cancelado && !otro.esVs
+                && otro.formato == partido.formato && otro.fecha > Date()
+                && Calendar.current.isDate(otro.fecha, inSameDayAs: partido.fecha)
+                && !bloqueado(otro.organizadorId)
+        }.sorted { distanciaEntre($0, partido) < distanciaEntre($1, partido) }
+    }
+
+    private func distanciaEntre(_ a: Partido, _ b: Partido) -> Double { a.lugar.distancia(a: b.lugar) }
+
+    /// Desafío a otro partido: el mío queda apuntando al suyo, y le llega el aviso.
+    func desafiar(_ partidoId: String, a rivalId: String, equipo: String) {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
+        let nombre = String(equipo.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
+        let limpio = nombre.isEmpty ? String(perfil.nombre.prefix(24)) + " FC" : nombre
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return
+        }
+        datos.partidos[indice].vsId = rivalId
+        datos.partidos[indice].equipo = String(limpio)
+        guardar(.vinculo(partidoId, rivalId, String(limpio)))
+    }
+
+    /// Partidos que desafiaron al mío y todavía no acepté.
+    func desafiosA(_ partido: Partido) -> [Partido] {
+        guard esMio(partido), !partido.esVs else { return [] }
+        return datos.partidos.filter { $0.vsId == partido.id && !$0.cancelado }
+    }
+
+    /// Acepto el desafío: mi partido apunta al suyo y quedan enlazados.
+    func aceptarDesafio(_ partidoId: String, de rivalId: String, equipo: String) {
+        desafiar(partidoId, a: rivalId, equipo: equipo)
+    }
+
+    /// El rival quedó enlazado de los dos lados.
+    func vsConfirmado(_ partido: Partido) -> Bool {
+        guard let otro = rival(partido) else { return false }
+        return otro.vsId == partido.id
+    }
+
+    // MARK: Grupos fijos
+
+    func grupo(_ id: String) -> Grupo? { grupos.first(where: { $0.id == id }) }
+
+    func esDueno(_ grupo: Grupo) -> Bool { grupo.duenoId == perfil.id }
+
+    /// Crea un grupo con algunos de mis amigos. Devuelve su id.
+    @discardableResult func crearGrupo(_ nombre: String, con amigos: [Persona]) -> String? {
+        guard puedeCambiar() else { return nil }
+        let limpio = String(nombre.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+        guard !limpio.isEmpty else { return nil }
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return nil
+        }
+        var miembros: [String: String] = [perfil.id: String(perfil.nombre.prefix(40))]
+        for amigo in amigos.prefix(Grupo.maximo - 1) { miembros[amigo.id] = String(amigo.nombre.prefix(40)) }
+        let grupo = Grupo(id: UUID().uuidString, nombre: limpio, duenoId: perfil.id, miembros: miembros)
+        grupos = (grupos + [grupo]).sorted { $0.nombre < $1.nombre }
+        guardar(.grupo(grupo))
+        return grupo.id
+    }
+
+    /// Quien lo creó suma o saca a alguien.
+    func alternarEnGrupo(_ grupoId: String, _ persona: Persona) {
+        guard puedeCambiar(), let indice = grupos.firstIndex(where: { $0.id == grupoId }), esDueno(grupos[indice]), persona.id != perfil.id else { return }
+        if grupos[indice].miembros[persona.id] != nil {
+            grupos[indice].miembros[persona.id] = nil
+        } else if grupos[indice].miembros.count < Grupo.maximo {
+            grupos[indice].miembros[persona.id] = String(persona.nombre.prefix(40))
+        }
+        guardar(.grupo(grupos[indice]))
+    }
+
+    /// Quien lo creó lo borra; los demás se van.
+    func dejarGrupo(_ grupoId: String) {
+        guard puedeCambiar(), let grupo = grupo(grupoId) else { return }
+        grupos.removeAll(where: { $0.id == grupoId })
+        guardar(esDueno(grupo) ? .bajaGrupo(grupoId) : .salirGrupo(grupoId))
+    }
+
+    func abrirChatGrupo(_ id: String) { nube?.seguirChatGrupo(id) }
+    func cerrarChatGrupo(_ id: String) { nube?.dejarChatGrupo(id) }
+
+    func mensajesGrupo(_ grupoId: String) -> [Mensaje] {
+        (mensajesPorGrupo[grupoId] ?? []).filter { !bloqueado($0.autorId) }.sorted { $0.fecha < $1.fecha }
+    }
+
+    func enviarGrupo(_ texto: String, a grupoId: String) {
+        guard puedeCambiar() else { return }
+        let limpio = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        guard !limpio.isEmpty, grupo(grupoId) != nil else { return }
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return
+        }
+        let mensaje = Mensaje(id: UUID().uuidString, partidoId: "grupo:" + grupoId, autorId: perfil.id, autorNombre: perfil.nombre, texto: limpio, fecha: Date())
+        mensajesPorGrupo[grupoId] = (mensajesPorGrupo[grupoId] ?? []) + [mensaje]
+        nube?.enviar(.mensajeGrupo(grupoId, mensaje))
+    }
+
+    /// Partidos que vienen de un grupo.
+    func partidosDe(_ grupoId: String) -> [Partido] {
+        datos.partidos.filter { $0.grupoId == grupoId && !$0.cancelado && $0.fecha > Date() }.sorted { $0.fecha < $1.fecha }
     }
 
     // MARK: Chat con amigos

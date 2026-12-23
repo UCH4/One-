@@ -120,6 +120,109 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: grupos fijos ("Los del martes"). Los ven y usan solo sus integrantes.
+    // miembros es id -> nombre, e ids la misma lista, para poder buscar "mis grupos".
+    // ==========================================================
+    match /one_grupos/{grupoId} {
+      function valido(d) {
+        return d.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'ids'])
+          && textoEntre(d.nombre, 1, 40)
+          && d.miembros is map && d.miembros.size() >= 1 && d.miembros.size() <= 40
+          && d.ids is list && d.ids.size() == d.miembros.size()
+          && d.ids.toSet() == d.miembros.keys().toSet()
+          && d.duenoId in d.miembros;
+      }
+      // Un integrante que no lo creó se va: solo se saca a sí mismo.
+      function meVoy() {
+        let antes = resource.data;
+        let ahora = request.resource.data;
+        return currentUID() in antes.ids && currentUID() != antes.duenoId
+          && ahora.diff(antes).affectedKeys().hasOnly(['miembros', 'ids'])
+          && ahora.miembros.keys().toSet() == antes.miembros.keys().toSet().difference([currentUID()].toSet())
+          && ahora.ids.toSet() == ahora.miembros.keys().toSet();
+      }
+      allow read: if isAuthenticated() && currentUID() in resource.data.ids;
+      allow create: if isAuthenticated() && request.resource.data.duenoId == currentUID() && valido(request.resource.data);
+      allow update: if isAuthenticated() && (
+        (resource.data.duenoId == currentUID() && request.resource.data.duenoId == currentUID() && valido(request.resource.data))
+        || meVoy());
+      allow delete: if isAuthenticated() && resource.data.duenoId == currentUID();
+
+      match /mensajes/{mensajeId} {
+        function dentro() {
+          return currentUID() in get(/databases/$(database)/documents/one_grupos/$(grupoId)).data.ids;
+        }
+        allow read: if isAuthenticated() && dentro();
+        allow create: if isAuthenticated() && dentro()
+          && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'texto', 'fecha'])
+          && request.resource.data.autorId == currentUID()
+          && textoEntre(request.resource.data.autorNombre, 1, 40)
+          && textoEntre(request.resource.data.texto, 1, 500)
+          && request.resource.data.fecha is number;
+        allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
+      }
+    }
+
+    // ==========================================================
+    // ONE: votos a la figura del partido. Votan los que jugaron, hasta 7 días después,
+    // a otro que jugó. Uno por persona y partido; se puede cambiar.
+    // ==========================================================
+    match /one_resultados/{partidoId} {
+      function partido() { return get(/databases/$(database)/documents/one_partidos/$(partidoId)).data; }
+      function jugo(p, persona) {
+        return (p.organizadorId == persona && p.get('puestoOrganizador', '') != '') || persona in p.aceptados;
+      }
+      function participa(p) { return p.organizadorId == currentUID() || currentUID() in p.aceptados; }
+      function resultadoValido(d, versionAnterior) {
+        let p = partido();
+        return d.keys().hasOnly(['golesA', 'golesB', 'goles', 'comentario', 'version'])
+          && p.organizadorId == currentUID() && p.cancelado == false
+          && horasPara(p) < 0 && horasPara(p) > -168
+          && d.golesA is int && d.golesA >= 0 && d.golesA <= 99
+          && d.golesB is int && d.golesB >= 0 && d.golesB <= 99
+          && d.goles is map && d.goles.size() <= 30
+          && textoEntre(d.comentario, 0, 300)
+          && d.version == versionAnterior + 1;
+      }
+      // Los que jugaron (y quien organiza) ven el resultado.
+      allow read: if isAuthenticated() && participa(partido());
+      // Solo quien organiza lo carga o lo corrige; cada corrección sube la versión.
+      allow create: if isAuthenticated() && resultadoValido(request.resource.data, 0);
+      allow update: if isAuthenticated() && resultadoValido(request.resource.data, resource.data.version);
+
+      // "Fui y es correcto": cada jugador valida la versión actual. El organizador no se valida a sí mismo.
+      match /validaciones/{jugadorId} {
+        allow read: if isAuthenticated() && participa(partido());
+        allow create, update: if isAuthenticated() && jugadorId == currentUID()
+          && currentUID() in partido().aceptados
+          && request.resource.data.keys().hasOnly(['deAcuerdo', 'version'])
+          && request.resource.data.deAcuerdo is bool
+          && request.resource.data.version == get(/databases/$(database)/documents/one_resultados/$(partidoId)).data.version;
+      }
+    }
+
+    match /one_votos/{votoId} {
+      function juega(p, persona) {
+        return (p.organizadorId == persona && p.get('puestoOrganizador', '') != '') || persona in p.aceptados;
+      }
+      function votoValido(d) {
+        let p = get(/databases/$(database)/documents/one_partidos/$(d.partidoId)).data;
+        return d.keys().hasOnly(['partidoId', 'votante', 'elegido'])
+          && d.partidoId is string && d.elegido is string
+          && votoId == d.partidoId + '_' + currentUID()
+          && d.votante == currentUID()
+          && d.elegido != currentUID()
+          && p.cancelado == false
+          && horasPara(p) < 0 && horasPara(p) > -168
+          && (juega(p, currentUID()) || p.organizadorId == currentUID())
+          && juega(p, d.elegido);
+      }
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && votoValido(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.votante == currentUID();
+    }
+
+    // ==========================================================
     // ONE: tokens de notificaciones de cada teléfono. Solo su dueño;
     // el servidor de avisos los lee con su propia cuenta, sin pasar por estas reglas.
     // ==========================================================
@@ -274,6 +377,42 @@ service cloud.firestore {
       function cancelo() {
         return cambios().hasOnly(['cancelado']) && request.resource.data.cancelado == true;
       }
+      // "¿Venís?": un aceptado confirma que va. Solo se toca a sí mismo.
+      function confirmoYo() {
+        let antes = resource.data.get('confirmados', {});
+        let ahora = request.resource.data.confirmados;
+        return cambios().hasOnly(['confirmados'])
+          && ahora is map
+          && ahora.diff(antes).affectedKeys().hasOnly([currentUID()])
+          && currentUID() in resource.data.aceptados
+          && ahora[currentUID()] == true;
+      }
+      // Un amigo reservado o invitado se suma solo, en el puesto que le guardaron, junto con su pedido ya aceptado.
+      function meSumo() {
+        let antes = resource.data.aceptados;
+        let ahora = request.resource.data.aceptados;
+        let puesto = ahora.get(currentUID(), '');
+        return cambios().hasOnly(['aceptados'])
+          && ahora.diff(antes).affectedKeys().hasOnly([currentUID()])
+          && ahora.diff(antes).addedKeys().hasOnly([currentUID()])
+          && puesto != ''
+          && (resource.data.get('reservados', {}).get(currentUID(), '') == puesto
+              || resource.data.get('invitados', {}).get(currentUID(), '') == puesto)
+          && getAfter(/databases/$(database)/documents/one_solicitudes/$(partidoId + '_' + currentUID())).data.estado == 'aceptada';
+      }
+      // Quien organiza vincula su partido con el de otro para jugar "vs".
+      function vinculo() {
+        let d = request.resource.data;
+        return cambios().hasOnly(['vsId', 'equipo'])
+          && textoEntre(d.vsId, 1, 160) && textoEntre(d.equipo, 1, 30);
+      }
+      // Quien organiza marca quién pagó y arma los equipos parejos.
+      function anoto() {
+        let d = request.resource.data;
+        return cambios().hasOnly(['pagaron', 'equipos'])
+          && d.get('pagaron', {}) is map && d.get('pagaron', {}).size() <= 40
+          && d.get('equipos', {}) is map && d.get('equipos', {}).size() <= 40;
+      }
 
       // Precio por jugador en pesos y una nota corta.
       function extrasValidos(d) {
@@ -284,14 +423,19 @@ service cloud.firestore {
           && d.get('privado', false) is bool
           // Partido vs: el id del equipo rival y el nombre de este equipo.
           && textoEntre(d.get('vsId', ''), 0, 160)
-          && textoEntre(d.get('equipo', ''), 0, 30);
+          && textoEntre(d.get('equipo', ''), 0, 30)
+          // Partido de un grupo fijo.
+          && textoEntre(d.get('grupoId', ''), 0, 160)
+          // Amigos que ya juegan (lugar guardado) e invitados con prioridad.
+          && d.get('reservados', {}) is map && d.get('reservados', {}).size() <= 22
+          && d.get('invitados', {}) is map && d.get('invitados', {}).size() <= 22;
       }
 
       allow read: if isAuthenticated();
       allow create: if isAuthenticated()
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
                                                  'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota',
-                                                 'puestoOrganizador', 'privado', 'vsId', 'equipo'])
+                                                 'puestoOrganizador', 'privado', 'vsId', 'equipo', 'grupoId', 'reservados', 'invitados'])
         && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)
@@ -316,8 +460,10 @@ service cloud.firestore {
       }
       allow update: if isAuthenticated() && (
         meBajo()
+        || (resource.data.cancelado == false && confirmoYo())
+        || (resource.data.cancelado == false && meSumo())
         || (resource.data.organizadorId == currentUID() && borroMiCuenta())
-        || (resource.data.organizadorId == currentUID() && resource.data.cancelado == false && (acepto() || cancelo() || saco() || edito())));
+        || (resource.data.organizadorId == currentUID() && resource.data.cancelado == false && (acepto() || cancelo() || saco() || edito() || anoto() || vinculo())));
 
       // Chat: solo quien organiza y los aceptados.
       match /mensajes/{mensajeId} {
@@ -355,7 +501,23 @@ service cloud.firestore {
           && partido.cancelado == false
           && pedido.posicion in partido.cupos
           && !meBloqueo(partido.organizadorId)
-          && (partido.get('privado', false) == false || soySuAmigo(partido.organizadorId));
+          && (partido.get('privado', false) == false || soySuAmigo(partido.organizadorId))
+          && (partido.get('grupoId', '') == '' || estoyEnElGrupo(partido.grupoId));
+      }
+      // Partidos de un grupo fijo: solo sus integrantes pueden pedir lugar.
+      function estoyEnElGrupo(grupoId) {
+        let grupo = /databases/$(database)/documents/one_grupos/$(grupoId);
+        return exists(grupo) && currentUID() in get(grupo).data.ids;
+      }
+      // Un amigo reservado o invitado entra directo, en su puesto, si en la misma operación se anota en el partido.
+      function meSumoValido(pedido) {
+        let partido = get(ruta(pedido.partidoId)).data;
+        let despues = getAfter(ruta(pedido.partidoId)).data;
+        return partido.organizadorId == pedido.organizadorId
+          && partido.cancelado == false
+          && (partido.get('reservados', {}).get(currentUID(), '') == pedido.posicion
+              || partido.get('invitados', {}).get(currentUID(), '') == pedido.posicion)
+          && despues.aceptados.get(currentUID(), '') == pedido.posicion;
       }
       // Partidos privados: solo los amigos de quien organiza pueden pedir lugar.
       function soySuAmigo(organizadorId) {
@@ -370,8 +532,8 @@ service cloud.firestore {
         && solicitudId == request.resource.data.partidoId + '_' + currentUID()
         && request.resource.data.jugadorId == currentUID()
         && textoEntre(request.resource.data.jugadorNombre, 1, 40)
-        && request.resource.data.estado == 'pendiente'
-        && pedidoValido(request.resource.data);
+        && ((request.resource.data.estado == 'pendiente' && pedidoValido(request.resource.data))
+            || (request.resource.data.estado == 'aceptada' && meSumoValido(request.resource.data)));
       // Solo quien organiza responde, una vez. Al aceptar, también tiene que anotarlo en el partido.
       // Sacar a un aceptado: pasa a rechazado y sale del partido en la misma operación.
       allow update: if isAuthenticated()

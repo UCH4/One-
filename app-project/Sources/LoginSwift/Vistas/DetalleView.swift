@@ -52,6 +52,9 @@ struct DetalleView: View {
                 Text(estado(partido)).font(.headline).foregroundStyle(Tema.lima)
                 Text(partido.direccion).font(Tema.titular(36))
                 if partido.esVs { versus(partido) }
+                // ¿Venís? y lugar guardado por un amigo.
+                ConfirmarView(partido: partido) { confirmar = true }
+                LugarGuardadoView(partido: partido)
                 VStack(spacing: 0) {
                     dato("Cuándo", "\(Fechas.dia(partido.fecha)), \(Fechas.hora(partido.fecha))")
                     if !partido.zona.isEmpty { dato("Zona", partido.zona) }
@@ -91,6 +94,11 @@ struct DetalleView: View {
                 .frame(minHeight: 44)
                 lugares(partido)
                 juegan(partido)
+                ReservadosView(partido: partido)
+                EquiposView(partido: partido)
+                FiguraView(partido: partido)
+                ResultadoPartidoView(partido: partido)
+                DesafioView(partido: partido, abrir: abrir)
                 // Mandarlo por WhatsApp para completarlo.
                 if !partido.cancelado && partido.fecha > Date() {
                     ShareLink(item: tienda.textoParaCompartir(partido)) {
@@ -154,10 +162,30 @@ struct DetalleView: View {
                 ForEach(jugadores) { persona in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(persona.nombre)
+                            HStack(spacing: 6) {
+                                Text(persona.nombre)
+                                // Confirmó que va ("¿Venís?").
+                                if partido.confirmados[persona.id] == true {
+                                    Image(systemName: "checkmark.circle.fill").font(.footnote).foregroundStyle(Tema.lima).accessibilityLabel("Confirmó")
+                                }
+                            }
                             Text(tienda.puestoEn(partido, persona.id)?.nombre ?? "").font(.footnote).foregroundStyle(Tema.tenue)
                         }
                         Spacer()
+                        // Quien organiza marca quién ya pagó; los demás solo lo ven.
+                        if partido.precio > 0 && persona.id != partido.organizadorId {
+                            let pago = partido.pagaron[persona.id] == true
+                            if tienda.esMio(partido) && !partido.cancelado {
+                                Button {
+                                    tienda.alternarPago(partido.id, persona.id)
+                                } label: {
+                                    Text(pago ? "Pagó" : "Debe").font(.footnote).fontWeight(.semibold).foregroundStyle(pago ? Tema.lima : Tema.tenue).frame(minWidth: 44, minHeight: 40)
+                                }
+                                .buttonStyle(.plain)
+                            } else if pago {
+                                Text("Pagó").font(.footnote).foregroundStyle(Tema.lima)
+                            }
+                        }
                         // A quien organiza no se lo saca ni se le marca falta.
                         if persona.id == partido.organizadorId {
                             EmptyView()
@@ -191,6 +219,9 @@ struct DetalleView: View {
                 Text(partido.equipo).font(.headline).foregroundStyle(Tema.lima)
                 Text("vs").font(.subheadline).foregroundStyle(Tema.tenue)
                 Text(rival?.equipo ?? "Equipo rival").font(.headline)
+            }
+            if rival != nil && !tienda.vsConfirmado(partido) {
+                Text("Esperando que el otro organizador acepte el desafío.").font(.footnote).foregroundStyle(Tema.tenue)
             }
             if let rival {
                 let jugadores = tienda.jugadoresDe(rival)
@@ -272,7 +303,8 @@ struct DetalleView: View {
                         Button {
                             tienda.pedirLugar(partidoId, posicion: cupo.posicion)
                         } label: {
-                            Text("Unirme")
+                            // Lleno: queda de suplente, por si alguien se baja.
+                            Text(tienda.libres(partido, cupo.posicion) > 0 ? "Unirme" : "Suplente")
                                 .font(.subheadline)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(Tema.barra)
@@ -282,7 +314,7 @@ struct DetalleView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Unirme como \(cupo.posicion.nombre.lowercased())")
+                        .accessibilityLabel(tienda.libres(partido, cupo.posicion) > 0 ? "Unirme como \(cupo.posicion.nombre.lowercased())" : "Anotarme de suplente como \(cupo.posicion.nombre.lowercased())")
                     }
                 }
                 .frame(minHeight: 48)
@@ -292,7 +324,8 @@ struct DetalleView: View {
 
     // Todas las condiciones para pedir un lugar.
     private func puedePedir(_ partido: Partido, _ posicion: Posicion) -> Bool {
-        !partido.cancelado && !tienda.esMio(partido) && tienda.miSolicitud(partidoId) == nil && partido.fecha > Date() && tienda.libres(partido, posicion) > 0
+        !partido.cancelado && !tienda.esMio(partido) && tienda.miSolicitud(partidoId) == nil && partido.fecha > Date()
+            && partido.aceptados[tienda.perfil.id] == nil && tienda.lugarParaMi(partido) == nil
     }
 
     // Cuántos lugares quedan.

@@ -1,0 +1,155 @@
+import Foundation
+
+/// Un grupo fijo, como "Los del martes": siempre la misma gente, con chat propio.
+/// Sus partidos solo los ven quienes están en el grupo.
+struct Grupo: Identifiable, Hashable {
+    var id: String
+    var nombre: String
+    /// Quien lo creó: es el único que suma o saca gente.
+    var duenoId: String
+    /// Integrantes: id -> nombre. Quien lo creó también está.
+    var miembros: [String: String]
+
+    /// Integrantes por nombre, para mostrar.
+    var personas: [Persona] {
+        miembros.map { Persona(id: $0.key, nombre: $0.value) }.sorted { $0.nombre < $1.nombre }
+    }
+
+    /// Las reglas aceptan hasta 40.
+    static let maximo = 40
+}
+
+/// El voto a la figura de un partido. Cada uno vota una vez por partido (y lo puede cambiar).
+struct Voto: Identifiable, Hashable {
+    var partidoId: String
+    var votante: String
+    var elegido: String
+
+    var id: String { partidoId + "_" + votante }
+
+    /// Hasta cuántos días después del partido se puede votar.
+    static let dias = 7.0
+}
+
+/// Números de una persona para su perfil.
+struct Estadisticas: Hashable {
+    var jugados: Int = 0
+    var organizados: Int = 0
+    /// Puesto en el que más jugó, si jugó alguno.
+    var puestoFavorito: Posicion? = nil
+    /// Votos de figura que recibió.
+    var votosFigura: Int = 0
+
+    /// Cuenta los partidos ya jugados donde estuvo, como jugador o como organizador.
+    static func calcular(_ partidos: [Partido], yo: String, ahora: Date = Date()) -> Estadisticas {
+        var resultado = Estadisticas()
+        var porPuesto: [Posicion: Int] = [:]
+        for partido in partidos where !partido.cancelado && partido.fecha < ahora {
+            if partido.organizadorId == yo {
+                resultado.organizados += 1
+                if let puesto = Posicion(rawValue: partido.puestoOrganizador) {
+                    resultado.jugados += 1
+                    porPuesto[puesto] = (porPuesto[puesto] ?? 0) + 1
+                }
+            } else if let puesto = Posicion(rawValue: partido.aceptados[yo] ?? "") {
+                resultado.jugados += 1
+                porPuesto[puesto] = (porPuesto[puesto] ?? 0) + 1
+            }
+        }
+        // El más jugado; si empatan, el primero en la lista de puestos, para que no cambie solo.
+        var mejor = 0
+        for posicion in Posicion.allCases {
+            let veces = porPuesto[posicion] ?? 0
+            if veces > mejor {
+                mejor = veces
+                resultado.puestoFavorito = posicion
+            }
+        }
+        return resultado
+    }
+}
+
+/// Reparte a los que juegan en dos equipos parejos.
+enum EquiposParejos {
+    /// Nombres de los dos equipos.
+    static let nombres = ["Claros", "Oscuros"]
+
+    /// Línea de cada puesto: 0 arco, 1 defensa, 2 medio, 3 ataque.
+    static func linea(_ posicion: Posicion?) -> Int {
+        guard let posicion else { return 2 }
+        switch posicion {
+        case .arquero: return 0
+        case .cierre, .defensor, .central, .lateral, .lateralDerecho, .lateralIzquierdo: return 1
+        case .ala, .mediocampista, .volante, .volanteCentral, .volanteDerecho, .volanteIzquierdo, .enganche: return 2
+        case .pivot, .delantero, .extremoDerecho, .extremoIzquierdo: return 3
+        }
+    }
+
+    /// jugadores: id -> nombre interno del puesto ("" si no se sabe). puntos: cuánto rinde cada uno (votos de figura), para separar a los mejores.
+    /// Recorre línea por línea y le da cada jugador al equipo que tiene menos gente (y, si empatan, menos puntos).
+    static func armar(_ jugadores: [String: String], puntos: [String: Int]) -> [String: Int] {
+        var equipo: [String: Int] = [:]
+        var cantidad = [0, 0]
+        var fuerza = [0, 0]
+        let ordenados = jugadores.keys.sorted { a, b in
+            let la = linea(Posicion(rawValue: jugadores[a] ?? ""))
+            let lb = linea(Posicion(rawValue: jugadores[b] ?? ""))
+            if la != lb { return la < lb }
+            let pa = puntos[a] ?? 0
+            let pb = puntos[b] ?? 0
+            if pa != pb { return pa > pb }
+            return a < b
+        }
+        for id in ordenados {
+            let destino: Int
+            if cantidad[0] != cantidad[1] {
+                destino = cantidad[0] < cantidad[1] ? 0 : 1
+            } else {
+                destino = fuerza[0] <= fuerza[1] ? 0 : 1
+            }
+            equipo[id] = destino
+            cantidad[destino] += 1
+            fuerza[destino] += puntos[id] ?? 0
+        }
+        return equipo
+    }
+}
+
+/// Cómo salió un partido: lo carga quien organiza y lo validan los que jugaron.
+struct Resultado: Hashable {
+    var partidoId: String
+    /// Goles de cada equipo: Claros y Oscuros, o este equipo y el rival en un vs.
+    var golesA: Int
+    var golesB: Int
+    /// Quién hizo goles: id -> cantidad.
+    var goles: [String: Int]
+    var comentario: String
+    /// Cada cambio sube la versión: las validaciones de antes dejan de contar.
+    var version: Int
+
+    /// Cuántos "de acuerdo" hacen falta para que cuente en el historial.
+    static let validacionesNecesarias = 2
+}
+
+/// "Fui y el resultado es correcto" (o no) de alguien que jugó.
+struct Validacion: Hashable {
+    var jugadorId: String
+    var deAcuerdo: Bool
+    var version: Int
+}
+
+/// Un resultado con sus validaciones.
+struct ResultadoCargado: Hashable {
+    var resultado: Resultado
+    var validaciones: [Validacion]
+
+    /// Cuenta en el historial cuando bastantes jugadores dijeron que es correcto, en la versión actual.
+    var validado: Bool {
+        validaciones.filter { $0.deAcuerdo && $0.version == resultado.version }.count >= Resultado.validacionesNecesarias
+    }
+
+    /// Cuántos dijeron que no es correcto, en la versión actual.
+    var enContra: Int {
+        validaciones.filter { !$0.deAcuerdo && $0.version == resultado.version }.count
+    }
+}

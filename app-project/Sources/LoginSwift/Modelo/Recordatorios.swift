@@ -26,6 +26,18 @@ enum Recordatorios {
             let organizo = partido.organizadorId == yo
             guard organizo || partido.aceptados[yo] != nil else { continue }
             let hora = Fechas.hora(partido.fecha)
+            // "¿Venís?": un día antes, a quien todavía no confirmó.
+            if !organizo && partido.confirmados[yo] != true {
+                let unDia = partido.fecha.addingTimeInterval(-24.0 * 3600.0)
+                if unDia > ahora {
+                    lista.append(Recordatorio(
+                        id: partido.id + "-venis",
+                        titulo: "¿Venís mañana a las \(hora)?",
+                        texto: "\(partido.direccion). Entrá y confirmá tu lugar, así el organizador sabe con quién cuenta.",
+                        fecha: unDia
+                    ))
+                }
+            }
             if !organizo {
                 let limite = partido.fecha.addingTimeInterval(-Partido.horasAviso * 3600.0)
                 let aviso = limite.addingTimeInterval(-30.0 * 60.0)

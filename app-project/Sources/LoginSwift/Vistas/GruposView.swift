@@ -1,0 +1,228 @@
+import SwiftUI
+
+/// Mis grupos fijos: los de siempre, con su chat y sus partidos.
+struct GruposView: View {
+    let abrir: (Ruta) -> Void
+    @Environment(Tienda.self) var tienda
+    @State private var nombre: String = ""
+    @State private var elegidos: [String: Bool] = [:]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Grupos").font(Tema.titular(36))
+                Text("Los de siempre: un chat para todos, y partidos que solo ven ustedes.").foregroundStyle(Tema.tenue)
+                ForEach(tienda.grupos, id: \.id) { grupo in
+                    Button {
+                        abrir(.grupo(grupo.id))
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(grupo.nombre).font(.headline)
+                                Text("\(grupo.miembros.count) integrantes").font(.footnote).foregroundStyle(Tema.tenue)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Tema.tenue)
+                        }
+                        .foregroundStyle(Color.white)
+                        .padding(14)
+                        .background(Tema.panel)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .tocableEntero()
+                    }
+                    .buttonStyle(.plain)
+                }
+                nuevo
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(Color.white)
+            .padding(20)
+        }
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        .navigationTitle("Grupos")
+        .tituloChico()
+    }
+
+    @ViewBuilder private var nuevo: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Nuevo grupo").font(.headline)
+            TextField("Nombre", text: $nombre, prompt: Text("Nombre: \"Los del martes\"").foregroundStyle(Tema.tenue))
+                .textFieldStyle(.plain)
+                .enCampo()
+            if tienda.amigos.isEmpty {
+                Text("Primero agregá amigos: el grupo se arma con ellos.").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+            ForEach(tienda.amigos) { amigo in
+                Toggle(amigo.nombre, isOn: Binding(get: { elegidos[amigo.id] == true }, set: { elegidos[amigo.id] = $0 }))
+                    .tint(Tema.lima)
+            }
+            BotonPrincipal(texto: "Crear grupo", activo: !nombre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !tienda.sinConexion) {
+                let amigos = tienda.amigos.filter { elegidos[$0.id] == true }
+                if let id = tienda.crearGrupo(nombre, con: amigos) {
+                    nombre = ""
+                    elegidos = [:]
+                    abrir(.grupo(id))
+                }
+            }
+        }
+    }
+}
+
+/// Un grupo: chat, partidos e integrantes.
+struct GrupoView: View {
+    let grupoId: String
+    let abrir: (Ruta) -> Void
+    @Environment(Tienda.self) var tienda
+    @Environment(\.dismiss) var cerrar
+    @State private var confirmar: Bool = false
+
+    var body: some View {
+        ScrollView {
+            if let grupo = tienda.grupo(grupoId) {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(grupo.nombre).font(Tema.titular(32))
+                    BotonPrincipal(texto: "Abrir el chat") { abrir(.chatGrupo(grupo.id)) }
+                    let partidos = tienda.partidosDe(grupo.id)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Partidos").font(.headline)
+                        if partidos.isEmpty {
+                            Text("Ninguno por ahora. Al crear un partido, elegí este grupo en \"¿Para quién?\".").font(.footnote).foregroundStyle(Tema.tenue)
+                        }
+                        ForEach(partidos) { partido in
+                            Button {
+                                abrir(.detalle(partido.id))
+                            } label: {
+                                FilaPartido(partido: partido, titulo: partido.direccion, estado: tienda.titulo(partido))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    integrantes(grupo)
+                    BotonSecundario(texto: tienda.esDueno(grupo) ? "Borrar el grupo" : "Salir del grupo", color: Tema.aviso) { confirmar = true }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(Color.white)
+                .padding(20)
+            } else {
+                Vacio(titulo: "Ya no estás en este grupo", detalle: "Lo borraron o saliste.")
+                    .padding(20)
+            }
+        }
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        .navigationTitle(tienda.grupo(grupoId)?.nombre ?? "Grupo")
+        .tituloChico()
+        .confirmationDialog(tienda.grupo(grupoId).map { tienda.esDueno($0) } == true ? "¿Borrar el grupo para todos?" : "¿Salir del grupo?", isPresented: $confirmar, titleVisibility: .visible) {
+            Button(tienda.grupo(grupoId).map { tienda.esDueno($0) } == true ? "Borrar" : "Salir", role: .destructive) {
+                tienda.dejarGrupo(grupoId)
+                cerrar()
+            }
+            Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder private func integrantes(_ grupo: Grupo) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Integrantes (\(grupo.miembros.count))").font(.headline)
+            ForEach(grupo.personas) { persona in
+                HStack {
+                    Text(persona.id == tienda.perfil.id ? "Vos" : persona.nombre)
+                    if persona.id == grupo.duenoId {
+                        Text("· lo creó").font(.footnote).foregroundStyle(Tema.tenue)
+                    }
+                    Spacer()
+                    if tienda.esDueno(grupo) && persona.id != tienda.perfil.id {
+                        Button {
+                            tienda.alternarEnGrupo(grupo.id, persona)
+                        } label: {
+                            Text("Sacar").font(.footnote).foregroundStyle(Tema.aviso).frame(minHeight: 40)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            if tienda.esDueno(grupo) {
+                let afuera = tienda.amigos.filter { grupo.miembros[$0.id] == nil }
+                if !afuera.isEmpty {
+                    Text("Sumar amigos").font(.subheadline).foregroundStyle(Tema.tenue)
+                    ForEach(afuera) { amigo in
+                        HStack {
+                            Text(amigo.nombre)
+                            Spacer()
+                            Button {
+                                tienda.alternarEnGrupo(grupo.id, amigo)
+                            } label: {
+                                Text("Sumar").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima).frame(minHeight: 40)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Mis números: partidos jugados, organizados, puesto favorito y votos de figura.
+struct EstadisticasView: View {
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        let e = tienda.estadisticas
+        HStack(spacing: 8) {
+            dato("\(e.jugados)", "jugados")
+            dato("\(e.organizados)", "organizados")
+            dato("\(e.votosFigura)", "veces figura")
+        }
+        .task { await tienda.cargarEstadisticas() }
+        if let puesto = e.puestoFavorito {
+            Text("Donde más jugaste: \(puesto.nombre.lowercased())").font(.footnote).foregroundStyle(Tema.tenue)
+        }
+    }
+
+    private func dato(_ numero: String, _ texto: String) -> some View {
+        VStack(spacing: 2) {
+            Text(numero).font(Tema.titular(26)).foregroundStyle(Tema.lima)
+            Text(texto).font(.caption).foregroundStyle(Tema.tenue)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// Una fila del historial: cancha, fecha, resultado y si está validado.
+struct FilaHistorial: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        let cargado = tienda.resultados[partido.id]
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(partido.direccion).font(.headline)
+                Text("\(Fechas.dia(partido.fecha)) · \(partido.formato.nombre) · \(tienda.plantel(partido).count) jugadores")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+                if let r = cargado?.resultado, let mios = r.goles[tienda.perfil.id] {
+                    Text(mios == 1 ? "Hiciste 1 gol" : "Hiciste \(mios) goles").font(.footnote).foregroundStyle(Tema.lima)
+                }
+            }
+            Spacer()
+            if let cargado {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(cargado.resultado.golesA) - \(cargado.resultado.golesB)").font(.headline)
+                    Text(cargado.validado ? "Validado" : "Sin validar").font(.caption).foregroundStyle(cargado.validado ? Tema.lima : Tema.tenue)
+                }
+            } else {
+                Text("Sin resultado").font(.caption).foregroundStyle(Tema.tenue)
+            }
+        }
+        .foregroundStyle(Color.white)
+        .padding(14)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .tocableEntero()
+        .task { await tienda.cargarResultado(partido.id) }
+    }
+}

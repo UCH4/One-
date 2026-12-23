@@ -1,0 +1,384 @@
+import SwiftUI
+
+// Partes del detalle del partido: ¿Venís?, lugar guardado, equipos parejos, figura y vs con otro organizador.
+
+/// Caja con el fondo de panel, como las demás de la app.
+private struct Caja<Contenido: View>: View {
+    @ViewBuilder let contenido: () -> Contenido
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10, content: contenido)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// "¿Venís?": desde 48 horas antes, a los que juegan y todavía no confirmaron.
+struct ConfirmarView: View {
+    let partido: Partido
+    let noPuedo: () -> Void
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        if tienda.debeConfirmar(partido) {
+            Caja {
+                Text("¿Venís?").font(.headline).foregroundStyle(Tema.lima)
+                Text("Confirmá tu lugar: así el organizador sabe con quién cuenta.").font(.footnote).foregroundStyle(Tema.tenue)
+                HStack(spacing: 8) {
+                    BotonPrincipal(texto: "Voy") { tienda.confirmar(partido.id) }
+                    BotonSecundario(texto: "No puedo", color: Tema.aviso) { noPuedo() }
+                }
+            }
+        } else if tienda.juego(partido) && partido.confirmados[tienda.perfil.id] == true && partido.fecha > Date() {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(Tema.lima)
+                Text("Confirmaste que vas").font(.subheadline).fontWeight(.semibold)
+            }
+        }
+    }
+}
+
+/// Me guardaron un lugar o me invitaron con prioridad: me sumo con un toque.
+struct LugarGuardadoView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        if let puesto = tienda.lugarParaMi(partido) {
+            let guardado = partido.reservados[tienda.perfil.id] != nil
+            Caja {
+                Text(guardado ? "\(partido.organizadorNombre) te sumó de \(puesto.nombre.lowercased())" : "\(partido.organizadorNombre) te invitó de \(puesto.nombre.lowercased())")
+                    .font(.headline)
+                    .foregroundStyle(Tema.lima)
+                Text(guardado ? "Tu lugar está guardado. Confirmalo y queda anotado en tu perfil." : "El lugar está abierto para cualquiera: sumate antes que otro.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+                BotonPrincipal(texto: "Sumarme") { tienda.sumarme(partido.id) }
+            }
+        }
+    }
+}
+
+/// Lugares guardados para amigos que todavía no confirmaron.
+struct ReservadosView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        let pendientes = partido.reservados.keys.sorted().filter { partido.aceptados[$0] == nil }
+        if !pendientes.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Lugares guardados").font(.headline)
+                ForEach(pendientes, id: \.self) { id in
+                    HStack {
+                        Text(id.hasPrefix("ext:") || tienda.esMio(partido) ? SumarJugadoresView.nombre(id, tienda: tienda) : "Amigo de \(partido.organizadorNombre)")
+                        Spacer()
+                        Text(Posicion(rawValue: partido.reservados[id] ?? "")?.nombre ?? "").font(.footnote).foregroundStyle(Tema.tenue)
+                    }
+                    .frame(minHeight: 36)
+                }
+                Text("Falta que confirmen. Si no tienen la app, el lugar igual queda guardado.").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+        }
+    }
+}
+
+/// Equipos parejos: quien organiza los arma; todos los ven.
+struct EquiposView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        let plantel = tienda.plantel(partido)
+        if !partido.esVs && plantel.count >= 2 && (tienda.esMio(partido) || !partido.equipos.isEmpty) {
+            Caja {
+                Text("Equipos").font(.headline)
+                if partido.equipos.isEmpty {
+                    Text("Repartí a los que juegan en dos equipos parejos: un arquero en cada uno y las líneas equilibradas.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                } else {
+                    HStack(alignment: .top, spacing: 12) {
+                        columna(0)
+                        columna(1)
+                    }
+                }
+                if tienda.esMio(partido) && !partido.cancelado {
+                    BotonSecundario(texto: partido.equipos.isEmpty ? "Armar equipos parejos" : "Volver a armar") { tienda.armarEquipos(partido.id) }
+                }
+            }
+        }
+    }
+
+    private func columna(_ numero: Int) -> some View {
+        let ids = partido.equipos.filter { $0.value == numero }.map { $0.key }.sorted()
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(EquiposParejos.nombres[numero]).font(.subheadline).fontWeight(.semibold).foregroundStyle(numero == 0 ? Tema.lima : Color.white)
+            ForEach(ids, id: \.self) { id in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(nombre(id)).font(.footnote)
+                    Text(tienda.puestoEn(partido, id)?.nombre ?? "").font(.caption2).foregroundStyle(Tema.tenue)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func nombre(_ id: String) -> String {
+        tienda.jugadoresDe(partido).first(where: { $0.id == id })?.nombre ?? "Jugador"
+    }
+}
+
+/// Figura del partido: después de jugar, cada uno vota al mejor.
+struct FiguraView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        if partido.fecha < Date() && !partido.cancelado && tienda.plantel(partido).count >= 2 {
+            Caja {
+                Text("Figura del partido").font(.headline)
+                if let figura = tienda.figura(partido) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "star.fill").foregroundStyle(Tema.lima)
+                        Text("\(nombre(figura)) · \(tienda.votosDe(partido.id, figura)) votos").fontWeight(.semibold)
+                    }
+                }
+                if tienda.puedoVotar(partido) {
+                    Text("¿Quién la rompió? Tu voto suma a su perfil. Podés cambiarlo hasta \(Int(Voto.dias)) días después.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                    ForEach(tienda.jugadoresDe(partido).filter { $0.id != tienda.perfil.id }) { persona in
+                        let elegido = tienda.miVoto(partido.id) == persona.id
+                        Button {
+                            tienda.votarFigura(partido.id, persona.id)
+                        } label: {
+                            HStack {
+                                Text(persona.nombre).foregroundStyle(Color.white)
+                                Spacer()
+                                Image(systemName: elegido ? "star.fill" : "star").foregroundStyle(Tema.lima)
+                            }
+                            .frame(minHeight: 40)
+                            .tocableEntero()
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(elegido ? "Votaste a \(persona.nombre)" : "Votar a \(persona.nombre)")
+                    }
+                } else if tienda.figura(partido) == nil {
+                    Text("Todavía nadie votó.").font(.footnote).foregroundStyle(Tema.tenue)
+                }
+            }
+            .task { await tienda.cargarVotos(partido.id) }
+        }
+    }
+
+    private func nombre(_ id: String) -> String {
+        tienda.jugadoresDe(partido).first(where: { $0.id == id })?.nombre ?? "Jugador"
+    }
+}
+
+/// Jugar vs contra el partido de otro organizador: desafiar o aceptar un desafío.
+struct DesafioView: View {
+    let partido: Partido
+    let abrir: (Ruta) -> Void
+    @Environment(Tienda.self) var tienda
+    @State private var eligiendo: Bool = false
+    @State private var equipo: String = ""
+
+    var body: some View {
+        if tienda.esMio(partido) && !partido.cancelado && partido.fecha > Date() {
+            let desafios = tienda.desafiosA(partido)
+            if !partido.esVs || !desafios.isEmpty {
+                Caja {
+                    Text("Jugar vs otro partido").font(.headline)
+                    ForEach(desafios) { otro in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("\(otro.equipo) te desafía").fontWeight(.semibold).foregroundStyle(Tema.lima)
+                            Text("\(otro.organizadorNombre) · \(otro.direccion), \(Fechas.hora(otro.fecha))").font(.footnote).foregroundStyle(Tema.tenue)
+                            HStack(spacing: 8) {
+                                BotonPrincipal(texto: "Aceptar") { tienda.aceptarDesafio(partido.id, de: otro.id, equipo: equipo) }
+                                BotonSecundario(texto: "Ver") { abrir(.detalle(otro.id)) }
+                            }
+                        }
+                    }
+                    if !partido.esVs {
+                        Text("Enlazá tu partido con el de otro organizador: cada uno arma su equipo y se ven las plantillas.")
+                            .font(.footnote)
+                            .foregroundStyle(Tema.tenue)
+                        TextField("Nombre de tu equipo", text: $equipo, prompt: Text("Nombre de tu equipo").foregroundStyle(Tema.tenue))
+                            .textFieldStyle(.plain)
+                            .enCampo()
+                        BotonSecundario(texto: "Desafiar a otro partido") { eligiendo = true }
+                    }
+                }
+                .sheet(isPresented: $eligiendo) { elegir }
+            }
+        }
+    }
+
+    private var elegir: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    let posibles = tienda.rivalesPosibles(partido)
+                    if posibles.isEmpty {
+                        Vacio(titulo: "No hay rivales ese día", detalle: "Se muestran los partidos de \(partido.formato.nombre) del mismo día, de otros organizadores.")
+                    }
+                    ForEach(posibles) { otro in
+                        Button {
+                            tienda.desafiar(partido.id, a: otro.id, equipo: equipo)
+                            eligiendo = false
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(otro.direccion).font(.headline).foregroundStyle(Color.white)
+                                Text("\(otro.organizadorNombre) · \(Fechas.hora(otro.fecha)) · \(String(format: "%.1f", otro.lugar.distancia(a: partido.lugar))) km")
+                                    .font(.footnote)
+                                    .foregroundStyle(Tema.tenue)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Tema.panel)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(20)
+            }
+            .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+            .navigationTitle("Elegí el rival")
+            .tituloChico()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { eligiendo = false } }
+            }
+        }
+    }
+}
+
+/// Cómo salió: el organizador carga goles y comentario; los que jugaron lo validan para que nadie mienta.
+struct ResultadoPartidoView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    @State private var editando: Bool = false
+    @State private var golesA: Int = 0
+    @State private var golesB: Int = 0
+    @State private var goles: [String: Int] = [:]
+    @State private var comentario: String = ""
+
+    var body: some View {
+        if partido.fecha < Date() && !partido.cancelado {
+            Caja {
+                Text("Resultado").font(.headline)
+                if editando {
+                    formulario
+                } else if let cargado = tienda.resultados[partido.id] {
+                    resumen(cargado)
+                } else {
+                    Text(tienda.puedoCargarResultado(partido) ? "Cargá cómo salió: queda en el historial de todos cuando lo validan los que jugaron." : "Todavía no se cargó.")
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                }
+                if tienda.puedoCargarResultado(partido) && !editando {
+                    BotonSecundario(texto: tienda.resultados[partido.id] == nil ? "Cargar resultado" : "Corregir") { empezar() }
+                }
+            }
+            .task { await tienda.cargarResultado(partido.id) }
+        }
+    }
+
+    private var nombres: [String] {
+        partido.esVs ? [partido.equipo, tienda.rival(partido)?.equipo ?? "Rival"] : EquiposParejos.nombres
+    }
+
+    @ViewBuilder private func resumen(_ cargado: ResultadoCargado) -> some View {
+        let r = cargado.resultado
+        HStack(spacing: 10) {
+            Text(nombres[0]).fontWeight(.semibold)
+            Text("\(r.golesA) - \(r.golesB)").font(Tema.titular(28)).foregroundStyle(Tema.lima)
+            Text(nombres[1]).fontWeight(.semibold)
+        }
+        let goleadores = r.goles.keys.sorted { (r.goles[$0] ?? 0) > (r.goles[$1] ?? 0) }
+        if !goleadores.isEmpty {
+            Text("Goles: " + goleadores.map { "\(tienda.nombreEn(partido, $0)) \(r.goles[$0] ?? 0)" }.joined(separator: ", "))
+                .font(.footnote)
+        }
+        if !r.comentario.isEmpty {
+            Text(r.comentario).font(.footnote).foregroundStyle(Tema.tenue)
+        }
+        HStack(spacing: 6) {
+            Image(systemName: cargado.validado ? "checkmark.circle.fill" : "clock").foregroundStyle(cargado.validado ? Tema.lima : Tema.tenue)
+            Text(cargado.validado ? "Validado por los que jugaron" : "Falta que lo validen \(Resultado.validacionesNecesarias) de los que jugaron")
+                .font(.footnote)
+            if cargado.enContra > 0 {
+                Text("· \(cargado.enContra) dicen que no").font(.footnote).foregroundStyle(Tema.aviso)
+            }
+        }
+        if tienda.puedoValidar(partido) {
+            let mia = tienda.miValidacion(partido.id)
+            HStack(spacing: 8) {
+                BotonPrincipal(texto: mia?.deAcuerdo == true ? "Validaste" : "Es correcto") { tienda.validar(partido.id, deAcuerdo: true) }
+                BotonSecundario(texto: mia?.deAcuerdo == false ? "Dijiste que no" : "No fue así", color: Tema.aviso) { tienda.validar(partido.id, deAcuerdo: false) }
+            }
+        }
+    }
+
+    @ViewBuilder private var formulario: some View {
+        HStack {
+            marcador(nombres[0], valor: golesA, cambiar: { golesA = max(0, min(99, golesA + $0)) })
+            marcador(nombres[1], valor: golesB, cambiar: { golesB = max(0, min(99, golesB + $0)) })
+        }
+        Text("¿Quién hizo los goles?").font(.subheadline).foregroundStyle(Tema.tenue)
+        ForEach(tienda.jugadoresDe(partido)) { persona in
+            let n = goles[persona.id] ?? 0
+            HStack(spacing: 4) {
+                Text(persona.nombre).font(.footnote)
+                Spacer()
+                botonMas("-") { goles[persona.id] = max(0, n - 1) }
+                Text("\(n)").frame(width: 28)
+                botonMas("+") { goles[persona.id] = min(30, n + 1) }
+            }
+        }
+        TextField("Comentario", text: $comentario, prompt: Text("¿Cómo estuvo? \"Golazo de chilena\"").foregroundStyle(Tema.tenue))
+            .textFieldStyle(.plain)
+            .enCampo()
+        Text("Si corregís un resultado ya validado, hay que validarlo de nuevo.").font(.footnote).foregroundStyle(Tema.tenue)
+        HStack(spacing: 8) {
+            BotonPrincipal(texto: "Guardar") {
+                tienda.guardarResultado(partido.id, golesA: golesA, golesB: golesB, goles: goles, comentario: comentario)
+                editando = false
+            }
+            BotonSecundario(texto: "Cancelar") { editando = false }
+        }
+    }
+
+    private func marcador(_ nombre: String, valor: Int, cambiar: @escaping (Int) -> Void) -> some View {
+        VStack(spacing: 4) {
+            Text(nombre).font(.footnote).lineLimit(1)
+            HStack(spacing: 4) {
+                botonMas("-") { cambiar(-1) }
+                Text("\(valor)").font(.title2).fontWeight(.bold).frame(width: 36)
+                botonMas("+") { cambiar(1) }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func botonMas(_ signo: String, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(signo).foregroundStyle(Color.white).frame(width: 40, height: 40).background(Tema.fondo).clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func empezar() {
+        if let r = tienda.resultados[partido.id]?.resultado {
+            golesA = r.golesA
+            golesB = r.golesB
+            goles = r.goles
+            comentario = r.comentario
+        }
+        editando = true
+    }
+}

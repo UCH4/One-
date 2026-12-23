@@ -40,6 +40,9 @@ enum Ruta: Hashable {
     case chatTorneo(String)
     case amigos
     case chatAmigo(String)
+    case grupos
+    case grupo(String)
+    case chatGrupo(String)
 }
 
 // Pantalla principal, con las pestañas.
@@ -72,6 +75,9 @@ struct RaizView: View {
                 case .chatTorneo(let id): ChatView(partidoId: id, esTorneo: true)
                 case .amigos: AmigosView()
                 case .chatAmigo(let id): ChatView(partidoId: id, esTorneo: false, esAmigo: true)
+                case .grupos: GruposView(abrir: abrir)
+                case .grupo(let id): GrupoView(grupoId: id, abrir: abrir)
+                case .chatGrupo(let id): ChatView(partidoId: id, esTorneo: false, esAmigo: false, esGrupo: true)
                 }
             }
         }

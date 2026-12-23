@@ -104,18 +104,60 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       if (!idValido(evento.partidoId)) return null;
       const p = await leer(`one_partidos/${evento.partidoId}`);
       if (!p || p.organizadorId !== uid || p.cancelado || p.fecha < ahora) return null;
+      const avisos = [];
+      // Amigos que ya juegan (lugar guardado) e invitados con prioridad: un aviso para cada uno.
+      // Los que no tienen la app ("ext:Nombre") no reciben nada.
+      const reservados = Object.entries(p.reservados ?? {}).filter(([id]) => !id.startsWith('ext:'));
+      const invitados = Object.entries(p.invitados ?? {});
+      for (const [id, puesto] of reservados.slice(0, 10)) {
+        avisos.push({ para: [id], titulo: `${p.organizadorNombre} te sumó a su partido`, texto: `De ${POSICIONES[puesto] ?? puesto} en ${p.direccion}, ${cuando(p.fecha)}. Tocá para confirmar tu lugar.` });
+      }
+      for (const [id, puesto] of invitados.slice(0, 10)) {
+        avisos.push({ para: [id], titulo: `${p.organizadorNombre} te quiere de ${POSICIONES[puesto] ?? puesto}`, texto: `${p.direccion}, ${cuando(p.fecha)}. El lugar está abierto: sumate antes que otro.` });
+      }
+      const yaAvisados = new Set([...reservados, ...invitados].map(([id]) => id));
+      // Partido de un grupo fijo: les avisa a los del grupo, no a todos los amigos.
+      if (p.grupoId) {
+        const g = idValido(p.grupoId) ? await leer(`one_grupos/${p.grupoId}`) : null;
+        if (g && (g.ids ?? []).includes(uid)) {
+          const para = (g.ids ?? []).filter((id) => id !== uid && !yaAvisados.has(id));
+          if (para.length) avisos.push({ para: para.slice(0, 15), titulo: `${g.nombre}: nuevo partido`, texto: `${p.direccion}, ${cuando(p.fecha)}. ¿Te sumás?`, unaVez: `grupo-${p.grupoId}` });
+        }
+        return avisos.length ? avisos : null;
+      }
       // Mis amigos, que están en mi documento privado (puede ser un mapa o, en los viejos, una lista).
       const privado = await leer(`one_privados/${uid}`);
       const amigos = privado?.amigos ?? {};
-      const ids = Array.isArray(amigos) ? amigos : Object.keys(amigos);
-      if (ids.length === 0) return null;
+      const ids = (Array.isArray(amigos) ? amigos : Object.keys(amigos)).filter((id) => !yaAvisados.has(id));
+      if (ids.length === 0) return avisos.length ? avisos : null;
       // Un aviso por organizador cada 30 minutos: los partidos que se repiten cada semana no mandan cuatro.
-      return {
+      avisos.push({
         para: ids.slice(0, 15),
         titulo: `${p.organizadorNombre} armó un partido`,
         texto: `${p.direccion}, ${cuando(p.fecha)}. ¿Te sumás?`,
         unaVez: `partido-${uid}`,
-      };
+      });
+      return avisos;
+    }
+    case 'mensajeGrupo': {
+      if (!idValido(evento.grupoId) || !idValido(evento.mensajeId)) return null;
+      const g = await leer(`one_grupos/${evento.grupoId}`);
+      if (!g || !(g.ids ?? []).includes(uid)) return null;
+      const m = await leer(`one_grupos/${evento.grupoId}/mensajes/${evento.mensajeId}`);
+      if (!m || m.autorId !== uid || Math.abs(ahora - m.fecha) > 120) return null;
+      return { para: (g.ids ?? []).filter((id) => id !== uid), titulo: g.nombre, texto: corto(`${m.autorNombre}: ${m.texto}`, 180) };
+    }
+    case 'desafio': {
+      if (!idValido(evento.partidoId) || !idValido(evento.rivalId)) return null;
+      const mio = await leer(`one_partidos/${evento.partidoId}`);
+      if (!mio || mio.organizadorId !== uid || mio.vsId !== evento.rivalId) return null;
+      const rival = await leer(`one_partidos/${evento.rivalId}`);
+      if (!rival || rival.cancelado || rival.organizadorId === uid) return null;
+      // Si el rival ya apuntaba al mío, es la respuesta: "aceptó el desafío".
+      if (rival.vsId === evento.partidoId) {
+        return { para: [rival.organizadorId], titulo: `¡${mio.equipo} aceptó el desafío!`, texto: `Ahora juegan vs en ${rival.direccion}, ${cuando(rival.fecha)}.` };
+      }
+      return { para: [rival.organizadorId], titulo: `${mio.equipo} desafía a tu partido`, texto: `${rival.direccion}, ${cuando(rival.fecha)}. Entrá para aceptar.`, unaVez: `desafio-${evento.partidoId}` };
     }
     default:
       return null;
