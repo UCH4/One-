@@ -522,4 +522,11 @@ import Foundation
         datos.partidos[i].confirmados = ["yo": true]
         #expect(!Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora).contains(where: { $0.id == "p1-venis" }))
     }
+
+    @Test func novedadesSoloLasQueNoVio() {
+        #expect(Novedades.desde(13, hasta: 14).count == Novedades.lista.filter { $0.version == 14 }.count)
+        #expect(Novedades.desde(14, hasta: 14).isEmpty)
+        // Si todavía tiene la 13 instalada, no ve lo de la 14.
+        #expect(Novedades.desde(12, hasta: 13).isEmpty)
+    }
 }

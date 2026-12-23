@@ -1,0 +1,31 @@
+import Foundation
+
+/// Lo nuevo de una versión: se muestra una vez, al abrir la app después de actualizar.
+struct LoNuevo: Hashable {
+    var version: Int
+    var icono: String
+    var titulo: String
+    var texto: String
+}
+
+enum Novedades {
+    /// Agregá acá lo nuevo de cada versión que se publica.
+    static let lista: [LoNuevo] = [
+        LoNuevo(version: 14, icono: "bell.fill", titulo: "¿Venís?", texto: "Un día antes te preguntamos si vas, y el organizador ve quién confirmó."),
+        LoNuevo(version: 14, icono: "person.2.fill", titulo: "Amigos con lugar guardado", texto: "Al crear, guardale el puesto a un amigo o invitalo primero. También podés anotar a alguien sin la app."),
+        LoNuevo(version: 14, icono: "plus.circle.fill", titulo: "Estoy solo yo", texto: "Los puestos arrancan en 0. Con un toque se busca el equipo entero menos tu puesto."),
+        LoNuevo(version: 14, icono: "person.crop.circle.fill", titulo: "Grupos fijos", texto: "Los de siempre: chat propio y partidos que solo ven ustedes. Desde Perfil, Amigos."),
+        LoNuevo(version: 14, icono: Icono.trofeo, titulo: "Resultado, figura e historial", texto: "Cargá cómo salió, votá a la figura y validá el resultado. Queda en tu historial."),
+        LoNuevo(version: 14, icono: "checkmark.circle.fill", titulo: "Suplentes, equipos parejos y pagos", texto: "Anotate aunque esté lleno, armá equipos parejos con un toque y marcá quién pagó.")
+    ]
+
+    /// Número de compilación instalado (el 14 de "versión 0.0.1 (14)").
+    static var instalada: Int {
+        Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
+    }
+
+    /// Lo que se agregó después de la última versión que vio la persona.
+    static func desde(_ vista: Int, hasta: Int) -> [LoNuevo] {
+        lista.filter { $0.version > vista && $0.version <= hasta }
+    }
+}

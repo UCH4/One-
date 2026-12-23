@@ -1160,6 +1160,26 @@ import Observation
     func cerrarBienvenida() {
         mostrarBienvenida = false
         UserDefaults.standard.set(true, forKey: "one_bienvenida")
+        // Quien recién vio la guía ya conoce todo: no le mostramos novedades de esta versión.
+        UserDefaults.standard.set(Novedades.instalada, forKey: "one_version_vista")
+        novedades = []
+    }
+
+    /// Lo nuevo desde la última versión que se abrió. Vacío si no hay nada o si es la primera vez.
+    var novedades: [LoNuevo] = Tienda.novedadesPendientes()
+
+    private static func novedadesPendientes() -> [LoNuevo] {
+        let defaults = UserDefaults.standard
+        // Primera vez: sale la guía, no las novedades.
+        guard defaults.bool(forKey: "one_bienvenida") else { return [] }
+        // Si nunca se anotó la versión vista, venía de antes de que existieran las novedades: la 13.
+        let vista = defaults.object(forKey: "one_version_vista") == nil ? 13 : defaults.integer(forKey: "one_version_vista")
+        return Novedades.desde(vista, hasta: Novedades.instalada)
+    }
+
+    func cerrarNovedades() {
+        novedades = []
+        UserDefaults.standard.set(Novedades.instalada, forKey: "one_version_vista")
     }
 
     // MARK: Invitaciones y chat del torneo

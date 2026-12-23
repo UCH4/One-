@@ -192,3 +192,40 @@ struct BienvenidaView: View {
         respuesta("Podés volver a ver esta guía cuando quieras desde Perfil, Configurar.")
     }
 }
+
+/// Qué hay de nuevo en esta versión. Sale una vez, al abrir la app después de actualizar.
+struct NovedadesView: View {
+    let novedades: [LoNuevo]
+    let verGuia: () -> Void
+    let cerrar: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Novedades").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
+            Text("Lo nuevo de One").font(Tema.titular(34))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(novedades, id: \.self) { novedad in
+                        HStack(alignment: .top, spacing: 14) {
+                            Icono(nombre: novedad.icono, tamano: 24.0, color: Tema.lima)
+                                .frame(width: 44, height: 44)
+                                .background(Tema.panel)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(novedad.titulo).font(.headline)
+                                Text(novedad.texto).font(.subheadline).foregroundStyle(Tema.tenue)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            BotonPrincipal(texto: "¡Vamos!") { cerrar() }
+            BotonSecundario(texto: "Probarlo en la guía") { verGuia() }
+        }
+        .foregroundStyle(Color.white)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+    }
+}

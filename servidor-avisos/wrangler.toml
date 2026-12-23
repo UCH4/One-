@@ -5,6 +5,8 @@ compatibility_date = "2026-12-01"
 
 [vars]
 PROYECTO = "onemore-5539e"
+# Enlace público para anotarse como tester de Android (Firebase App Distribution).
+DESCARGA_ANDROID = "https://appdistribution.firebase.dev/i/ec6f16507beafc74"
 
 # El secreto CUENTA_SERVICIO (la clave de la cuenta de servicio de Firebase) se carga con:
 #   wrangler secret put CUENTA_SERVICIO < ~/Downloads/archivo.json

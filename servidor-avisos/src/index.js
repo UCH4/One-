@@ -16,6 +16,10 @@ export default {
     if (pedido.method === 'GET' && camino.startsWith('/amigo/')) {
       return paginaInvitacion(camino.slice('/amigo/'.length), entorno.DESCARGA_ANDROID ?? '');
     }
+    // Enlace corto para la bio de Instagram: lleva a anotarse en la beta.
+    if (pedido.method === 'GET' && (camino === '/bajar' || camino === '/beta') && entorno.DESCARGA_ANDROID) {
+      return Response.redirect(entorno.DESCARGA_ANDROID, 302);
+    }
     if (pedido.method !== 'POST' || new URL(pedido.url).pathname !== '/avisar') {
       return new Response('No existe', { status: 404 });
     }

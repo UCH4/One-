@@ -87,6 +87,13 @@ struct RaizView: View {
         .sheet(isPresented: Binding(get: { tienda.mostrarBienvenida }, set: { if !$0 { tienda.cerrarBienvenida() } })) {
             BienvenidaView { tienda.cerrarBienvenida() }
         }
+        // Después de actualizar, una vez: qué hay de nuevo.
+        .sheet(isPresented: Binding(get: { !tienda.mostrarBienvenida && !tienda.novedades.isEmpty }, set: { if !$0 { tienda.cerrarNovedades() } })) {
+            NovedadesView(novedades: tienda.novedades, verGuia: {
+                tienda.cerrarNovedades()
+                tienda.mostrarBienvenida = true
+            }) { tienda.cerrarNovedades() }
+        }
         // Llegó un enlace de invitación: agrega a ese amigo.
         .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
         .alert("Amigos", isPresented: Binding(get: { !tienda.resultadoEnlace.isEmpty }, set: { if !$0 { tienda.resultadoEnlace = "" } })) {
