@@ -96,7 +96,7 @@ struct AmigosView: View {
                 Spacer()
                 // Chat privado con este amigo.
                 NavigationLink(value: Ruta.chatAmigo(amigo.id)) {
-                    Image(systemName: "bubble.left.fill").foregroundStyle(Tema.lima).frame(width: 44, height: 40)
+                    Icono(nombre: "bubble.left.fill", tamano: 18.0, color: Tema.lima).frame(width: 44, height: 40)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Mensaje a \(amigo.nombre)")
@@ -171,7 +171,7 @@ struct IdeasView: View {
         let vote = tienda.voteIdea(idea)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: idea.tipo.icono).foregroundStyle(Tema.lima)
+                Icono(nombre: idea.tipo.icono, tamano: 15.0, color: Tema.lima)
                 Text(idea.tipo.nombre).font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
                 Spacer()
                 Text("\(mia ? "Vos" : idea.autorNombre) · \(Fechas.dia(idea.fecha))").font(.footnote).foregroundStyle(Tema.tenue)
@@ -215,8 +215,7 @@ struct FichaReputacion: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: reputacion.puntos == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                .foregroundStyle(reputacion.puntos <= 2 ? Tema.lima : Tema.aviso)
+            Icono(nombre: reputacion.puntos == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill", tamano: 18.0, color: reputacion.puntos <= 2 ? Tema.lima : Tema.aviso)
             VStack(alignment: .leading, spacing: 2) {
                 Text(reputacion.titulo).fontWeight(.semibold)
                 Text(reputacion.detalle).font(.footnote).foregroundStyle(Tema.tenue)

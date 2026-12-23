@@ -39,6 +39,8 @@ struct Trofeo: Shape {
 }
 
 /// Un ícono de la app: el trofeo propio o un símbolo del sistema.
+/// En Android, Skip solo trae unos 50 símbolos: los que faltan se cambian por uno parecido o por un emoji,
+/// porque si no aparece un triángulo de advertencia.
 struct Icono: View {
     let nombre: String
     let tamano: Double
@@ -47,9 +49,45 @@ struct Icono: View {
     var body: some View {
         if nombre == Icono.trofeo {
             Trofeo().fill(color).frame(width: tamano * 1.15, height: tamano * 1.15)
+        } else if let emoji = Icono.emoji(nombre) {
+            Text(emoji).font(.system(size: tamano))
         } else {
-            Image(systemName: nombre).font(.system(size: tamano)).foregroundStyle(color)
+            Image(systemName: Icono.paraEsteSistema(nombre)).font(.system(size: tamano)).foregroundStyle(color)
         }
+    }
+
+    /// En Android, los del clima van como emoji. En iPhone, nil: se usa el símbolo.
+    static func emoji(_ nombre: String) -> String? {
+        #if SKIP
+        switch nombre {
+        case "sun.max.fill": return "☀️"
+        case "moon.stars.fill": return "🌙"
+        case "cloud.sun.fill": return "⛅"
+        case "cloud.moon.fill": return "☁️"
+        case "cloud.rain.fill": return "🌧️"
+        case "lightbulb.fill": return "💡"
+        case "ladybug.fill": return "🐞"
+        case "map.fill": return "🗺️"
+        default: return nil
+        }
+        #else
+        return nil
+        #endif
+    }
+
+    /// En Android, el símbolo parecido que sí existe.
+    static func paraEsteSistema(_ nombre: String) -> String {
+        #if SKIP
+        switch nombre {
+        case "person.2.fill": return "person.crop.circle.fill"
+        case "bubble.left.fill": return "message"
+        case "checkmark.seal.fill": return "checkmark.circle.fill"
+        case "exclamationmark.bubble.fill": return "exclamationmark.bubble"
+        default: return nombre
+        }
+        #else
+        return nombre
+        #endif
     }
 
     /// Nombre que se usa en vez de "trophy.fill".

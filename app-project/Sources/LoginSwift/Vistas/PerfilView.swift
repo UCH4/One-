@@ -27,9 +27,7 @@ struct PerfilView: View {
                     Button {
                         abrir(.amigos)
                     } label: {
-                        Image(systemName: "person.2.fill")
-                            .font(.title3)
-                            .foregroundStyle(Color.white)
+                        Icono(nombre: "person.2.fill", tamano: 20.0, color: Color.white)
                             .frame(width: 46, height: 46)
                             .background(Tema.panel)
                             .clipShape(Circle())

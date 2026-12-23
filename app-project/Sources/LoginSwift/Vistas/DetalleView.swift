@@ -62,7 +62,7 @@ struct DetalleView: View {
                 // Pronóstico para la hora del partido.
                 if let clima = tienda.climas[partido.id] {
                     HStack(spacing: 12) {
-                        Image(systemName: clima.icono).font(.title2).foregroundStyle(Tema.lima)
+                        Icono(nombre: clima.icono, tamano: 24.0, color: Tema.lima)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(clima.grados) · \(clima.lluvia)% de lluvia").fontWeight(.semibold)
                             Text(clima.sol).font(.footnote).foregroundStyle(Tema.tenue)
