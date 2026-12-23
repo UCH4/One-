@@ -91,6 +91,35 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: chat privado entre dos amigos. El id es "uidA_uidB", ordenados.
+    // Solo esos dos lo leen; para escribir hay que tenerlo de amigo y que no te haya bloqueado.
+    // ==========================================================
+    match /one_charlas/{charlaId}/mensajes/{mensajeId} {
+      function miembros() {
+        return charlaId.split('_');
+      }
+      function estoy() {
+        return miembros().size() == 2 && currentUID() in miembros()
+          && (miembros()[0] < miembros()[1]);
+      }
+      function elOtro() {
+        return miembros()[0] == currentUID() ? miembros()[1] : miembros()[0];
+      }
+      function esMiAmigo() {
+        let mio = /databases/$(database)/documents/one_privados/$(currentUID());
+        return exists(mio) && elOtro() in get(mio).data.get('amigos', {});
+      }
+      allow read: if isAuthenticated() && estoy();
+      allow create: if isAuthenticated() && estoy() && esMiAmigo() && !meBloqueo(elOtro())
+        && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'texto', 'fecha'])
+        && request.resource.data.autorId == currentUID()
+        && textoEntre(request.resource.data.autorNombre, 1, 40)
+        && textoEntre(request.resource.data.texto, 1, 500)
+        && request.resource.data.fecha is number;
+      allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
+    }
+
+    // ==========================================================
     // ONE: tokens de notificaciones de cada teléfono. Solo su dueño;
     // el servidor de avisos los lee con su propia cuenta, sin pasar por estas reglas.
     // ==========================================================

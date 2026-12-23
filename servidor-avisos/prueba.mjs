@@ -10,6 +10,8 @@ const docs = {
   'one_partidos/p': { direccion: 'Cancha del Parque', fecha: ahora + 86400, organizadorId: 'ana', aceptados: { caro: 'arquero' }, cancelado: false },
   'one_partidos/p/mensajes/m1': { autorId: 'caro', autorNombre: 'Caro', texto: 'Llego 10 min antes', fecha: ahora - 5 },
   'one_partidos/p/mensajes/viejo': { autorId: 'caro', autorNombre: 'Caro', texto: 'Hola', fecha: ahora - 3600 },
+  'one_charlas/ana_beto/mensajes/m3': { autorId: 'beto', autorNombre: 'Beto', texto: '¿Jugás el jueves?', fecha: ahora },
+  'one_privados/ana': { amigos: { beto: 'Beto', caro: 'Caro' } },
   'one_torneos/t': { nombre: 'Copa', organizadorId: 'ana' },
   'one_torneos/t/invitaciones/beto_caro': { equipo: 'beto', jugador: 'caro', nombreEquipo: 'Los Pibes' },
   'one_torneos/t/mensajes/m2': { autorId: 'beto', autorNombre: 'Beto', texto: '¿Quién juega?', fecha: ahora },
@@ -62,4 +64,23 @@ await t('lee valores de Firestore', async () => {
 });
 await t('fecha en hora argentina', async () => assert.match(cuando(1_798_146_000), /24\/12 18:00/));
 
-console.log(`${bien} de 16 bien`);
+await t('mensaje de amigo avisa al otro', async () => {
+  const a = await aviso({ tipo: 'mensajeAmigo', charlaId: 'ana_beto', mensajeId: 'm3' }, 'beto');
+  assert.deepEqual(a.para, ['ana']);
+  assert.equal(a.titulo, 'Beto');
+});
+await t('mensaje de amigo ajeno', async () => assert.equal(await aviso({ tipo: 'mensajeAmigo', charlaId: 'ana_beto', mensajeId: 'm3' }, 'caro'), null));
+await t('partido nuevo avisa a los amigos', async () => {
+  const a = await aviso({ tipo: 'partidoNuevo', partidoId: 'p' }, 'ana');
+  assert.deepEqual(a.para, ['beto', 'caro']);
+  assert.equal(a.unaVez, 'partido-ana');
+});
+await t('partido nuevo ajeno', async () => assert.equal(await aviso({ tipo: 'partidoNuevo', partidoId: 'p' }, 'beto'), null));
+await t('página de invitación', async () => {
+  const { paginaInvitacion } = await import('./src/invitar.js');
+  const html = await paginaInvitacion('k7p2qx<script>', '').text();
+  assert.match(html, /onefutbol:\/\/amigo\/K7P2QXSC/);
+  assert.doesNotMatch(html, /<script>/);
+});
+
+console.log(`${bien} de 21 bien`);

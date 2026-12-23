@@ -29,6 +29,12 @@ import Observation
     private(set) var invitacionesEnviadas: [String: [Invitacion]] = [:]
     // Chats de torneo: id del torneo -> mensajes.
     private(set) var mensajesPorTorneo: [String: [Mensaje]] = [:]
+    // Chats privados: id del amigo -> mensajes.
+    private(set) var mensajesPorAmigo: [String: [Mensaje]] = [:]
+    // Código de amigo que llegó por un enlace de invitación, para agregarlo al entrar.
+    var codigoPendiente: String = ""
+    // Resultado de agregar con un enlace, para mostrarlo.
+    var resultadoEnlace: String = ""
     // Ideas y quejas de los testers.
     private(set) var ideas: [Idea] = []
     // Reputación de cada jugador que se consultó.
@@ -131,6 +137,8 @@ import Observation
             if recibidas { invitacionesRecibidas[torneoId] = lista } else { invitacionesEnviadas[torneoId] = lista }
         case .mensajesTorneo(let torneoId, let mensajes):
             mensajesPorTorneo[torneoId] = mensajes
+        case .mensajesAmigo(let amigoId, let mensajes):
+            mensajesPorAmigo[amigoId] = mensajes
         case .ideas(let lista):
             ideas = lista
         }
@@ -619,9 +627,12 @@ import Observation
         return codigo
     }
 
+    /// Página de invitación del servidor de avisos (servidor-avisos/src/invitar.js).
+    static let paginaInvitacion = "https://one-avisos.almacena-gemini.workers.dev/amigo/"
+
     /// Texto para invitar por WhatsApp u otra app.
     var invitacion: String {
-        "¡Sumate a One para armar partidos de fútbol! Bajá la app y agregame de amigo con mi código: \(perfil.codigo)"
+        "¡Sumate a One para armar partidos de fútbol! Tocá el enlace para bajar la app y quedar como amigos: \(Tienda.paginaInvitacion)\(perfil.codigo)"
     }
 
     // MARK: Bloquear y reportar
@@ -1125,6 +1136,48 @@ import Observation
         let mensaje = Mensaje(id: UUID().uuidString, partidoId: "torneo:" + torneoId, autorId: perfil.id, autorNombre: perfil.nombre, texto: limpio, fecha: Date())
         mensajesPorTorneo[torneoId] = (mensajesPorTorneo[torneoId] ?? []) + [mensaje]
         nube?.enviar(.mensajeTorneo(torneoId, mensaje))
+    }
+
+    // MARK: Chat con amigos
+
+    func abrirChatAmigo(_ id: String) { nube?.seguirChatAmigo(id) }
+    func cerrarChatAmigo(_ id: String) { nube?.dejarChatAmigo(id) }
+
+    func mensajesAmigo(_ amigoId: String) -> [Mensaje] {
+        (mensajesPorAmigo[amigoId] ?? []).sorted { $0.fecha < $1.fecha }
+    }
+
+    func nombreAmigo(_ id: String) -> String { perfil.amigos?[id] ?? "Amigo" }
+
+    /// Solo entre amigos, y nunca con alguien bloqueado.
+    func enviarAmigo(_ texto: String, a amigoId: String) {
+        guard puedeCambiar() else { return }
+        let limpio = String(texto.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+        guard !limpio.isEmpty, esAmigo(amigoId), !bloqueado(amigoId) else { return }
+        if Moderacion.ofensivo(limpio) {
+            aviso = Moderacion.aviso
+            return
+        }
+        let mensaje = Mensaje(id: UUID().uuidString, partidoId: "amigo:" + amigoId, autorId: perfil.id, autorNombre: perfil.nombre, texto: limpio, fecha: Date())
+        mensajesPorAmigo[amigoId] = (mensajesPorAmigo[amigoId] ?? []) + [mensaje]
+        nube?.enviar(.mensajeAmigo(amigoId, mensaje))
+    }
+
+    /// Lee el código de un enlace de invitación: https://.../amigo/K7P2QX o onefutbol://amigo/K7P2QX.
+    static func codigoDeEnlace(_ enlace: String) -> String? {
+        let partes = enlace.split(separator: "/").map { String($0) }
+        guard let i = partes.lastIndex(of: "amigo"), i + 1 < partes.count else { return nil }
+        let codigo = partes[i + 1].uppercased()
+        guard codigo.count >= 4 && codigo.count <= 8 else { return nil }
+        return codigo
+    }
+
+    /// Agrega al amigo del enlace, si hay uno pendiente.
+    func usarCodigoPendiente() async {
+        let codigo = codigoPendiente
+        guard !codigo.isEmpty else { return }
+        codigoPendiente = ""
+        resultadoEnlace = await agregarPorCodigo(codigo)
     }
 
     // MARK: Ideas de los testers

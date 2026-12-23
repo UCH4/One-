@@ -33,6 +33,8 @@ enum Novedad {
     case invitaciones(String, Bool, [Invitacion])
     // Mensajes del chat de un torneo.
     case mensajesTorneo(String, [Mensaje])
+    // Chat privado con un amigo: id del amigo y mensajes.
+    case mensajesAmigo(String, [Mensaje])
     // Ideas y quejas de los testers.
     case ideas([Idea])
     case problema(String)
@@ -76,6 +78,8 @@ enum Cambio {
     case invitacion(Invitacion)
     case bajaInvitacion(Invitacion)
     case mensajeTorneo(String, Mensaje)
+    // Mensaje privado a un amigo: id del amigo.
+    case mensajeAmigo(String, Mensaje)
     case idea(Idea)
     case bajaIdea(String)
     // Sumar o sacar mi voto a una idea: id y si lo sumo.
@@ -144,6 +148,7 @@ enum Cambio {
     /// Pide permiso y guarda el token de este teléfono, para que el servidor le pueda mandar avisos.
     func registrarNotificaciones() async {
         #if SKIP
+        crearCanalesAndroid()
         guard !Nube.servidorAvisos.isEmpty, await PermisoAvisos.pedir() else { return }
         do {
             let token = try await Messaging.messaging().token()
@@ -174,6 +179,9 @@ enum Cambio {
         case .cancelacion(let id): evento = ["tipo": "cancelacion", "partidoId": id]
         case .invitacion(let i): evento = ["tipo": "invitacion", "torneoId": i.torneoId, "invitacionId": i.id]
         case .mensajeTorneo(let torneoId, let m): evento = ["tipo": "mensajeTorneo", "torneoId": torneoId, "mensajeId": m.id]
+        case .mensajeAmigo(let amigoId, let m): evento = ["tipo": "mensajeAmigo", "charlaId": Nube.charla(uid, amigoId), "mensajeId": m.id]
+        // Partido nuevo: les avisa a mis amigos.
+        case .partido(let p): evento = ["tipo": "partidoNuevo", "partidoId": p.id]
         default: return
         }
         do {
@@ -191,6 +199,15 @@ enum Cambio {
     }
     private func invitaciones(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("invitaciones") }
     private func mensajesTorneo(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("mensajes") }
+    // Chats privados entre dos amigos.
+    private func mensajesAmigo(_ amigoId: String) -> CollectionReference {
+        base.collection("one_charlas").document(Nube.charla(uid, amigoId)).collection("mensajes")
+    }
+
+    /// Id del chat entre dos personas: los dos ids ordenados, así los dos llegan al mismo.
+    static func charla(_ uno: String, _ otro: String) -> String {
+        uno < otro ? uno + "_" + otro : otro + "_" + uno
+    }
     // Ideas abiertas en pantalla.
     private var escuchaIdeas: ListenerRegistration? = nil
     private var partidos: CollectionReference { base.collection("one_partidos") }
@@ -280,6 +297,21 @@ enum Cambio {
         chats[clave] = registrar(mensajesTorneo(id), conConexion: false, { .mensajesTorneo(id, $0.compactMap { Fichas.mensaje($0.id, partidoId: clave, $0.datos) }) }) {
             self.chats[clave] = nil
         }
+    }
+
+    /// El chat con un amigo, mientras está abierto.
+    func seguirChatAmigo(_ amigoId: String) {
+        let clave = "amigo:" + amigoId
+        guard chats[clave] == nil else { return }
+        chats[clave] = registrar(mensajesAmigo(amigoId), conConexion: false, { .mensajesAmigo(amigoId, $0.compactMap { Fichas.mensaje($0.id, partidoId: clave, $0.datos) }) }) {
+            self.chats[clave] = nil
+        }
+    }
+
+    func dejarChatAmigo(_ amigoId: String) {
+        let clave = "amigo:" + amigoId
+        chats[clave]?.remove()
+        chats[clave] = nil
     }
 
     func dejarChatTorneo(_ id: String) {
@@ -587,6 +619,8 @@ enum Cambio {
             try await invitaciones(invitacion.torneoId).document(invitacion.id).delete()
         case .mensajeTorneo(let torneoId, let mensaje):
             try await mensajesTorneo(torneoId).document(mensaje.id).setData(Fichas.datos(mensaje))
+        case .mensajeAmigo(let amigoId, let mensaje):
+            try await mensajesAmigo(amigoId).document(mensaje.id).setData(Fichas.datos(mensaje))
         case .idea(let idea):
             try await ideas.document(idea.id).setData(Fichas.datos(idea))
         case .bajaIdea(let id):

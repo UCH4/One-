@@ -423,4 +423,11 @@ import Foundation
         let tarde = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora.addingTimeInterval(4.0 * 3600.0))
         #expect(tarde.filter { $0.id.hasPrefix("p1-") }.map { $0.id } == ["p1-hora"])
     }
+
+    @Test func elEnlaceDeInvitacionTraeElCodigo() {
+        #expect(Tienda.codigoDeEnlace("https://one-avisos.almacena-gemini.workers.dev/amigo/k7p2qx") == "K7P2QX")
+        #expect(Tienda.codigoDeEnlace("onefutbol://amigo/K7P2QX") == "K7P2QX")
+        #expect(Tienda.codigoDeEnlace("onefutbol://otra/cosa") == nil)
+        #expect(Nube.charla("beto", "ana") == "ana_beto")
+    }
 }

@@ -91,6 +91,32 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const para = [...new Set([t.organizadorId, ...anotados])].filter((id) => id !== uid);
       return { para, titulo: t.nombre, texto: corto(`${m.autorNombre}: ${m.texto}`, 180) };
     }
+    case 'mensajeAmigo': {
+      if (!idValido(evento.charlaId) || !idValido(evento.mensajeId)) return null;
+      const miembros = evento.charlaId.split('_');
+      if (miembros.length !== 2 || !miembros.includes(uid)) return null;
+      const m = await leer(`one_charlas/${evento.charlaId}/mensajes/${evento.mensajeId}`);
+      if (!m || m.autorId !== uid || Math.abs(ahora - m.fecha) > 120) return null;
+      const otro = miembros[0] === uid ? miembros[1] : miembros[0];
+      return { para: [otro], titulo: m.autorNombre, texto: corto(m.texto, 180) };
+    }
+    case 'partidoNuevo': {
+      if (!idValido(evento.partidoId)) return null;
+      const p = await leer(`one_partidos/${evento.partidoId}`);
+      if (!p || p.organizadorId !== uid || p.cancelado || p.fecha < ahora) return null;
+      // Mis amigos, que están en mi documento privado (puede ser un mapa o, en los viejos, una lista).
+      const privado = await leer(`one_privados/${uid}`);
+      const amigos = privado?.amigos ?? {};
+      const ids = Array.isArray(amigos) ? amigos : Object.keys(amigos);
+      if (ids.length === 0) return null;
+      // Un aviso por organizador cada 30 minutos: los partidos que se repiten cada semana no mandan cuatro.
+      return {
+        para: ids.slice(0, 15),
+        titulo: `${p.organizadorNombre} armó un partido`,
+        texto: `${p.direccion}, ${cuando(p.fecha)}. ¿Te sumás?`,
+        unaVez: `partido-${uid}`,
+      };
+    }
     default:
       return null;
   }

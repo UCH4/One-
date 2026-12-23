@@ -13,7 +13,7 @@ struct AmigosView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Amigos").font(Tema.titular(36))
-                Text("Tus amigos aparecen en el ranking entre amigos. Cuando alguien te agrega con tu código, quedan amigos los dos.")
+                Text("Chateá con tus amigos y enterate cuando arman un partido. Cuando alguien te agrega con tu enlace o tu código, quedan amigos los dos.")
                     .foregroundStyle(Tema.tenue)
                 tuCodigo
                 agregar
@@ -94,6 +94,12 @@ struct AmigosView: View {
             HStack {
                 Text(amigo.nombre)
                 Spacer()
+                // Chat privado con este amigo.
+                NavigationLink(value: Ruta.chatAmigo(amigo.id)) {
+                    Image(systemName: "bubble.left.fill").foregroundStyle(Tema.lima).frame(width: 44, height: 40)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Mensaje a \(amigo.nombre)")
                 Button {
                     tienda.alternarAmigo(amigo.id, nombre: amigo.nombre)
                 } label: {

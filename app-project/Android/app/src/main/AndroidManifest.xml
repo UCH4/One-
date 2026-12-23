@@ -22,6 +22,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|mnc|colorMode|density|fontScale|fontWeightAdjustment|keyboard|layoutDirection|locale|mcc|navigation|smallestScreenSize|touchscreen|uiMode"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
             android:windowSoftInputMode="adjustResize">
@@ -29,9 +30,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Enlaces de invitación: onefutbol://amigo/CODIGO abre la app y agrega a ese amigo -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onefutbol" android:host="amigo" />
+            </intent-filter>
         </activity>
         <!-- Muestra los recordatorios agendados (Skip/RecordatoriosAndroid.kt) -->
         <receiver android:name="login.swift.ReceptorRecordatorio" android:exported="false" />
+        <!-- Canal de las notificaciones del servidor: el de importancia alta (Skip/RecordatoriosAndroid.kt) -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="avisos" />
         <!-- Recibe las notificaciones que manda el servidor de avisos (servidor-avisos/) -->
         <service android:name="skip.firebase.messaging.MessagingService" android:exported="false">
             <intent-filter>

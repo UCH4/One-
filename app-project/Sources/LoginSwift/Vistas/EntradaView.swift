@@ -19,6 +19,8 @@ struct EntradaView: View {
             .preferredColorScheme(.dark)
             // Al abrir, revisa si ya hay una cuenta.
             .task { sesion.empezar() }
+            // Un enlace de invitación (onefutbol://amigo/CODIGO) abrió la app.
+            .onOpenURL { enlace in sesion.recibirEnlace(enlace.absoluteString) }
     }
 
     // @ViewBuilder permite devolver vistas distintas según el caso.

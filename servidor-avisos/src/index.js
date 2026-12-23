@@ -7,9 +7,15 @@
 // Nadie puede usarlo para mandar avisos inventados: el texto lo arma el servidor con lo que hay en Firestore.
 
 import { armarAviso } from './avisos.js';
+import { paginaInvitacion } from './invitar.js';
 
 export default {
   async fetch(pedido, entorno) {
+    // Página que abre el enlace de invitación a amigos.
+    const camino = new URL(pedido.url).pathname;
+    if (pedido.method === 'GET' && camino.startsWith('/amigo/')) {
+      return paginaInvitacion(camino.slice('/amigo/'.length), entorno.DESCARGA_ANDROID ?? '');
+    }
     if (pedido.method !== 'POST' || new URL(pedido.url).pathname !== '/avisar') {
       return new Response('No existe', { status: 404 });
     }
@@ -23,10 +29,17 @@ export default {
       const listar = (camino) => listarDocumentos(entorno.PROYECTO, acceso, camino);
       const aviso = await armarAviso(evento, uid, leer, listar, Date.now() / 1000);
       if (!aviso) return new Response('Nada para avisar', { status: 200 });
+      // Algunos avisos se mandan una sola vez cada 30 minutos (se anota en la caché de Cloudflare).
+      if (aviso.unaVez) {
+        const clave = new Request(`https://avisos.one/una-vez/${aviso.unaVez}`);
+        if (await caches.default.match(clave)) return new Response('Ya se avisó', { status: 200 });
+        await caches.default.put(clave, new Response('1', { headers: { 'Cache-Control': 'max-age=1800' } }));
+      }
       let enviados = 0;
-      for (const destino of aviso.para) {
+      // Cloudflare gratis permite 50 pedidos a internet por llamada: hasta 15 personas y 2 teléfonos cada una.
+      for (const destino of aviso.para.slice(0, 15)) {
         const tokens = (await leer(`one_tokens/${destino}`))?.tokens ?? [];
-        for (const token of tokens.slice(0, 10)) {
+        for (const token of tokens.slice(-2)) {
           if (await enviar(entorno.PROYECTO, acceso, token, aviso.titulo, aviso.texto)) enviados++;
         }
       }
@@ -153,7 +166,11 @@ async function enviar(proyecto, acceso, token, titulo, texto) {
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${proyecto}/messages:send`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: { token, notification: { title: titulo, body: texto }, android: { priority: 'high' } } }),
+    // Canal "avisos" de importancia alta (lo crea la app): suena, vibra y se ve con la pantalla bloqueada.
+    body: JSON.stringify({ message: { token, notification: { title: titulo, body: texto }, android: {
+      priority: 'high',
+      notification: { channel_id: 'avisos', default_sound: true, default_vibrate_timings: true, notification_priority: 'PRIORITY_HIGH', visibility: 'PUBLIC' },
+    } } }),
   });
   return r.ok;
 }

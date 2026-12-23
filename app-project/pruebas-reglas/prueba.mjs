@@ -33,6 +33,29 @@ await t('amigos con nombre', si(setDoc(doc(ana, 'one_privados/ana'), { amigos: {
 await t('bloqueados no mapa', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: ['caro'] })));
 await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: {}, mail: 'x' })));
 
+// --- Chat privado entre amigos. ana < beto, así que el id es ana_beto.
+{
+  const msj = (autor) => ({ autorId: autor, autorNombre: 'X', texto: 'hola', fecha: 1 });
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_privados/ana'), { amigos: { beto: 'Beto' } });
+    await setDoc(doc(c.firestore(), 'one_privados/beto'), { amigos: { ana: 'Ana' } });
+    await setDoc(doc(c.firestore(), 'one_privados/caro'), { amigos: {}, bloqueados: {} });
+  });
+  await t('chat amigo: escribir', si(setDoc(doc(ana, 'one_charlas/ana_beto/mensajes/m1'), msj('ana'))));
+  await t('chat amigo: el otro lee', si(getDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m1'))));
+  await t('chat amigo: un tercero no lee', no(getDoc(doc(caro, 'one_charlas/ana_beto/mensajes/m1'))));
+  await t('chat amigo: sin ser amigo no escribe', no(setDoc(doc(caro, 'one_charlas/ana_caro/mensajes/m2'), msj('caro'))));
+  await t('chat amigo: id desordenado', no(setDoc(doc(beto, 'one_charlas/beto_ana/mensajes/m3'), msj('beto'))));
+  await t('chat amigo: firmar por otro', no(setDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m4'), msj('ana'))));
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_privados/beto'), { amigos: { ana: 'Ana' }, bloqueados: { ana: 'Ana' } });
+  });
+  await t('chat amigo: bloqueada no escribe', no(setDoc(doc(ana, 'one_charlas/ana_beto/mensajes/m5'), msj('ana'))));
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_privados/beto'), { amigos: { ana: 'Ana' } });
+  });
+}
+
 // --- Tokens de notificaciones: solo su dueño.
 await t('guardar mi token', si(setDoc(doc(ana, 'one_tokens/ana'), { tokens: ['t1'] })));
 await t('leer token ajeno', no(getDoc(doc(beto, 'one_tokens/ana'))));

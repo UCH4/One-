@@ -29,6 +29,18 @@ import FirebaseAuth
 
     // Conexión con los datos de Firebase.
     private var nube: Nube? = nil
+    // Código de un enlace de invitación que llegó antes de entrar a la cuenta.
+    private var codigoPendiente: String = ""
+
+    /// Guarda el código del enlace; se agrega a ese amigo apenas la persona está adentro.
+    func recibirEnlace(_ enlace: String) {
+        guard let codigo = Tienda.codigoDeEnlace(enlace) else { return }
+        if let tienda, estado == .dentro {
+            tienda.codigoPendiente = codigo
+        } else {
+            codigoPendiente = codigo
+        }
+    }
 
     /// Se llama una sola vez, al abrir la app.
     func empezar() {
@@ -89,7 +101,10 @@ import FirebaseAuth
 
     // Crea la Tienda con los datos y abre la app.
     private func abrir(_ nube: Nube, _ perfil: Perfil) {
-        tienda = Tienda(nube: nube, perfil: perfil)
+        let nueva = Tienda(nube: nube, perfil: perfil)
+        nueva.codigoPendiente = codigoPendiente
+        codigoPendiente = ""
+        tienda = nueva
         estado = .dentro
     }
 

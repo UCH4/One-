@@ -23,7 +23,23 @@ import skip.foundation.ProcessInfo
 // Se llaman desde Recordatorios.swift.
 
 private val contexto: Context get() = ProcessInfo.processInfo.androidContext
-private const val CANAL = "recordatorios"
+// Un canal ya creado no se puede subir de importancia: por eso estos nombres nuevos.
+private const val CANAL = "recordatorios_alta"
+/// Canal de las notificaciones del servidor. Tiene que coincidir con servidor-avisos/src/index.js.
+private const val CANAL_AVISOS = "avisos"
+
+/// Crea los dos canales con importancia alta: suenan, vibran, aparecen arriba y en la pantalla bloqueada.
+internal fun crearCanalesAndroid(context: Context = contexto) {
+    val gestor = context.getSystemService(NotificationManager::class.java)
+    gestor.deleteNotificationChannel("recordatorios")
+    for ((id, nombre) in listOf(CANAL to "Recordatorios de partidos", CANAL_AVISOS to "Pedidos, mensajes y cambios")) {
+        if (gestor.getNotificationChannel(id) != null) continue
+        val canal = NotificationChannel(id, nombre, NotificationManager.IMPORTANCE_HIGH)
+        canal.enableVibration(true)
+        canal.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        gestor.createNotificationChannel(canal)
+    }
+}
 private const val GUARDADOS = "one_recordatorios"
 
 /// Pide permiso para mostrar avisos. Desde Android 13 hay que pedirlo; antes ya estaba dado.
@@ -90,9 +106,7 @@ internal fun programarRecordatorioAndroid(id: String, titulo: String, texto: Str
 class ReceptorRecordatorio : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val gestor = context.getSystemService(NotificationManager::class.java)
-        if (gestor.getNotificationChannel(CANAL) == null) {
-            gestor.createNotificationChannel(NotificationChannel(CANAL, "Recordatorios de partidos", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        crearCanalesAndroid(context)
         // Tocar el aviso abre la app.
         val abrir = context.packageManager.getLaunchIntentForPackage(context.packageName)
         val alTocar = PendingIntent.getActivity(context, 0, abrir, PendingIntent.FLAG_IMMUTABLE)
@@ -104,6 +118,10 @@ class ReceptorRecordatorio : BroadcastReceiver() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(intent.getStringExtra("texto") ?: ""))
             .setContentIntent(alTocar)
             .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .build()
         if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             NotificationManagerCompat.from(context).notify((intent.getStringExtra("id") ?: "").hashCode(), aviso)

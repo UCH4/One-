@@ -39,6 +39,7 @@ enum Ruta: Hashable {
     case torneo(String)
     case chatTorneo(String)
     case amigos
+    case chatAmigo(String)
 }
 
 // Pantalla principal, con las pestañas.
@@ -70,6 +71,7 @@ struct RaizView: View {
                 case .torneo(let id): TorneoView(torneoId: id, abrir: abrir)
                 case .chatTorneo(let id): ChatView(partidoId: id, esTorneo: true)
                 case .amigos: AmigosView()
+                case .chatAmigo(let id): ChatView(partidoId: id, esTorneo: false, esAmigo: true)
                 }
             }
         }
@@ -78,6 +80,13 @@ struct RaizView: View {
         // La primera vez, tres pasos para entender la app.
         .sheet(isPresented: Binding(get: { tienda.mostrarBienvenida }, set: { if !$0 { tienda.cerrarBienvenida() } })) {
             BienvenidaView { tienda.cerrarBienvenida() }
+        }
+        // Llegó un enlace de invitación: agrega a ese amigo.
+        .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
+        .alert("Amigos", isPresented: Binding(get: { !tienda.resultadoEnlace.isEmpty }, set: { if !$0 { tienda.resultadoEnlace = "" } })) {
+            Button("OK") { tienda.resultadoEnlace = "" }
+        } message: {
+            Text(tienda.resultadoEnlace)
         }
         // Cartel de error: se ve cuando aviso tiene texto, y al cerrarlo lo vacía.
         .alert(tienda.sinConexion ? "Sin conexión" : "Algo falló", isPresented: Binding(get: { !tienda.aviso.isEmpty }, set: { if !$0 { tienda.aviso = "" } })) {
