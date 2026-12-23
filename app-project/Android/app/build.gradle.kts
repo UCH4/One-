@@ -55,11 +55,16 @@ android {
         // versionCode = CURRENT_PROJECT_VERSION
         // versionName = MARKETING_VERSION
         buildConfigField("boolean", "ES_BETA", "$esBeta")
+        // La beta va a celulares reales: sin las piezas para emuladores, pesa menos y se baja más rápido.
+        if (esBeta) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildFeatures {
         buildConfig = true
     }
+
+    // En la beta, el código va comprimido dentro del archivo: la descarga pesa mucho menos.
+    if (esBeta) packaging { dex { useLegacyPackaging = true }; jniLibs { useLegacyPackaging = true } }
 
     lint {
         disable.add("Instantiatable")

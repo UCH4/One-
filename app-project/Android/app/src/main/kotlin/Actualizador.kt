@@ -2,9 +2,12 @@ package login.swift
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
 import com.google.firebase.appdistribution.AppDistributionRelease
 import com.google.firebase.appdistribution.FirebaseAppDistribution
+import com.google.firebase.appdistribution.UpdateStatus
 
 /// Avisa a los testers cuando hay una versión nueva en Firebase App Distribution.
 internal class Actualizador(private val actividad: Activity) {
@@ -51,23 +54,63 @@ internal class Actualizador(private val actividad: Activity) {
 
     private fun instalar() {
         if (cerrada()) return
+        // Se puede cerrar: si Android frena la instalación, la app no queda trabada.
         val progreso = AlertDialog.Builder(actividad)
             .setTitle("Actualizando One")
             .setMessage("Descargando...")
-            .setCancelable(false)
+            .setNegativeButton("Seguir usando One", null)
             .show()
+        var resuelto = false
+        // Algo salió mal: cierra el cartel y ofrece bajarla desde la web.
+        fun fallo(texto: String) {
+            if (resuelto) return
+            resuelto = true
+            if (!cerrada()) progreso.dismiss()
+            if (cerrada()) return
+            AlertDialog.Builder(actividad)
+                .setTitle("No se pudo actualizar")
+                .setMessage(texto)
+                .setPositiveButton("Bajarla desde la web") { _, _ -> abrirDescarga() }
+                .setNeutralButton("Reintentar") { _, _ -> instalar() }
+                .setNegativeButton("Ahora no", null)
+                .show()
+        }
         firebase.updateApp()
             .addOnProgressListener { avance ->
-                val total = avance.apkFileTotalBytes
-                if (total > 0) progreso.setMessage("Descargando: ${avance.apkBytesDownloaded * 100 / total}%")
-            }
-            .addOnCompleteListener { tarea ->
-                if (!cerrada()) progreso.dismiss()
-                tarea.exception?.let {
-                    anotar(it)
-                    preguntar("No se pudo actualizar", "Revisá tu conexión y probá de nuevo.", "Reintentar") { instalar() }
+                when (avance.updateStatus) {
+                    UpdateStatus.DOWNLOADING -> {
+                        val total = avance.apkFileTotalBytes
+                        if (total > 0 && !cerrada()) progreso.setMessage("Descargando: ${avance.apkBytesDownloaded * 100 / total}%")
+                    }
+                    // Descargada: Android muestra su pantalla para instalar.
+                    UpdateStatus.DOWNLOADED -> if (!cerrada()) progreso.setMessage("Descargada. Tocá Instalar en la pantalla de Android.")
+                    UpdateStatus.INSTALL_CANCELED -> fallo("Se canceló la instalación. Si Android pide permiso para instalar apps de One, activalo y reintentá.")
+                    UpdateStatus.INSTALL_FAILED -> fallo("Android no la pudo instalar. Probá bajarla desde la web.")
+                    UpdateStatus.DOWNLOAD_FAILED -> fallo("Se cortó la descarga. Revisá tu conexión.")
+                    UpdateStatus.UPDATE_CANCELED -> fallo("Se canceló la actualización.")
+                    else -> {}
                 }
             }
+            .addOnCompleteListener { tarea ->
+                tarea.exception?.let {
+                    anotar(it)
+                    fallo("Revisá tu conexión y probá de nuevo, o bajala desde la web.")
+                }
+            }
+    }
+
+    /// Página de testers: ahí se baja la última versión a mano.
+    private fun abrirDescarga() {
+        if (cerrada()) return
+        try {
+            actividad.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DESCARGA)))
+        } catch (e: Exception) {
+            anotar(e)
+        }
+    }
+
+    private companion object {
+        const val DESCARGA = "https://appdistribution.firebase.dev/i/ec6f16507beafc74"
     }
 
     private fun preguntar(titulo: String, texto: String, boton: String, aceptar: () -> Unit) {
