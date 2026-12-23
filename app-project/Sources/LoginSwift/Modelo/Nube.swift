@@ -134,7 +134,7 @@ enum Cambio {
     private var tokens: CollectionReference { base.collection("one_tokens") }
 
     /// Dirección del servidor de avisos (servidor-avisos/, en Cloudflare). Vacía: no se avisa.
-    static let servidorAvisos = ""
+    static let servidorAvisos = "https://one-avisos.almacena-gemini.workers.dev/avisar"
 
     // MARK: Notificaciones
 
