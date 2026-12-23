@@ -86,3 +86,7 @@ build/
 .idea/
 local.properties
 node_modules/
+
+# Servidor de avisos (Cloudflare): secretos locales y caché
+.dev.vars
+.wrangler/

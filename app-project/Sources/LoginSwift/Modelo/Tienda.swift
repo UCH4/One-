@@ -72,6 +72,8 @@ import Observation
         self.filtros = Filtros()
         // Escucha las novedades. weak self evita que los objetos queden en memoria para siempre.
         nube.conectar { [weak self] novedad in self?.recibir(novedad) }
+        // Avisos push de este teléfono (por ahora, solo Android).
+        Task { @MainActor in await nube.registrarNotificaciones() }
         // Los perfiles de antes no tienen código de amigo: se les crea uno.
         if perfil.codigo.isEmpty {
             datos.perfil.codigo = Tienda.nuevoCodigo()
@@ -80,6 +82,11 @@ import Observation
     }
 
     // nube? hace algo solo si hay una nube.
+    /// Este teléfono deja de recibir avisos de la cuenta.
+    func olvidarTelefono() async {
+        await nube?.olvidarTelefono()
+    }
+
     func desconectar() {
         nube?.desconectar()
     }

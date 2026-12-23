@@ -4,6 +4,8 @@ import Foundation
 import SkipFirebaseCore
 import SkipFirebaseAuth
 import SkipFirebaseFirestore
+// Notificaciones push: por ahora solo en Android (en iPhone hace falta la cuenta paga de Apple).
+import SkipFirebaseMessaging
 #else
 // Firebase para iPhone.
 import FirebaseCore
@@ -128,6 +130,65 @@ enum Cambio {
     private var ideas: CollectionReference { base.collection("one_ideas") }
     // Bajas tarde y "no vino": de acá sale la reputación.
     private var faltas: CollectionReference { base.collection("one_faltas") }
+    // Token de notificaciones de cada teléfono de la persona.
+    private var tokens: CollectionReference { base.collection("one_tokens") }
+
+    /// Dirección del servidor de avisos (servidor-avisos/, en Cloudflare). Vacía: no se avisa.
+    static let servidorAvisos = ""
+
+    // MARK: Notificaciones
+
+    // El token de este teléfono, para sacarlo al cerrar sesión.
+    private var miToken: String? = nil
+
+    /// Pide permiso y guarda el token de este teléfono, para que el servidor le pueda mandar avisos.
+    func registrarNotificaciones() async {
+        #if SKIP
+        guard !Nube.servidorAvisos.isEmpty, await PermisoAvisos.pedir() else { return }
+        do {
+            let token = try await Messaging.messaging().token()
+            miToken = token
+            try await tokens.document(uid).setData(["tokens": FieldValue.arrayUnion([token])], merge: true)
+        } catch {
+            logger.error("No se pudo registrar el teléfono para avisos: \(error)")
+        }
+        #endif
+    }
+
+    /// Al cerrar sesión, este teléfono deja de recibir los avisos de esta cuenta.
+    func olvidarTelefono() async {
+        guard let miToken else { return }
+        try? await tokens.document(uid).updateData(["tokens": FieldValue.arrayRemove([miToken])])
+    }
+
+    /// Le pide al servidor que avise a los demás de lo que acabo de hacer. Si falla, no pasa nada grave.
+    private func avisarServidor(_ cambio: Cambio) async {
+        guard !Nube.servidorAvisos.isEmpty, let url = URL(string: Nube.servidorAvisos) else { return }
+        var evento: [String: String] = [:]
+        switch cambio {
+        case .pedido(let s): evento = ["tipo": "pedido", "solicitudId": s.id]
+        case .respuesta(let s): evento = ["tipo": "respuesta", "solicitudId": s.id]
+        case .sacar(let s): evento = ["tipo": "sacar", "solicitudId": s.id]
+        case .mensaje(let m): evento = ["tipo": "mensaje", "partidoId": m.partidoId, "mensajeId": m.id]
+        case .edicion(let p): evento = ["tipo": "edicion", "partidoId": p.id]
+        case .cancelacion(let id): evento = ["tipo": "cancelacion", "partidoId": id]
+        case .invitacion(let i): evento = ["tipo": "invitacion", "torneoId": i.torneoId, "invitacionId": i.id]
+        case .mensajeTorneo(let torneoId, let m): evento = ["tipo": "mensajeTorneo", "torneoId": torneoId, "mensajeId": m.id]
+        default: return
+        }
+        do {
+            guard let usuario = Auth.auth().currentUser else { return }
+            let token = try await usuario.getIDToken()
+            var pedido = URLRequest(url: url)
+            pedido.httpMethod = "POST"
+            pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            pedido.httpBody = try JSONEncoder().encode(evento)
+            _ = try await URLSession.shared.data(for: pedido)
+        } catch {
+            logger.error("No se pudo avisar al servidor: \(error)")
+        }
+    }
     private func invitaciones(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("invitaciones") }
     private func mensajesTorneo(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("mensajes") }
     // Ideas abiertas en pantalla.
@@ -418,6 +479,7 @@ enum Cambio {
         let mias = try await ideas.whereField("autorId", isEqualTo: uid).getDocuments(source: .server)
         for documento in mias.documents { try await documento.reference.delete() }
         // 6. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
+        try await tokens.document(uid).delete()
         try await privados.document(uid).delete()
         try await perfiles.document(uid).delete()
         for solicitud in mios where solicitud.estado != .rechazada {
@@ -436,6 +498,8 @@ enum Cambio {
         Task { @MainActor in
             do {
                 try await escribir(cambio)
+                // Ya quedó guardado: recién ahora el servidor puede comprobarlo y avisar.
+                await avisarServidor(cambio)
             } catch {
                 logger.error("Firestore rechazó un cambio: \(error)")
                 avisar(.problema("Revisá tu conexión y probá de nuevo."))

@@ -1,0 +1,6 @@
+{
+  "name": "servidor-avisos",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node prueba.mjs" }
+}

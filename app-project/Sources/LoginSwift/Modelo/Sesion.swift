@@ -145,11 +145,17 @@ import FirebaseAuth
 
     // Cierra la sesión.
     func salir() {
-        tienda?.desconectar()
-        do {
-            try Auth.auth().signOut()
-        } catch {
-            logger.error("No se pudo cerrar la sesión: \(error)")
+        let anterior = tienda
+        anterior?.desconectar()
+        Task { @MainActor in
+            // Saca el token de este teléfono. Sin internet no se puede esperar: le da un segundo y medio.
+            Task { @MainActor in await anterior?.olvidarTelefono() }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            do {
+                try Auth.auth().signOut()
+            } catch {
+                logger.error("No se pudo cerrar la sesión: \(error)")
+            }
         }
     }
 

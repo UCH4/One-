@@ -91,6 +91,18 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: tokens de notificaciones de cada teléfono. Solo su dueño;
+    // el servidor de avisos los lee con su propia cuenta, sin pasar por estas reglas.
+    // ==========================================================
+    match /one_tokens/{uid} {
+      allow read, delete: if isAuthenticated() && uid == currentUID();
+      allow create, update: if isAuthenticated() && uid == currentUID()
+        && request.resource.data.keys().hasOnly(['tokens'])
+        && request.resource.data.tokens is list
+        && request.resource.data.tokens.size() <= 10;
+    }
+
+    // ==========================================================
     // ONE: avisos de amistad. El id es de_para. Quien recibe el aviso lo agrega y lo borra.
     // ==========================================================
     match /one_amistades/{avisoId} {

@@ -1,0 +1,11 @@
+# Servidor de avisos de One. Ver README.md de esta carpeta.
+name = "one-avisos"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+PROYECTO = "onemore-5539e"
+
+# El secreto CUENTA_SERVICIO (la clave de la cuenta de servicio de Firebase) se carga con:
+#   wrangler secret put CUENTA_SERVICIO < ~/Downloads/archivo.json
+# Nunca va en este archivo ni en el repositorio.

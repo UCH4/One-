@@ -33,6 +33,12 @@ await t('amigos con nombre', si(setDoc(doc(ana, 'one_privados/ana'), { amigos: {
 await t('bloqueados no mapa', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: ['caro'] })));
 await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { amigos: [], bloqueados: {}, mail: 'x' })));
 
+// --- Tokens de notificaciones: solo su dueño.
+await t('guardar mi token', si(setDoc(doc(ana, 'one_tokens/ana'), { tokens: ['t1'] })));
+await t('leer token ajeno', no(getDoc(doc(beto, 'one_tokens/ana'))));
+await t('escribir token ajeno', no(setDoc(doc(beto, 'one_tokens/ana'), { tokens: ['x'] })));
+await t('demasiados tokens', no(setDoc(doc(ana, 'one_tokens/ana'), { tokens: Array.from({ length: 11 }, (_, i) => 't' + i) })));
+
 // --- Avisos de amistad
 const aviso = { de: 'beto', para: 'ana', nombre: 'Beto' };
 await t('avisar amistad', si(setDoc(doc(beto, 'one_amistades/beto_ana'), aviso)));
