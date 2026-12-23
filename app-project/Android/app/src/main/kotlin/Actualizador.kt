@@ -14,9 +14,10 @@ internal class Actualizador(private val actividad: Activity) {
     // Se crea al usarla: las versiones que no son beta no la necesitan.
     private val firebase by lazy { FirebaseAppDistribution.getInstance() }
 
-    fun revisar() {
+    /// manual: la pidió la persona desde Configurar; si no hay nada nuevo, se lo dice.
+    fun revisar(manual: Boolean = false) {
         if (!BuildConfig.ES_BETA) return
-        if (firebase.isTesterSignedIn) buscar() else pedirCuenta()
+        if (firebase.isTesterSignedIn) buscar(manual) else pedirCuenta()
     }
 
     /// Revisa si pasaron 6 horas desde la última vez, para no preguntar cada vez que se vuelve a la app.
@@ -37,10 +38,16 @@ internal class Actualizador(private val actividad: Activity) {
         firebase.signInTester().addOnSuccessListener { buscar() }.addOnFailureListener { anotar(it) }
     }
 
-    private fun buscar() {
+    private fun buscar(manual: Boolean = false) {
         firebase.checkForNewRelease()
-            .addOnSuccessListener { nueva -> if (nueva != null) ofrecer(nueva) }
-            .addOnFailureListener { anotar(it) }
+            .addOnSuccessListener { nueva ->
+                if (nueva != null) ofrecer(nueva)
+                else if (manual && !cerrada()) AlertDialog.Builder(actividad).setTitle("Estás al día").setMessage("Tenés la última versión de One.").setPositiveButton("Listo", null).show()
+            }
+            .addOnFailureListener {
+                anotar(it)
+                if (manual) preguntar("No se pudo revisar", "Revisá tu conexión, o bajá la última versión desde la web.", "Bajarla desde la web") { abrirDescarga() }
+            }
     }
 
     private fun ofrecer(nueva: AppDistributionRelease) {
@@ -85,7 +92,7 @@ internal class Actualizador(private val actividad: Activity) {
                     // Descargada: Android muestra su pantalla para instalar.
                     UpdateStatus.DOWNLOADED -> if (!cerrada()) progreso.setMessage("Descargada. Tocá Instalar en la pantalla de Android.")
                     UpdateStatus.INSTALL_CANCELED -> fallo("Se canceló la instalación. Si Android pide permiso para instalar apps de One, activalo y reintentá.")
-                    UpdateStatus.INSTALL_FAILED -> fallo("Android no la pudo instalar. Probá bajarla desde la web.")
+                    UpdateStatus.INSTALL_FAILED -> fallo("Android no la pudo instalar. Si apareció Play Protect, tocá \"Más detalles\" y \"Instalar de todas formas\". Si no, bajala desde la web.")
                     UpdateStatus.DOWNLOAD_FAILED -> fallo("Se cortó la descarga. Revisá tu conexión.")
                     UpdateStatus.UPDATE_CANCELED -> fallo("Se canceló la actualización.")
                     else -> {}

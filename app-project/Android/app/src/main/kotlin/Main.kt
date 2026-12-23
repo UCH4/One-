@@ -59,6 +59,8 @@ open class MainActivity: AppCompatActivity {
         UIApplication.launch(this)
         PermisoUbicacion.registrar(this)
         PermisoAvisos.registrar(this)
+        // El botón "Buscar actualización" de Configurar (solo en la beta).
+        if (BuildConfig.ES_BETA) BuscarVersion.accion = { actualizador.revisar(manual = true) }
         enableEdgeToEdge()
 
         setContent {

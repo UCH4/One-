@@ -258,6 +258,13 @@ struct AjustesView: View {
             }
             Section {
                 Text("One \(AjustesView.version)").font(.footnote).foregroundStyle(Tema.tenue)
+                #if SKIP
+                // Beta de Android: revisa ahora si hay una versión nueva.
+                if hayBuscadorDeVersion() {
+                    Button("Buscar actualización") { buscarVersionAndroid() }
+                        .foregroundStyle(Tema.lima)
+                }
+                #endif
             }
             .listRowBackground(Color.clear)
         }

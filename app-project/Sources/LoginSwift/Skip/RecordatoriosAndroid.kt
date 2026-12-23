@@ -132,3 +132,14 @@ class ReceptorRecordatorio : BroadcastReceiver() {
         }
     }
 }
+
+/// "Buscar actualización" de Configurar. La carga la app de Android al abrir (solo en la beta).
+object BuscarVersion {
+    var accion: (() -> Unit)? = null
+}
+
+internal fun hayBuscadorDeVersion(): Boolean = BuscarVersion.accion != null
+
+internal fun buscarVersionAndroid() {
+    BuscarVersion.accion?.invoke()
+}
