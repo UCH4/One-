@@ -18,7 +18,10 @@
         android:name=".AndroidAppMain"
         android:supportsRtl="true"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+        <!-- Tema de toda la app: las pantallas de Firebase para instalar la versión nueva
+             y para entrar como tester lo necesitan; sin él, la app se cierra al tocar "Actualizar". -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
