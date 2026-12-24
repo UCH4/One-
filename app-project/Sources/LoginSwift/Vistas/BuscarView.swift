@@ -14,6 +14,7 @@ struct BuscarView: View {
 
     // Ventana para elegir la posición abierta.
     @State private var verPosiciones: Bool = false
+    @State private var verAlertas: Bool = false
     // Cartel de "falta uno cerca": sale una vez, solo con cuenta y donde hay avisos push.
     @State private var preguntarCerca: Bool = Cerca.disponible && !Cerca.activado && !Cerca.preguntado
 
@@ -52,6 +53,7 @@ struct BuscarView: View {
         }
         .foregroundStyle(Color.white)
         .background(Tema.fondo)
+        .sheet(isPresented: $verAlertas) { AlertasView() }
         .sheet(isPresented: $verPosiciones) {
             PosicionesView(formato: tienda.filtros.formato, elegida: tienda.filtros.posicion) { tienda.filtros.posicion = $0 }
         }
@@ -101,6 +103,16 @@ struct BuscarView: View {
             marca(Tema.fondo, "Más adelante")
             Text("✓ Vas").font(.caption2).fontWeight(.bold).foregroundStyle(Tema.tenue)
             Spacer()
+            // Alertas guardadas: los avisos push por ahora llegan solo en Android.
+            if Cerca.disponible && tienda.conCuenta {
+                Button { verAlertas = true } label: {
+                    HStack(spacing: 4) {
+                        Icono(nombre: "bell.fill", tamano: 12.0, color: Tema.lima)
+                        Text(tienda.alertas.isEmpty ? "Avisame" : "Alertas (\(tienda.alertas.count))").font(.caption2).fontWeight(.bold).foregroundStyle(Tema.lima)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 

@@ -114,6 +114,7 @@ import Observation
         Task { @MainActor in
             await nube.registrarNotificaciones()
             self.actualizarCerca()
+            self.actualizarAlertas()
         }
         // Los perfiles de antes no tienen código de amigo: se les crea uno.
         if perfil.codigo.isEmpty {
@@ -1321,12 +1322,59 @@ import Observation
         Task { @MainActor in await nube.anotarCerca(nuevos, antes: antes) }
     }
 
-    /// Al cerrar sesión, este teléfono deja de recibir los avisos de la zona.
+    /// Al cerrar sesión, este teléfono deja de recibir los avisos de la zona y los de sus alertas.
     func olvidarCerca() async {
-        let antes = Cerca.anotados
+        let antes = Cerca.anotados + Alertas.anotados
         guard !antes.isEmpty else { return }
         Cerca.anotados = []
+        Alertas.anotados = []
         await nube?.anotarCerca([String](), antes: antes)
+    }
+
+    // MARK: Alertas guardadas
+
+    /// Mis alertas ("avisame cuando aparezca un partido así").
+    var alertas: [Alerta] = Alertas.guardadas
+
+    /// Una alerta nueva con lo que está filtrando en el mapa y la zona que mira.
+    func alertaDesdeFiltros() -> Alerta {
+        let lugar = filtros.lugar
+        var franja: String? = nil
+        switch filtros.franja {
+        case .manana: franja = "m"
+        case .tarde: franja = "t"
+        case .noche: franja = "n"
+        case .cualquiera: franja = nil
+        }
+        var puesto: String? = filtros.posicion?.rawValue
+        if puesto == nil && filtros.paraMi, let formato = filtros.formato { puesto = perfil.puesto(formato)?.rawValue }
+        return Alerta(
+            id: UUID().uuidString, formato: filtros.formato?.rawValue, dias: [], franja: franja, puesto: puesto,
+            latitud: centro.latitud, longitud: centro.longitud, zona: lugar?.zona ?? perfil.zona
+        )
+    }
+
+    func guardarAlerta(_ alerta: Alerta) {
+        guard alertas.count < Alertas.maximo || alertas.contains(where: { $0.id == alerta.id }) else { return }
+        if let i = alertas.firstIndex(where: { $0.id == alerta.id }) { alertas[i] = alerta } else { alertas.append(alerta) }
+        Alertas.guardadas = alertas
+        actualizarAlertas()
+        Metricas.evento("alerta_guardada", ["formato": "\(alerta.formato ?? 0)"])
+    }
+
+    func borrarAlerta(_ id: String) {
+        alertas.removeAll { $0.id == id }
+        Alertas.guardadas = alertas
+        actualizarAlertas()
+    }
+
+    /// Anota este teléfono en los temas de sus alertas y lo saca de los que ya no van. Se llama al entrar y al cambiarlas.
+    func actualizarAlertas() {
+        guard let nube, !esVisitante else { return }
+        let antes = Alertas.anotados
+        let nuevos = Alertas.temas(alertas)
+        Alertas.anotados = nuevos
+        Task { @MainActor in await nube.anotarCerca(nuevos, antes: antes) }
     }
 
     // MARK: Faltas y reputación

@@ -147,6 +147,7 @@ struct AjustesView: View {
     @State private var elegirZona: Bool = false
     @State private var recordatorios: Bool = Recordatorios.activados
     @State private var cerca: Bool = Cerca.activado
+    @State private var verAlertas: Bool = false
     // Ventana para borrar la cuenta abierta.
     @State private var borrarCuenta: Bool = false
     // Ventana para contar un problema de la app.
@@ -234,6 +235,8 @@ struct AjustesView: View {
                     Text("Te llega cuando a alguien de tu zona le falta un jugador. Como mucho, un aviso por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
+                    Button(tienda.alertas.isEmpty ? "Crear una alerta de partido" : "Mis alertas (\(tienda.alertas.count))") { verAlertas = true }
+                        .foregroundStyle(Tema.lima)
                 }
             }
             .listRowBackground(Tema.panel)
@@ -322,6 +325,7 @@ struct AjustesView: View {
         }
         .sheet(isPresented: $borrarCuenta) { BorrarCuentaView() }
         .sheet(isPresented: $reportando) { ReportarProblemaView() }
+        .sheet(isPresented: $verAlertas) { AlertasView() }
         .alert("Agregar contraseña", isPresented: $agregandoClave) {
             SecureField("Contraseña (mínimo 6)", text: $claveNueva)
             Button("Guardar") {

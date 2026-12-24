@@ -311,6 +311,22 @@ import Foundation
         #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
     }
 
+    @Test func losTemasDeAlertaDanIgualQueEnElServidor() {
+        // Mismo punto que la prueba del servidor (servidor-avisos/prueba.mjs).
+        let alerta = Alerta(id: "a", formato: 5, dias: [2], franja: "n", puesto: "arquero", latitud: -34.6037, longitud: -58.3816, zona: "Palermo")
+        let temas = Alertas.temas(alerta)
+        #expect(temas.count == 9)
+        #expect(temas.contains("al_1107_2432_5_2_n_arquero"))
+        // Sin elegir nada: un tema "cualquiera" por casilla.
+        let todo = Alerta(id: "b", formato: nil, dias: [], franja: nil, puesto: nil, latitud: -34.6037, longitud: -58.3816, zona: "Palermo")
+        #expect(Alertas.temas(todo).contains("al_1107_2432_x_x_x_x"))
+        // Dos días: el doble de temas.
+        var dosDias = alerta
+        dosDias.dias = [2, 4]
+        #expect(Alertas.temas(dosDias).count == 18)
+        #expect(Alertas.descripcion(dosDias) == "Fútbol 5 · Mar y Jue · de noche · busca arquero")
+    }
+
     @Test func losLogrosSeLlenanConLoQueJugo() {
         var e = Estadisticas()
         e.jugados = 12

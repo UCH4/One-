@@ -219,6 +219,39 @@ const urgentes = {
   'one_partidos/uuno': { direccion: 'Falta arquero', formato: 5, fecha: ahora + 3600, organizadorId: 'ana', latitud: -34.6, longitud: -58.4, cupos: { arquero: 1 }, aceptados: {}, cancelado: false },
 };
 const avisoUrgente = (id, uid) => armarAviso({ tipo: 'urgente', partidoId: id }, uid, async (c) => urgentes[c] ?? null, listar, ahora);
+// ---------- Versión 24: alertas guardadas ----------
+const { temasAlerta, condiciones } = await import('./src/avisos.js');
+// Martes 29/12/2026 21:00 en Buenos Aires = miércoles 00:00 UTC.
+const martesNoche = Date.UTC(2026, 11, 30, 0, 0, 0) / 1000;
+const conAlerta = { direccion: 'La Canchita', formato: 5, fecha: martesNoche, organizadorId: 'ana', organizadorNombre: 'Ana', latitud: -34.6037, longitud: -58.3816, cupos: { arquero: 1, ala: 2 }, aceptados: { beto: 'ala' }, cancelado: false };
+await t('los temas de alerta dan igual que en la app', async () => {
+  const temas = temasAlerta(conAlerta);
+  // Formato (2) × día (2) × franja (2) × puesto (arquero, ala o cualquiera).
+  assert.equal(temas.length, 24);
+  assert.ok(temas.includes('al_1107_2432_5_2_n_arquero'));
+  assert.ok(temas.includes('al_1107_2432_x_x_x_x'));
+  assert.ok(temas.includes('al_1107_2432_5_2_n_ala'));
+});
+await t('condiciones de a 5 temas', async () => {
+  const lista = condiciones(temasAlerta(conAlerta));
+  assert.equal(lista.length, 5);
+  assert.equal(lista[0].split(' || ').length, 5);
+  assert.match(lista[0], /^'al_1107_2432_5_2_n_arquero' in topics \|\| /);
+});
+await t('partido nuevo con lugares avisa a las alertas', async () => {
+  const lista = await armarAviso({ tipo: 'partidoNuevo', partidoId: 'pa' }, 'ana', async (c) => (c === 'one_partidos/pa' ? { ...conAlerta, fecha: ahora + 86400 } : null), listar, ahora);
+  const a = lista.find((x) => x.temas);
+  assert.equal(a.titulo, 'Hay un partido para tu alerta');
+  assert.match(a.texto, /Faltan 2 jugadores/);
+  assert.equal(a.unaVez, 'alerta-pa');
+});
+await t('partido privado o lleno no avisa a las alertas', async () => {
+  const leer = (p) => async (c) => (c === 'one_partidos/pa' ? p : null);
+  const privado = await armarAviso({ tipo: 'partidoNuevo', partidoId: 'pa' }, 'ana', leer({ ...conAlerta, fecha: ahora + 86400, privado: true }), listar, ahora);
+  assert.ok(!(privado ?? []).some((x) => x.temas));
+  const lleno = await armarAviso({ tipo: 'partidoNuevo', partidoId: 'pa' }, 'ana', leer({ ...conAlerta, fecha: ahora + 86400, cupos: { ala: 1 } }), listar, ahora);
+  assert.ok(!(lleno ?? []).some((x) => x.temas));
+});
 await t('la casilla de la zona da igual que en la app', async () => {
   assert.equal(temaCerca(-34.6037, -58.3816), 'cerca_1107_2432');
 });

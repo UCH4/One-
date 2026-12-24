@@ -44,6 +44,36 @@ export function faltantes(p) {
 // y en las 8 de alrededor. Tiene que dar lo mismo que Cerca.swift en la app.
 export const PASO_CERCA = 0.05;
 export const temaCerca = (latitud, longitud) => `cerca_${Math.floor((latitud + 90) / PASO_CERCA)}_${Math.floor((longitud + 180) / PASO_CERCA)}`;
+// Alertas guardadas ("avisame cuando haya F5 los martes de noche que busque arquero"). Cada teléfono se anota
+// en temas con su casilla (y las 8 de alrededor), formato, día, franja y puesto; "x" es "cualquiera".
+// El servidor no guarda ni busca alertas: arma los temas que le corresponden al partido y manda a esos.
+// Tiene que dar lo mismo que Alertas.swift en la app.
+export function temasAlerta(p) {
+  const fila = Math.floor((p.latitud + 90) / PASO_CERCA);
+  const columna = Math.floor((p.longitud + 180) / PASO_CERCA);
+  // Día y hora en Buenos Aires (UTC−3, sin horario de verano). Día: 0 domingo … 6 sábado.
+  const local = new Date((p.fecha - 3 * 3600) * 1000);
+  const hora = local.getUTCHours();
+  const franja = hora < 13 ? 'm' : (hora < 19 ? 't' : 'n');
+  const puestos = [...new Set(faltantes(p).map((f) => f.clave)), 'x'];
+  const temas = [];
+  for (const formato of [String(p.formato), 'x']) {
+    for (const dia of [String(local.getUTCDay()), 'x']) {
+      for (const f of [franja, 'x']) {
+        for (const puesto of puestos) temas.push(`al_${fila}_${columna}_${formato}_${dia}_${f}_${puesto}`);
+      }
+    }
+  }
+  return temas;
+}
+
+// FCM acepta hasta 5 temas por condición: "'a' in topics || 'b' in topics".
+export function condiciones(temas) {
+  const lista = [];
+  for (let i = 0; i < temas.length; i += 5) lista.push(temas.slice(i, i + 5).map((t) => `'${t}' in topics`).join(' || '));
+  return lista;
+}
+
 // Todos los del partido menos quien hizo el cambio.
 const delPartido = (partido, menos) => [partido.organizadorId, ...Object.keys(partido.aceptados ?? {})].filter((id) => id && id !== menos);
 
@@ -126,6 +156,18 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const p = await leer(`one_partidos/${evento.partidoId}`);
       if (!p || p.organizadorId !== uid || p.cancelado || p.fecha < ahora) return null;
       const avisos = [];
+      // Alertas guardadas de la zona: solo partidos abiertos a los que les falta alguien.
+      const faltan = faltantes(p);
+      if (!p.privado && !p.grupoId && faltan.length && typeof p.latitud === 'number' && typeof p.longitud === 'number') {
+        const total = faltan.reduce((n, f) => n + f.libres, 0);
+        avisos.push({
+          temas: temasAlerta(p),
+          titulo: 'Hay un partido para tu alerta',
+          texto: `Fútbol ${p.formato} en ${p.direccion}, ${cuando(p.fecha)}. ${total === 1 ? `Falta 1 ${faltan[0].puesto}` : `Faltan ${total} jugadores`}.`,
+          unaVez: `alerta-${evento.partidoId}`,
+          partidoId: evento.partidoId,
+        });
+      }
       // Amigos que ya juegan (lugar guardado) e invitados con prioridad: un aviso para cada uno.
       // Los que no tienen la app ("ext:Nombre") no reciben nada.
       const reservados = Object.entries(p.reservados ?? {}).filter(([id]) => !id.startsWith('ext:'));

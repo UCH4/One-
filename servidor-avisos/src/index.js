@@ -6,7 +6,7 @@
 // 3. manda la notificación por Firebase Cloud Messaging a quienes corresponde.
 // Nadie puede usarlo para mandar avisos inventados: el texto lo arma el servidor con lo que hay en Firestore.
 
-import { armarAviso } from './avisos.js';
+import { armarAviso, condiciones } from './avisos.js';
 import { paginaInvitacion } from './invitar.js';
 import { paginaPartido, paginaAnotado, calendarioPartido } from './partido.js';
 import { avanzarEspera } from './espera.js';
@@ -106,6 +106,13 @@ export default {
           const clave = new Request(`https://avisos.one/una-vez/${aviso.unaVez}`);
           if (await caches.default.match(clave)) continue;
           await caches.default.put(clave, new Response('1', { headers: { 'Cache-Control': 'max-age=1800' } }));
+        }
+        // Alertas guardadas: un aviso por cada grupo de hasta 5 temas (cada alerta coincide con un solo tema).
+        if (aviso.temas) {
+          for (const condition of condiciones(aviso.temas)) {
+            if (await enviar(entorno.PROYECTO, acceso, { condition }, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
+          }
+          continue;
         }
         // "Falta uno cerca": un solo aviso al tema de la zona. Antes se anota en el partido, así sale una sola vez.
         if (aviso.tema) {
@@ -558,9 +565,11 @@ async function listarDocumentos(proyecto, acceso, camino) {
 
 // ---------- Mandar la notificación ----------
 
-// destino: { token } para un teléfono, o { topic } para todos los anotados en una zona ("falta uno cerca").
+// destino: { token } para un teléfono, { topic } para todos los anotados en una zona ("falta uno cerca")
+// o { condition } para los temas de las alertas guardadas.
 async function enviar(proyecto, acceso, destino, titulo, texto, partidoId) {
   if (destino.topic && !/^cerca_\d{1,5}_\d{1,5}$/.test(destino.topic)) return false;
+  if (destino.condition && !/^'al_[A-Za-z0-9_]{1,80}' in topics( \|\| 'al_[A-Za-z0-9_]{1,80}' in topics){0,4}$/.test(destino.condition)) return false;
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${proyecto}/messages:send`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
