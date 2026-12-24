@@ -87,6 +87,7 @@ Los emojis van solo en la ficha de la tienda, no en la app.
 | Ubicación aproximada | Sí | Funcionalidad (zona de búsqueda) | Sí |
 | Ubicación precisa | Sí | Funcionalidad (marcar la cancha o tu zona con el GPS) | No (opcional) |
 | Fotos | Sí | Funcionalidad (foto de perfil, revisada por IA) | No (opcional) |
+| Otra información financiera | Sí | Funcionalidad (alias, CBU o CVU de quien organiza; One no cobra) | No (opcional) |
 | Otros mensajes en la app | Sí | Funcionalidad (chats) | No |
 | Otro contenido generado por el usuario | Sí | Funcionalidad (partidos, ideas, reportes) | No |
 | Interacciones con la app | Sí | Estadísticas | Sí |
