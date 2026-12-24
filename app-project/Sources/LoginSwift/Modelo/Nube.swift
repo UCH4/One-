@@ -270,6 +270,38 @@ enum Cambio {
         }
     }
 
+    /// Sube mi foto de perfil (JPEG chico). Devuelve nil si quedó, o el motivo si no (por ejemplo, la IA la rechazó).
+    func subirFoto(_ datos: Data) async -> String? {
+        return await pedirFoto(metodo: "POST", datos: datos)
+    }
+
+    /// Borra mi foto de perfil. nil si salió bien.
+    func borrarFoto() async -> String? {
+        return await pedirFoto(metodo: "DELETE", datos: nil)
+    }
+
+    private func pedirFoto(metodo: String, datos: Data?) async -> String? {
+        guard let url = URL(string: Fotos.servidor), let usuario = Auth.auth().currentUser else { return "Tenés que entrar con tu cuenta." }
+        do {
+            let token = try await usuario.getIDToken()
+            var pedido = URLRequest(url: url)
+            pedido.httpMethod = metodo
+            pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            if let datos {
+                pedido.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+                pedido.httpBody = datos
+            }
+            let (cuerpo, respuesta) = try await URLSession.shared.data(for: pedido)
+            let estado = (respuesta as? HTTPURLResponse)?.statusCode ?? 0
+            if estado == 200 { return nil }
+            let json = try? JSONSerialization.jsonObject(with: cuerpo) as? [String: Any]
+            return (json?["error"] as? String) ?? "No se pudo cambiar la foto. Probá de nuevo."
+        } catch {
+            logger.error("Falló la foto de perfil: \(error)")
+            return "Revisá tu conexión y probá de nuevo."
+        }
+    }
+
     /// Le pide al servidor que avise a los demás de lo que acabo de hacer. Si falla, no pasa nada grave.
     private func avisarServidor(_ cambio: Cambio) async {
         guard !Nube.servidorAvisos.isEmpty, let url = URL(string: Nube.servidorAvisos) else { return }
@@ -738,6 +770,8 @@ enum Cambio {
                 try await escribir(.salirGrupo(documento.documentID))
             }
         }
+        // La foto de perfil, en el servidor. Si falla, sigue: no frena el borrado.
+        _ = await borrarFoto()
         // 6. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
         try await tokens.document(uid).delete()
         try await privados.document(uid).delete()

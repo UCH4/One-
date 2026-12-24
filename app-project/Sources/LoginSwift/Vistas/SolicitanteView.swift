@@ -27,10 +27,15 @@ struct SolicitanteView: View {
     private func contenido(_ solicitud: Solicitud, jugador: Jugador?) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(solicitud.jugadorNombre).font(Tema.titular(36))
-                if jugador?.tester == true { InsigniaTester() }
-                if let jugador {
-                    Text(jugador.zona).foregroundStyle(Tema.tenue)
+                HStack(spacing: 14) {
+                    Avatar(uid: solicitud.jugadorId, nombre: solicitud.jugadorNombre, tamano: 64.0)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(solicitud.jugadorNombre).font(Tema.titular(36))
+                        if jugador?.tester == true { InsigniaTester() }
+                        if let jugador {
+                            Text(jugador.zona).foregroundStyle(Tema.tenue)
+                        }
+                    }
                 }
                 MenuModeracion(usuarioId: solicitud.jugadorId, nombre: solicitud.jugadorNombre, contexto: "partido:\(solicitud.partidoId)", etiqueta: "Agregar de amigo, reportar o bloquear")
             }

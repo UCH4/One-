@@ -47,6 +47,8 @@ import Observation
     // Ideas y quejas de los testers.
     private(set) var ideas: [Idea] = []
     private(set) var patrocinios: [Patrocinio] = []
+    /// Cuándo cambié mi foto: así se ve la nueva y no la guardada. 0 si no la cambié en esta sesión.
+    var versionFoto: Double = 0.0
     /// El último partido que creé, para ofrecer compartirlo.
     private(set) var ultimoCreado: Partido? = nil
     // Patrocinios ya contados como vistos en esta sesión.
@@ -406,6 +408,24 @@ import Observation
     // Kilómetros hasta un partido.
     func distancia(_ partido: Partido) -> Double {
         centro.distancia(a: partido.lugar)
+    }
+
+    /// Cambia mi foto de perfil. nil si quedó; si no, por qué (por ejemplo, no es apropiada).
+    func cambiarFoto(_ datos: Data) async -> String? {
+        guard let nube else { return "En la versión de prueba no se pueden subir fotos." }
+        let problema = await nube.subirFoto(datos)
+        if problema == nil {
+            versionFoto = Date().timeIntervalSince1970
+            Metricas.evento("foto_subida", [:])
+        }
+        return problema
+    }
+
+    func sacarFoto() async -> String? {
+        guard let nube else { return nil }
+        let problema = await nube.borrarFoto()
+        if problema == nil { versionFoto = Date().timeIntervalSince1970 }
+        return problema
     }
 
     /// La cancha patrocinada más cercana al lugar que se mira, si alguna llega hasta acá.

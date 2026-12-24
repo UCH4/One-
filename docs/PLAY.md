@@ -74,6 +74,7 @@ Los emojis van solo en la ficha de la tienda, no en la app.
 | IDs de usuario | Sí | Funcionalidad, administración de la cuenta | Sí |
 | Ubicación aproximada | Sí | Funcionalidad (zona de búsqueda) | Sí |
 | Ubicación precisa | Sí | Funcionalidad (marcar la cancha o tu zona con el GPS) | No (opcional) |
+| Fotos | Sí | Funcionalidad (foto de perfil, revisada por IA) | No (opcional) |
 | Otros mensajes en la app | Sí | Funcionalidad (chats) | No |
 | Otro contenido generado por el usuario | Sí | Funcionalidad (partidos, ideas, reportes) | No |
 | Interacciones con la app | Sí | Estadísticas | Sí |

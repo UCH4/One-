@@ -15,6 +15,7 @@ import { siguienteFijo, avisosDelFijo } from './fijo.js';
 import { valor, campos } from './valores.js';
 import { paginaLegal } from './legal.js';
 import { paginaEstudio, imagenEstudio } from './estudio.js';
+import { esJpeg, revisarFoto, TAMANO_MAXIMO } from './fotos.js';
 
 export { valor, campos };
 
@@ -71,6 +72,9 @@ export default {
         return paginaPartido(id, null, entorno.DESCARGA_ANDROID ?? '');
       }
     }
+    // Fotos de perfil: subir o borrar la mía (con mi sesión) y ver la de cualquiera.
+    if (camino === '/foto' && (pedido.method === 'POST' || pedido.method === 'DELETE')) return cambiarFoto(pedido, entorno);
+    if (pedido.method === 'GET' && camino.startsWith('/foto/')) return verFoto(pedido, entorno, camino.slice('/foto/'.length));
     if (pedido.method !== 'POST' || new URL(pedido.url).pathname !== '/avisar') {
       return new Response('No existe', { status: 404 });
     }
@@ -481,6 +485,66 @@ async function crearAnotado(proyecto, acceso, docId, datos) {
   // Ya existía: la misma persona se anotó dos veces.
   if (r.status === 409 || r.status === 400) return false;
   throw new Error(`Firestore ${r.status}`);
+}
+
+// ---------- Fotos de perfil (src/fotos.js) ----------
+
+const respuestaJson = (datos, estado = 200) => Response.json(datos, { status: estado, headers: { 'Cache-Control': 'no-store' } });
+const direccionFoto = (uid) => `https://one-avisos.almacena-gemini.workers.dev/foto/${uid}`;
+
+async function cambiarFoto(pedido, entorno) {
+  const uid = await verificarToken(pedido.headers.get('Authorization'), entorno.PROYECTO);
+  if (!uid) return respuestaJson({ error: 'Tenés que entrar con tu cuenta.' }, 401);
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const doc = `https://firestore.googleapis.com/v1/projects/${entorno.PROYECTO}/databases/(default)/documents/one_fotos/${uid}`;
+  if (pedido.method === 'DELETE') {
+    const r = await fetch(doc, { method: 'DELETE', headers: { Authorization: `Bearer ${acceso}` } });
+    if (!r.ok && r.status !== 404) return respuestaJson({ error: 'No se pudo borrar la foto.' }, 502);
+    await caches.default.delete(new Request(direccionFoto(uid)));
+    return respuestaJson({ ok: true });
+  }
+  // Una foto por minuto como mucho, para que nadie gaste la revisión gratis.
+  const freno = new Request(`https://avisos.one/foto-subida/${uid}`);
+  if (await caches.default.match(freno)) return respuestaJson({ error: 'Esperá un minuto antes de subir otra foto.' }, 429);
+  const bytes = new Uint8Array(await pedido.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > TAMANO_MAXIMO || !esJpeg(bytes)) return respuestaJson({ error: 'La foto tiene que ser una imagen de menos de 400 KB.' }, 400);
+  await caches.default.put(freno, new Response('1', { headers: { 'Cache-Control': 'max-age=60' } }));
+  let veredicto;
+  try {
+    veredicto = await revisarFoto(entorno.AI, bytes);
+  } catch (error) {
+    console.error('Falló la revisión de la foto', error);
+    return respuestaJson({ error: 'No pudimos revisar la foto. Probá de nuevo en un rato.' }, 503);
+  }
+  if (!veredicto.ok) return respuestaJson({ error: veredicto.motivo }, 422);
+  let binario = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const r = await fetch(doc, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { datos: { bytesValue: btoa(binario) }, fecha: { doubleValue: Date.now() / 1000 } } }),
+  });
+  if (!r.ok) return respuestaJson({ error: 'No se pudo guardar la foto.' }, 502);
+  await caches.default.delete(new Request(direccionFoto(uid)));
+  return respuestaJson({ ok: true });
+}
+
+async function verFoto(pedido, entorno, uid) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return new Response('No existe', { status: 404 });
+  // Se guarda una hora en la caché sin el ?v=, así muchas visitas no leen la base cada vez.
+  const clave = new Request(direccionFoto(uid));
+  const guardada = await caches.default.match(clave);
+  if (guardada) return guardada;
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${entorno.PROYECTO}/databases/(default)/documents/one_fotos/${uid}`, {
+    headers: { Authorization: `Bearer ${acceso}` },
+  });
+  const datos = r.ok ? (await r.json()).fields?.datos?.bytesValue : null;
+  const respuesta = datos
+    ? new Response(Uint8Array.from(atob(datos), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' } })
+    : new Response('Sin foto', { status: 404, headers: { 'Cache-Control': 'public, max-age=3600' } });
+  await caches.default.put(clave, respuesta.clone());
+  return respuesta;
 }
 
 // Ids de los documentos de una colección (hasta 300).

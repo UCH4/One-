@@ -11,6 +11,10 @@ DESCARGA_ANDROID = "https://appdistribution.firebase.dev/i/ec6f16507beafc74"
 # Es pública: está en cada APK. Cuando salga en Google Play, se suma la de Play separada por coma.
 HUELLAS_ANDROID = "8C:D4:64:82:2D:59:CB:B4:25:3B:D1:EE:D9:E1:8A:15:08:BF:0E:52:E4:7A:40:F3:B4:E4:6B:CF:38:3B:A8:23"
 
+# IA de Cloudflare (plan gratis): revisa que las fotos de perfil sean apropiadas (src/fotos.js).
+[ai]
+binding = "AI"
+
 # Cada hora (a los 17 minutos): arma la semana siguiente de los partidos fijos que ya se jugaron (src/fijo.js).
 [triggers]
 crons = ["17 * * * *"]

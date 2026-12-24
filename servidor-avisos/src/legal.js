@@ -23,7 +23,7 @@ const TERMINOS = `
 <li>Nada de insultos, acoso, amenazas, discriminación ni contenido sexual u ofensivo.</li>
 <li>No publiques partidos falsos ni intentes engañar a nadie.</li>
 <li>Si te anotás, andá. Si no podés, bajate con tiempo: las faltas quedan en tu reputación.</li>
-<li>Usá un nombre o apodo que no se haga pasar por otra persona.</li>
+<li>Usá un nombre, apodo y foto que no se hagan pasar por otra persona. Nada de fotos con desnudos, violencia, armas, drogas o contenido ofensivo.</li>
 </ul>
 <p>Podés reportar o bloquear a cualquiera desde la app. Revisamos los reportes en menos de 24 horas y podemos borrar contenido o cuentas que no cumplan, sin aviso.</p>
 
@@ -46,7 +46,8 @@ const PRIVACIDAD = `
 <h2>Qué datos guardamos</h2>
 <ul>
 <li><strong>Tu cuenta:</strong> tu mail, o tu cuenta de Google si entrás con Google.</li>
-<li><strong>Tu perfil:</strong> nombre o apodo, puestos, presentación, la zona donde jugás y hasta qué distancia buscar. Esto lo ven los demás usuarios.</li>
+<li><strong>Tu perfil:</strong> nombre o apodo, foto (si subís una), puestos, presentación, la zona donde jugás y hasta qué distancia buscar. Esto lo ven los demás usuarios.</li>
+<li><strong>Tu foto de perfil:</strong> antes de mostrarse, la revisa automáticamente un sistema de inteligencia artificial de Cloudflare para frenar contenido inapropiado. No se usa para nada más ni para reconocer caras.</li>
 <li><strong>Lo que hacés en la app:</strong> partidos que creás (con la dirección de la cancha), pedidos para sumarte, amigos, grupos, mensajes de chat, resultados, reportes e ideas.</li>
 <li><strong>Tu ubicación:</strong> solo si la permitís, para proponerte tu zona o marcar una cancha. No seguimos tu ubicación en tiempo real ni la guardamos.</li>
 <li><strong>Avisos:</strong> un código del teléfono para mandarte notificaciones.</li>
@@ -61,7 +62,7 @@ const PRIVACIDAD = `
 <p>Los datos se guardan en servicios de Google (Firebase: cuentas, base de datos, notificaciones, Crashlytics y Analytics) y de Cloudflare (la página de los partidos y los avisos). Ellos los procesan por nosotros. No los compartimos con nadie más, salvo que una ley o un juez lo pida.</p>
 
 <h2>Cuánto tiempo</h2>
-<p>Mientras tengas la cuenta. Al borrarla se borran tu perfil, tus pedidos, amigos, mensajes y avisos. Los partidos que organizaste quedan cancelados y sin tu nombre ("Cuenta eliminada"). Las faltas registradas se borran.</p>
+<p>Mientras tengas la cuenta. Al borrarla se borran tu perfil, tu foto, tus pedidos, amigos, mensajes y avisos. Los partidos que organizaste quedan cancelados y sin tu nombre ("Cuenta eliminada"). Las faltas registradas se borran.</p>
 
 <h2>Tus derechos</h2>
 <p>Podés ver y cambiar tus datos desde tu perfil, y borrarlos borrando la cuenta. También podés pedirnos acceso, corrección o borrado escribiendo a ${CONTACTO}. Según la Ley 25.326 de Protección de Datos Personales, podés reclamar ante la Agencia de Acceso a la Información Pública si no te respondemos.</p>
@@ -79,7 +80,7 @@ const BORRAR = `
 <h2>Sin la app</h2>
 <p>Escribinos a ${CONTACTO} con el mail de tu cuenta y la borramos en menos de 7 días.</p>
 <h2>Qué se borra</h2>
-<p>Tu perfil, tus pedidos, amigos, mensajes, faltas y avisos. Los partidos que organizaste quedan cancelados y sin tu nombre.</p>
+<p>Tu perfil, tu foto, tus pedidos, amigos, mensajes, faltas y avisos. Los partidos que organizaste quedan cancelados y sin tu nombre.</p>
 <p><a href="/privacidad">Política de privacidad</a> · <a href="/terminos">Términos</a></p>
 `;
 

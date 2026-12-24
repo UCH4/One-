@@ -14,7 +14,10 @@ struct PerfilView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 // Nombre y zona a la izquierda, configuración a la derecha.
-                HStack {
+                HStack(spacing: 14) {
+                    if tienda.conCuenta {
+                        Avatar(uid: tienda.perfil.id, nombre: tienda.perfil.nombre, tamano: 64.0, version: tienda.versionFoto)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tienda.perfil.nombre).font(Tema.titular(36))
                         if tienda.perfil.tester == true { InsigniaTester() }
@@ -167,6 +170,11 @@ struct AjustesView: View {
     var body: some View {
         // Form es una lista de ajustes, como la del sistema.
         Form {
+            // Foto de perfil: solo con cuenta (la sube el servidor después de revisarla).
+            if tienda.conCuenta {
+                Section("Foto") { ElegirFotoView() }
+                    .listRowBackground(Tema.panel)
+            }
             Section("Jugador") {
                 // Binding con get y set: lee del perfil y escribe en el borrador.
                 TextField("Nombre", text: Binding(get: { perfil.nombre }, set: { var p = perfil; p.nombre = $0; borrador = p }))

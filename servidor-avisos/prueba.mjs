@@ -351,4 +351,20 @@ await t('página después de anotarse', async () => {
   assert.ok((await mal.text()).includes('No hay lugar'));
 });
 
+const { esJpeg, leerVeredicto, revisarFoto } = await import('./src/fotos.js');
+await t('revisión de fotos de perfil', async () => {
+  assert.ok(esJpeg(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])));
+  assert.ok(!esJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47])));
+  assert.deepEqual(leerVeredicto('{"ok": true}'), { ok: true });
+  assert.deepEqual(leerVeredicto('Claro: {"ok": false, "motivo": "Muestra un arma"}'), { ok: false, motivo: 'Muestra un arma' });
+  // Si no se entiende la respuesta, la foto no pasa.
+  assert.equal(leerVeredicto('no sé').ok, false);
+  assert.equal(leerVeredicto({ ok: true }).ok, true);
+  assert.equal(leerVeredicto('{"ok": "true"}').ok, false);
+  let pedido = null;
+  const ia = { run: async (modelo, datos) => { pedido = datos; return { response: '{"ok": true}' }; } };
+  assert.deepEqual(await revisarFoto(ia, new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])), { ok: true });
+  assert.ok(pedido.messages[1].content[1].image_url.url.startsWith('data:image/jpeg;base64,/9j/'));
+});
+
 console.log(process.exitCode ? 'Hay pruebas que fallan' : `${bien} de ${bien} bien`);

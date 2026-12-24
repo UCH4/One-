@@ -149,6 +149,15 @@ En el menú: **Política → Contenido de la app**. Completá cada sección con 
 
 ---
 
+## Moderar fotos reportadas
+
+Las fotos de perfil las revisa la IA antes de mostrarse. Si igual alguien reporta una:
+1. Firebase → Firestore → colección `one_reportes`: mirá el `reportadoId`.
+2. Andá a la colección `one_fotos` y borrá el documento con ese id. La foto deja de verse en menos de una hora.
+3. Si es grave, borrá la cuenta desde Authentication.
+
+---
+
 ## Si el pago falla
 
 1. Activá las **compras internacionales** en la app de la tarjeta.
