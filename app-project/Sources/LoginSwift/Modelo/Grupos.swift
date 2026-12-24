@@ -153,3 +153,34 @@ struct ResultadoCargado: Hashable {
         validaciones.filter { !$0.deAcuerdo && $0.version == resultado.version }.count
     }
 }
+
+/// Nivel de la carta de jugador, según su media.
+enum NivelCarta: String, Hashable {
+    case debut = "Debut"
+    case titular = "Titular"
+    case crack = "Crack"
+}
+
+/// Los números de la carta de jugador: una media de 40 a 99 que sube jugando, organizando
+/// y siendo figura, y baja con las faltas.
+struct Carta: Hashable {
+    var media: Int
+    var nivel: NivelCarta
+    /// Reputación de 0 a 99: 99 es que nunca faltó ni llegó tarde.
+    var rep: Int
+
+    static func calcular(_ e: Estadisticas, puntosFaltas: Int) -> Carta {
+        var media = 50
+        media += min(25, e.jugados)
+        media += min(10, e.organizados * 2)
+        media += min(12, e.votosFigura * 3)
+        if puntosFaltas == 0 {
+            if e.jugados > 0 { media += 2 }
+        } else {
+            media -= min(15, puntosFaltas * 3)
+        }
+        media = max(40, min(99, media))
+        let nivel: NivelCarta = media >= 80 ? NivelCarta.crack : (media >= 62 ? NivelCarta.titular : NivelCarta.debut)
+        return Carta(media: media, nivel: nivel, rep: max(0, 99 - puntosFaltas * 12))
+    }
+}

@@ -3,33 +3,43 @@ package login.swift
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import java.io.File
 
 /// Dibuja la tarjeta de jugador (la misma de TarjetaView) y abre "Compartir" de Android con la imagen.
-internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, reputacion: String, tester: Boolean) {
+internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, media: Int, nivel: String, rep: Int, tester: Boolean) {
     val actividad = PermisoAvisos.actividadActual?.get() ?: return
     val ancho = 1080
-    val alto = 1500
+    val alto = 1600
     val imagen = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
     val lienzo = Canvas(imagen)
     val fondo = Color.rgb(14, 59, 42)
     val panel = Color.rgb(21, 80, 58)
+    val barra = Color.rgb(10, 44, 31)
     val lima = Color.rgb(216, 243, 78)
     val tenue = Color.rgb(201, 222, 211)
-    lienzo.drawColor(Color.rgb(10, 44, 31))
+    // El color del nivel: más brillante cuanto más alto (igual que en la app).
+    val acento = when (nivel) {
+        "Crack" -> lima
+        "Titular" -> Color.WHITE
+        else -> tenue
+    }
+    lienzo.drawColor(barra)
     val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
-    // Carta con borde lima.
+    // Carta con degradé y borde del color del nivel.
     val carta = RectF(60f, 60f, ancho - 60f, alto - 60f)
-    pincel.color = fondo
+    pincel.shader = LinearGradient(carta.left, carta.top, carta.right, carta.bottom, intArrayOf(panel, fondo, barra), null, Shader.TileMode.CLAMP)
     lienzo.drawRoundRect(carta, 84f, 84f, pincel)
+    pincel.shader = null
     pincel.style = Paint.Style.STROKE
     pincel.strokeWidth = 10f
-    pincel.color = lima
+    pincel.color = acento
     lienzo.drawRoundRect(carta, 84f, 84f, pincel)
     pincel.style = Paint.Style.FILL
 
@@ -47,40 +57,56 @@ internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: In
         if (derecha) p.textAlign = Paint.Align.RIGHT
         lienzo.drawText(t, x, y, p)
     }
-    // Arriba: partidos jugados grande y el puesto, pegado a la derecha y sin pisar el borde.
-    texto("$jugados", 150f, 330f, 220f, lima, maximo = 400f)
-    texto("PARTIDOS", 156f, 400f, 44f, tenue)
-    texto(puesto, ancho - 150f, 300f, 110f, Color.WHITE, derecha = true, maximo = 330f)
-    // Círculo con las iniciales.
+    // Arriba a la izquierda: media, puesto y "MEDIA".
+    texto("$media", 140f, 360f, 240f, acento, maximo = 380f)
+    texto(puesto, 146f, 460f, 96f, Color.WHITE, maximo = 380f)
+    texto("MEDIA", 148f, 525f, 38f, tenue)
+    // Arriba a la derecha: círculo con las iniciales.
     val iniciales = nombre.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.uppercase()
+    val cx = ancho - 140f - 215f
+    val cy = 360f
     pincel.color = panel
-    lienzo.drawCircle(ancho / 2f, 640f, 165f, pincel)
+    lienzo.drawCircle(cx, cy, 215f, pincel)
     pincel.style = Paint.Style.STROKE
-    pincel.strokeWidth = 8f
-    pincel.color = lima
-    lienzo.drawCircle(ancho / 2f, 640f, 165f, pincel)
+    pincel.strokeWidth = 10f
+    pincel.color = acento
+    lienzo.drawCircle(cx, cy, 215f, pincel)
     pincel.style = Paint.Style.FILL
-    texto(iniciales, ancho / 2f, 687f, 130f, Color.WHITE, centro = true, maximo = 250f)
+    texto(iniciales, cx, cy + 58f, 160f, Color.WHITE, centro = true, maximo = 320f)
     // Nombre: si es largo, la letra se achica para que entre en la carta.
-    texto(nombre.uppercase().take(18), ancho / 2f, 940f, 92f, Color.WHITE, centro = true, maximo = 860f)
-    // Insignia de tester fundador: cápsula lima con el texto. Empuja hacia abajo lo que sigue.
+    texto(nombre.uppercase().take(20), ancho / 2f, 790f, 108f, Color.WHITE, centro = true, maximo = 860f)
+    // Nivel en una cápsula del color del nivel, y la insignia de tester al lado.
+    val nivelTexto = nivel.uppercase()
+    val medidor = Paint(Paint.ANTI_ALIAS_FLAG)
+    medidor.textSize = 44f
+    medidor.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    val anchoNivel = medidor.measureText(nivelTexto) + 80f
+    val anchoTester = if (tester) medidor.measureText("★ TESTER FUNDADOR") + 80f else 0f
+    val separacion = if (tester) 24f else 0f
+    var x = ancho / 2f - (anchoNivel + separacion + anchoTester) / 2f
+    pincel.color = acento
+    lienzo.drawRoundRect(RectF(x, 840f, x + anchoNivel, 920f), 40f, 40f, pincel)
+    texto(nivelTexto, x + anchoNivel / 2f, 896f, 44f, barra, centro = true)
     if (tester) {
+        x += anchoNivel + separacion
         pincel.color = lima
-        lienzo.drawRoundRect(RectF(ancho / 2f - 260f, 975f, ancho / 2f + 260f, 1045f), 35f, 35f, pincel)
-        texto("★ TESTER FUNDADOR", ancho / 2f, 1025f, 40f, Color.rgb(10, 44, 31), centro = true)
+        lienzo.drawRoundRect(RectF(x, 840f, x + anchoTester, 920f), 40f, 40f, pincel)
+        texto("★ TESTER FUNDADOR", x + anchoTester / 2f, 896f, 44f, barra, centro = true)
     }
-    val abajo = if (tester) 85f else 0f
-    pincel.color = Color.rgb(59, 114, 89)
-    lienzo.drawRect(160f, 1000f + abajo, ancho - 160f, 1004f + abajo, pincel)
-    // Números de abajo.
-    val columnas = listOf(Pair("$organizados", "ORGANIZÓ"), Pair("$figura", "FIGURA"))
-    columnas.forEachIndexed { i, (n, t) ->
-        val x = if (i == 0) ancho * 0.33f else ancho * 0.67f
-        texto(n, x, 1130f + abajo, 110f, lima, centro = true, maximo = 300f)
-        texto(t, x, 1185f + abajo, 38f, tenue, centro = true)
+    // Línea y los cuatro números en dos columnas.
+    pincel.color = Color.argb(128, Color.red(acento), Color.green(acento), Color.blue(acento))
+    lienzo.drawRect(140f, 990f, ancho - 140f, 994f, pincel)
+    val datos = listOf(Pair("$jugados", "PJ"), Pair("$organizados", "ORG"), Pair("$figura", "FIG"), Pair("$rep", "REP"))
+    datos.forEachIndexed { i, (n, t) ->
+        val columna = if (i % 2 == 0) 160f else ancho / 2f + 40f
+        val fila = if (i < 2) 1160f else 1320f
+        val pn = Paint(Paint.ANTI_ALIAS_FLAG)
+        pn.textSize = 120f
+        pn.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        texto(n, columna, fila, 120f, acento)
+        texto(t, columna + pn.measureText(n) + 28f, fila, 44f, tenue)
     }
-    if (reputacion.isNotEmpty()) texto(reputacion, ancho / 2f, 1265f + abajo, 40f, Color.WHITE, negrita = false, centro = true, maximo = 860f)
-    texto("One · @uchalabs", ancho / 2f, alto - 90f, 36f, tenue, negrita = false, centro = true)
+    texto("One · @uchalabs", ancho / 2f, alto - 110f, 38f, tenue, negrita = false, centro = true)
 
     val carpeta = File(actividad.cacheDir, "tarjetas")
     carpeta.mkdirs()

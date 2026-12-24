@@ -3,52 +3,82 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Tarjeta de jugador, estilo carta de fútbol: partidos, puesto, veces figura y reputación. Para compartir en historias.
+/// Tarjeta de jugador, estilo carta de videojuego de fútbol: media, puesto, nivel y cuatro números.
+/// Para compartir en historias. En Android la imagen se dibuja igual en TarjetaAndroid.kt.
 struct TarjetaJugador: View {
     let nombre: String
     let puesto: String
     let jugados: Int
     let organizados: Int
     let figura: Int
-    let reputacion: String
+    let carta: Carta
     var tester: Bool = false
+
+    /// Color del nivel: más brillante cuanto más alto.
+    private var acento: Color {
+        switch carta.nivel {
+        case .debut: return Tema.tenue
+        case .titular: return Color.white
+        case .crack: return Tema.lima
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(jugados)").font(Tema.titular(72)).foregroundStyle(Tema.lima)
-                    Text("PARTIDOS").font(.caption).fontWeight(.bold).foregroundStyle(Tema.tenue)
+                    Text("\(carta.media)").font(Tema.titular(72)).foregroundStyle(acento)
+                    Text(puesto).font(Tema.titular(28)).foregroundStyle(Color.white)
+                    Text("MEDIA").font(.caption2).fontWeight(.bold).foregroundStyle(Tema.tenue).padding(.top, 4)
                 }
                 Spacer()
-                Text(puesto).font(Tema.titular(38)).foregroundStyle(Color.white)
+                Text(iniciales)
+                    .font(Tema.titular(48))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 128, height: 128)
+                    .background(Tema.panel)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(acento, lineWidth: 3))
             }
-            Text(iniciales)
-                .font(Tema.titular(50))
+            Text(nombre.uppercased())
+                .font(Tema.titular(32))
                 .foregroundStyle(Color.white)
-                .frame(width: 126, height: 126)
-                .background(Tema.panel)
-                .clipShape(Circle())
-                .overlay(Circle().stroke(Tema.lima, lineWidth: 3))
-                .padding(.top, 16)
-            Text(nombre.uppercased()).font(Tema.titular(32)).foregroundStyle(Color.white).lineLimit(1).padding(.top, 18)
-            if tester { InsigniaTester().padding(.top, 6) }
-            Rectangle().fill(Tema.linea).frame(height: 1).padding(.horizontal, 30).padding(.vertical, 14)
-            HStack {
-                dato("\(organizados)", "ORGANIZÓ")
-                dato("\(figura)", "FIGURA")
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.top, 18)
+            HStack(spacing: 8) {
+                Text(carta.nivel.rawValue.uppercased())
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Tema.barra)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(acento)
+                    .clipShape(Capsule())
+                if tester { InsigniaTester() }
             }
-            if !reputacion.isEmpty {
-                Text(reputacion).font(.footnote).foregroundStyle(Color.white).padding(.top, 10)
+            .padding(.top, 8)
+            Rectangle().fill(acento.opacity(0.5)).frame(height: 1).padding(.vertical, 16)
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 10) {
+                    dato("\(jugados)", "PJ")
+                    dato("\(figura)", "FIG")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 10) {
+                    dato("\(organizados)", "ORG")
+                    dato("\(carta.rep)", "REP")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             Spacer(minLength: 8)
             Text("One · @uchalabs").font(.caption2).foregroundStyle(Tema.tenue)
         }
         .padding(24)
-        .frame(width: 320, height: 450)
-        .background(Tema.fondo)
+        .frame(width: 320, height: 470)
+        .background(LinearGradient(colors: [Tema.panel, Tema.fondo, Tema.barra], startPoint: .topLeading, endPoint: .bottomTrailing))
         .clipShape(RoundedRectangle(cornerRadius: 26))
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Tema.lima, lineWidth: 3))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(acento, lineWidth: 3))
     }
 
     private var iniciales: String {
@@ -56,11 +86,10 @@ struct TarjetaJugador: View {
     }
 
     private func dato(_ n: String, _ t: String) -> some View {
-        VStack(spacing: 0) {
-            Text(n).font(Tema.titular(36)).foregroundStyle(Tema.lima)
-            Text(t).font(.caption2).fontWeight(.bold).foregroundStyle(Tema.tenue)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(n).font(Tema.titular(34)).foregroundStyle(acento)
+            Text(t).font(.caption).fontWeight(.bold).foregroundStyle(Tema.tenue)
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -103,7 +132,7 @@ struct MiTarjetaView: View {
             jugados: e.jugados,
             organizados: e.organizados,
             figura: e.votosFigura,
-            reputacion: tienda.reputacion(tienda.perfil.id)?.titulo ?? "",
+            carta: Carta.calcular(e, puntosFaltas: tienda.reputacion(tienda.perfil.id)?.puntos ?? 0),
             tester: tienda.perfil.tester == true
         )
     }
@@ -111,7 +140,7 @@ struct MiTarjetaView: View {
     @ViewBuilder private func botonCompartir(_ tarjeta: TarjetaJugador) -> some View {
         #if SKIP
         BotonPrincipal(texto: "Compartir") {
-            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, reputacion: tarjeta.reputacion, tester: tarjeta.tester)
+            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, media: tarjeta.carta.media, nivel: tarjeta.carta.nivel.rawValue, rep: tarjeta.carta.rep, tester: tarjeta.tester)
         }
         #elseif canImport(UIKit)
         if let imagen {

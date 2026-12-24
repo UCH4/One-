@@ -311,6 +311,27 @@ import Foundation
         #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
     }
 
+    @Test func laCartaSubeJugandoYBajaConFaltas() throws {
+        let nuevo = Carta.calcular(Estadisticas(), puntosFaltas: 0)
+        #expect(nuevo.media == 50)
+        #expect(nuevo.nivel == NivelCarta.debut)
+        #expect(nuevo.rep == 99)
+        var e = Estadisticas()
+        e.jugados = 30
+        e.organizados = 6
+        e.votosFigura = 5
+        let crack = Carta.calcular(e, puntosFaltas: 0)
+        #expect(crack.media == 99)
+        #expect(crack.nivel == NivelCarta.crack)
+        let faltador = Carta.calcular(e, puntosFaltas: 4)
+        #expect(faltador.media == 85)
+        #expect(faltador.rep == 51)
+        e.jugados = 10
+        e.organizados = 1
+        e.votosFigura = 0
+        #expect(Carta.calcular(e, puntosFaltas: 0).nivel == NivelCarta.titular)
+    }
+
     @Test func elFiltroDeAmigosMiraQuienArmaYQuienJuega() throws {
         var datos = DatosDePrueba.crear()
         datos.perfil.amigos = ["amiga": "Ana"]
