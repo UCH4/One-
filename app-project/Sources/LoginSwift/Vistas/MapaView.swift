@@ -11,8 +11,14 @@ struct PuntoMapa: Identifiable, Hashable {
     var texto: String
     // Si es el elegido, se pinta de lima.
     var destacado: Bool
-    /// Partido en el que participo.
+    /// Partido en el que participo: lleva ✓ delante de la hora.
     var propio: Bool = false
+    /// Qué tan pronto empieza, para el color: 0 en menos de 3 horas (lima), 1 hoy (blanco), 2 más adelante (verde).
+    var cercania: Int = 2
+
+    /// Fondo y letra según cercanía: cuanto más pronto, más llamativo.
+    var fondo: Color { cercania == 0 ? Tema.lima : (cercania == 1 ? Color.white : Tema.fondo) }
+    var letra: Color { cercania == 2 ? Color.white : Tema.barra }
 }
 
 /// Mapa compartido: Apple Maps en iOS, OpenStreetMap en Android (ver Skip/MapaOSM.kt).
@@ -94,18 +100,17 @@ struct MapaView: View {
                 .overlay(Circle().stroke(Color.white, lineWidth: 3))
                 .accessibilityLabel("Centro de la búsqueda")
         } else {
-            // Colores según esté elegido o no.
-            let fondo = punto.destacado ? Tema.lima : Tema.fondo
+            // Color según qué tan pronto empieza; el elegido, más grande y con borde.
             VStack(spacing: 0) {
-                Text(punto.texto)
-                    .font(Tema.titular(19))
-                    .foregroundStyle(punto.destacado ? Tema.barra : Color.white)
+                Text(punto.propio ? "✓ " + punto.texto : punto.texto)
+                    .font(Tema.titular(punto.destacado ? 22 : 19))
+                    .foregroundStyle(punto.letra)
                     .padding(.horizontal, 12)
-                    .frame(minHeight: 36)
-                    .background(fondo)
+                    .frame(minHeight: punto.destacado ? 42 : 36)
+                    .background(punto.fondo)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(punto.propio && !punto.destacado ? Tema.lima : Color.clear, lineWidth: 2))
-                Punta().fill(fondo).frame(width: 16, height: 9)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(punto.destacado ? (punto.cercania == 2 ? Tema.lima : Tema.barra) : Color.clear, lineWidth: 3))
+                Punta().fill(punto.fondo).frame(width: 16, height: 9)
             }
         }
     }

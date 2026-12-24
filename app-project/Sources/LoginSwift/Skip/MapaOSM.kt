@@ -152,7 +152,7 @@ internal fun MapaOSM(
                     vista.puntoDe.clear()
                     val iconos = IconFactory.getInstance(vista.context)
                     for (punto in puntos) {
-                        val dibujo = if (punto.texto.isEmpty()) puntoCentro(vista.context) else etiqueta(vista.context, punto.texto, punto.destacado, punto.propio)
+                        val dibujo = if (punto.texto.isEmpty()) puntoCentro(vista.context) else etiqueta(vista.context, if (punto.propio) "✓ " + punto.texto else punto.texto, punto.destacado, punto.cercania)
                         val marcador = m.addMarker(
                             MarkerOptions()
                                 .position(LatLng(punto.lugar.latitud, punto.lugar.longitud))
@@ -192,26 +192,28 @@ private fun puntoCentro(context: Context): Bitmap {
     return bitmap
 }
 
-// Dibuja la etiqueta de un partido.
-private fun etiqueta(context: Context, texto: String, destacado: Boolean, propio: Boolean): Bitmap {
+// Dibuja la etiqueta de un partido (igual que en MapaView): el color dice qué tan pronto empieza,
+// lima en menos de 3 horas, blanco hoy y verde más adelante. El elegido, más grande y con borde.
+private fun etiqueta(context: Context, texto: String, destacado: Boolean, cercania: Int): Bitmap {
     val dp = context.resources.displayMetrics.density
+    val lima = ColorAndroid.rgb(216, 243, 78)
+    val barra = ColorAndroid.rgb(10, 44, 31)
+    val verde = ColorAndroid.rgb(14, 59, 42)
+    val colorFondo = if (cercania == 0) lima else if (cercania == 1) ColorAndroid.WHITE else verde
     // Cómo es la letra.
     val letra = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (destacado) ColorAndroid.rgb(10, 44, 31) else ColorAndroid.WHITE
-        textSize = 17f * dp
+        color = if (cercania == 2) ColorAndroid.WHITE else barra
+        textSize = (if (destacado) 20f else 17f) * dp
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
     // El ancho depende del texto.
     val ancho = letra.measureText(texto) + 24f * dp
-    val alto = 36f * dp
+    val alto = (if (destacado) 42f else 36f) * dp
     val punta = 9f * dp
     val bitmap = Bitmap.createBitmap(ancho.toInt(), (alto + punta).toInt(), Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    // Color de fondo: lima si está elegido.
-    val fondo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = if (destacado) ColorAndroid.rgb(216, 243, 78) else ColorAndroid.rgb(14, 59, 42)
-    }
+    val fondo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorFondo }
     // Rectángulo de puntas redondeadas.
     canvas.drawRoundRect(RectF(0f, 0f, ancho, alto), 8f * dp, 8f * dp, fondo)
     // Triángulo de abajo.
@@ -221,14 +223,14 @@ private fun etiqueta(context: Context, texto: String, destacado: Boolean, propio
         lineTo(ancho / 2f, alto + punta)
         close()
     }, fondo)
-    // Borde lima en los partidos propios.
-    if (propio && !destacado) {
+    // Borde del elegido: lima sobre verde, oscuro sobre lima o blanco.
+    if (destacado) {
         val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2f * dp
-            color = ColorAndroid.rgb(216, 243, 78)
+            strokeWidth = 3f * dp
+            color = if (cercania == 2) lima else barra
         }
-        canvas.drawRoundRect(RectF(dp, dp, ancho - dp, alto - dp), 8f * dp, 8f * dp, borde)
+        canvas.drawRoundRect(RectF(1.5f * dp, 1.5f * dp, ancho - 1.5f * dp, alto - 1.5f * dp), 8f * dp, 8f * dp, borde)
     }
     // Escribe el texto centrado.
     canvas.drawText(texto, ancho / 2f, alto / 2f - (letra.ascent() + letra.descent()) / 2f, letra)

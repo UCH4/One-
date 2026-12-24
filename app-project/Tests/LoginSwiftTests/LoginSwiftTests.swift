@@ -311,6 +311,19 @@ import Foundation
         #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
     }
 
+    @Test func elColorDelMapaDependeDeCuandoEmpieza() throws {
+        let t = tienda()
+        var p = try #require(t.datos.partidos.first)
+        // Mediodía fijo, así "hoy" no depende de la hora en que corre la prueba.
+        let mediodia = try #require(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()))
+        p.fecha = mediodia.addingTimeInterval(3600.0)
+        #expect(t.cercania(p, ahora: mediodia) == 0)
+        p.fecha = mediodia.addingTimeInterval(6.0 * 3600.0)
+        #expect(t.cercania(p, ahora: mediodia) == 1)
+        p.fecha = mediodia.addingTimeInterval(30.0 * 3600.0)
+        #expect(t.cercania(p, ahora: mediodia) == 2)
+    }
+
     @Test func laCartaSubeJugandoYBajaConFaltas() throws {
         let nuevo = Carta.calcular(Estadisticas(), puntosFaltas: 0)
         #expect(nuevo.media == 50)

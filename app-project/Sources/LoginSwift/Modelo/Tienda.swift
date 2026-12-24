@@ -450,12 +450,18 @@ import Observation
 
     /// Todo lo que se marca en el mapa, del más cercano al más lejano: los partidos disponibles y los míos.
     func enMapa(ahora: Date = Date()) -> [Partido] {
-        // Los partidos en los que participo, futuros y sin cancelar.
+        // Los partidos en los que participo, futuros y sin cancelar. Se ven siempre, aunque haya filtros.
         let mios = datos.partidos.filter { partido in
-            !partido.cancelado && partido.fecha > ahora && participo(partido) && pasaFiltros(partido, ahora: ahora)
+            !partido.cancelado && partido.fecha > ahora && participo(partido)
         }
         // Suma los disponibles y ordena por cercanía.
         return (mios + disponibles(ahora: ahora)).sorted { distancia($0) < distancia($1) }
+    }
+
+    /// Para el color en el mapa: 0 si empieza en menos de 3 horas, 1 si es hoy, 2 si es más adelante.
+    func cercania(_ partido: Partido, ahora: Date = Date()) -> Int {
+        if partido.fecha.timeIntervalSince(ahora) < 3.0 * 3600.0 { return 0 }
+        return Calendar.current.isDate(partido.fecha, inSameDayAs: ahora) ? 1 : 2
     }
 
     /// Partidos que organizo, en los que juego o en los que pedí lugar.

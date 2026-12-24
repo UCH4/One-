@@ -31,6 +31,7 @@ struct BuscarView: View {
                     llamado += 1
                 }
                 filtros
+                leyenda
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -71,7 +72,26 @@ struct BuscarView: View {
         let ordenados = partidos.filter { $0.id != elegido?.id } + partidos.filter { $0.id == elegido?.id }
         // Primero el punto azul y después uno por partido, con su hora.
         return [PuntoMapa(id: "centro", lugar: tienda.centro, texto: "", destacado: false)] + ordenados.map {
-            PuntoMapa(id: $0.id, lugar: $0.lugar, texto: Fechas.hora($0.fecha), destacado: $0.id == elegido?.id, propio: tienda.participo($0))
+            PuntoMapa(id: $0.id, lugar: $0.lugar, texto: Fechas.hora($0.fecha), destacado: $0.id == elegido?.id, propio: tienda.participo($0), cercania: tienda.cercania($0))
+        }
+    }
+
+    /// Qué quiere decir cada color del mapa.
+    private var leyenda: some View {
+        HStack(spacing: 12) {
+            marca(Tema.lima, "Menos de 3 h")
+            marca(Color.white, "Hoy")
+            marca(Tema.fondo, "Más adelante")
+            Text("✓ Vas").font(.caption2).fontWeight(.bold).foregroundStyle(Tema.tenue)
+            Spacer()
+        }
+    }
+
+    private func marca(_ color: Color, _ texto: String) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12)
+                .overlay(RoundedRectangle(cornerRadius: 3).stroke(Tema.linea, lineWidth: 1))
+            Text(texto).font(.caption2).foregroundStyle(Tema.tenue)
         }
     }
 
