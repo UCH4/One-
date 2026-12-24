@@ -50,7 +50,8 @@ struct JugadorView: View {
                 organizados: e.organizados,
                 figura: e.votosFigura,
                 carta: Carta.calcular(e, puntosFaltas: puntos),
-                tester: jugador?.tester == true
+                tester: jugador?.tester == true,
+                uid: jugadorId
             )
             Spacer()
         }

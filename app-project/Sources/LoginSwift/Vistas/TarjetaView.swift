@@ -13,6 +13,11 @@ struct TarjetaJugador: View {
     let figura: Int
     let carta: Carta
     var tester: Bool = false
+    /// Para mostrar su foto en el círculo. Sin cuenta, van las iniciales.
+    var uid: String = ""
+    var version: Double = 0.0
+    /// La foto ya bajada: hace falta para la imagen que se comparte en iPhone (ImageRenderer no espera a AsyncImage).
+    var foto: Data? = nil
 
     /// Color del nivel: más brillante cuanto más alto.
     private var acento: Color {
@@ -32,11 +37,8 @@ struct TarjetaJugador: View {
                     Text("MEDIA").font(.caption2).fontWeight(.bold).foregroundStyle(Tema.tenue).padding(.top, 4)
                 }
                 Spacer()
-                Text(iniciales)
-                    .font(Tema.titular(48))
-                    .foregroundStyle(Color.white)
+                circulo
                     .frame(width: 128, height: 128)
-                    .background(Tema.panel)
                     .clipShape(Circle())
                     .overlay(Circle().stroke(acento, lineWidth: 3))
             }
@@ -85,6 +87,39 @@ struct TarjetaJugador: View {
         nombre.split(separator: " ").prefix(2).map { String($0.prefix(1)) }.joined().uppercased()
     }
 
+    /// Foto ya bajada, foto por internet o iniciales.
+    @ViewBuilder private var circulo: some View {
+        #if !SKIP && canImport(UIKit)
+        if let foto, let imagen = UIImage(data: foto) {
+            Image(uiImage: imagen).resizable().scaledToFill()
+        } else {
+            fotoOIniciales
+        }
+        #else
+        fotoOIniciales
+        #endif
+    }
+
+    @ViewBuilder private var fotoOIniciales: some View {
+        if Fotos.tieneCuenta(uid) {
+            AsyncImage(url: Fotos.direccion(uid, version: version)) { imagen in
+                imagen.resizable().scaledToFill()
+            } placeholder: {
+                letras
+            }
+        } else {
+            letras
+        }
+    }
+
+    private var letras: some View {
+        Text(iniciales)
+            .font(Tema.titular(48))
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Tema.panel)
+    }
+
     private func dato(_ n: String, _ t: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(n).font(Tema.titular(34)).foregroundStyle(acento)
@@ -100,6 +135,9 @@ struct MiTarjetaView: View {
     #if !SKIP && canImport(UIKit)
     @State private var imagen: URL? = nil
     #endif
+    /// Mi foto bajada, para la imagen que se comparte.
+    @State private var foto: Data? = nil
+    @State private var fotoLista: Bool = false
 
     var body: some View {
         let tarjeta = armar()
@@ -120,7 +158,14 @@ struct MiTarjetaView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { cerrar() } }
             }
         }
-        .task { await tienda.cargarEstadisticas() }
+        .task {
+            await tienda.cargarEstadisticas()
+            foto = await Fotos.bajar(tienda.perfil.id, version: tienda.versionFoto)
+            fotoLista = true
+            #if !SKIP && canImport(UIKit)
+            imagen = MiTarjetaView.guardar(armar())
+            #endif
+        }
     }
 
     private func armar() -> TarjetaJugador {
@@ -133,14 +178,17 @@ struct MiTarjetaView: View {
             organizados: e.organizados,
             figura: e.votosFigura,
             carta: Carta.calcular(e, puntosFaltas: tienda.reputacion(tienda.perfil.id)?.puntos ?? 0),
-            tester: tienda.perfil.tester == true
+            tester: tienda.perfil.tester == true,
+            uid: tienda.perfil.id,
+            version: tienda.versionFoto,
+            foto: foto
         )
     }
 
     @ViewBuilder private func botonCompartir(_ tarjeta: TarjetaJugador) -> some View {
         #if SKIP
-        BotonPrincipal(texto: "Compartir") {
-            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, media: tarjeta.carta.media, nivel: tarjeta.carta.nivel.rawValue, rep: tarjeta.carta.rep, tester: tarjeta.tester)
+        BotonPrincipal(texto: fotoLista ? "Compartir" : "Preparando…", activo: fotoLista) {
+            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, media: tarjeta.carta.media, nivel: tarjeta.carta.nivel.rawValue, rep: tarjeta.carta.rep, tester: tarjeta.tester, foto: Fotos.archivoTemporal(foto))
         }
         #elseif canImport(UIKit)
         if let imagen {
@@ -150,7 +198,8 @@ struct MiTarjetaView: View {
                     .background(Tema.lima).clipShape(RoundedRectangle(cornerRadius: 12))
             }
         } else {
-            ProgressView().onAppear { imagen = MiTarjetaView.guardar(tarjeta) }
+            // Se arma cuando termina de bajar la foto (ver .task).
+            ProgressView()
         }
         #endif
     }

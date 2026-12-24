@@ -210,7 +210,17 @@ struct DetalleView: View {
                     Text("Tocá a quien no fue: baja su reputación.").font(.footnote).foregroundStyle(Tema.tenue)
                 }
                 ForEach(jugadores) { persona in
-                    HStack {
+                    HStack(spacing: 10) {
+                        // La foto abre su perfil (menos la mía y la de los anotados sin cuenta).
+                        if persona.id != tienda.perfil.id && Fotos.tieneCuenta(persona.id) {
+                            Button { tienda.verJugador(persona.id, nombre: persona.nombre) } label: {
+                                Avatar(uid: persona.id, nombre: persona.nombre, tamano: 38.0, borde: Tema.linea)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Ver perfil de \(persona.nombre)")
+                        } else {
+                            Avatar(uid: persona.id, nombre: persona.nombre, tamano: 38.0, version: persona.id == tienda.perfil.id ? tienda.versionFoto : 0.0, borde: Tema.linea)
+                        }
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text(persona.nombre)

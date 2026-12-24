@@ -107,8 +107,15 @@ struct AmigosView: View {
                 .foregroundStyle(Tema.tenue)
         }
         ForEach(tienda.amigos) { amigo in
-            HStack {
-                Text(amigo.nombre)
+            HStack(spacing: 10) {
+                // Foto y nombre abren su perfil.
+                NavigationLink(value: Ruta.jugador(amigo.id, amigo.nombre)) {
+                    HStack(spacing: 10) {
+                        Avatar(uid: amigo.id, nombre: amigo.nombre, tamano: 38.0, borde: Tema.linea)
+                        Text(amigo.nombre).foregroundStyle(Color.white)
+                    }
+                }
+                .buttonStyle(.plain)
                 Spacer()
                 // Chat privado con este amigo.
                 NavigationLink(value: Ruta.chatAmigo(amigo.id)) {

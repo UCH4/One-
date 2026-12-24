@@ -9,8 +9,42 @@ enum Fotos {
 
     /// Dónde se ve la foto de alguien. version cambia la dirección para no ver una vieja guardada.
     static func direccion(_ uid: String, version: Double = 0.0) -> URL? {
+        // Los anotados desde la web ("ext:Nombre") no tienen cuenta ni foto: ni se pide.
+        guard Fotos.tieneCuenta(uid) else { return nil }
         let extra = version > 0.0 ? "?v=\(Int(version))" : ""
         return URL(string: servidor + "/" + uid + extra)
+    }
+
+    /// Baja la foto de alguien (nil si no tiene o no hay internet). Para dibujarla en la tarjeta que se comparte.
+    static func bajar(_ uid: String, version: Double = 0.0) async -> Data? {
+        guard let url = direccion(uid, version: version) else { return nil }
+        do {
+            let (datos, respuesta) = try await URLSession.shared.data(from: url)
+            guard (respuesta as? HTTPURLResponse)?.statusCode == 200, !datos.isEmpty else { return nil }
+            return datos
+        } catch {
+            return nil
+        }
+    }
+
+    /// Guarda la foto en un archivo temporal y devuelve la ruta ("" si no hay foto). Android la lee desde ahí.
+    static func archivoTemporal(_ datos: Data?) -> String {
+        guard let datos else { return "" }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("foto-tarjeta.jpg")
+        do {
+            try datos.write(to: url)
+            return url.path
+        } catch {
+            return ""
+        }
+    }
+
+    /// Es un usuario de One (los ids de Firebase son solo letras y números).
+    static func tieneCuenta(_ uid: String) -> Bool {
+        let permitidos = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        guard !uid.isEmpty && uid.count <= 64 else { return false }
+        for letra in uid where !permitidos.contains(letra) { return false }
+        return true
     }
 
     #if !SKIP && canImport(UIKit)

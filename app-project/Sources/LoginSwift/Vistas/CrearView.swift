@@ -481,7 +481,8 @@ struct PedidosView: View {
                         // Abre el perfil de quien pidió.
                         abrir(.solicitante(solicitud.id))
                     } label: {
-                        HStack {
+                        HStack(spacing: 10) {
+                            Avatar(uid: solicitud.jugadorId, nombre: solicitud.jugadorNombre, tamano: 42.0, borde: Tema.linea)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(solicitud.jugadorNombre).font(.headline)
                                 Text(tienda.esSuplente(solicitud) ? "Suplente de \(solicitud.posicion.nombre.lowercased()): aceptalo si alguien se baja" : "Quiere jugar de \(solicitud.posicion.nombre.lowercased())")

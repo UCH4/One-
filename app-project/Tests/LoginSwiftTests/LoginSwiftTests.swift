@@ -311,6 +311,13 @@ import Foundation
         #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
     }
 
+    @Test func soloSePideFotoDeUsuariosConCuenta() {
+        #expect(Fotos.tieneCuenta("aB3xYz9QwErT"))
+        #expect(!Fotos.tieneCuenta("ext:Juan"))
+        #expect(!Fotos.tieneCuenta(""))
+        #expect(Fotos.direccion("ext:Juan") == nil)
+    }
+
     @Test func losTemasDeAlertaDanIgualQueEnElServidor() {
         // Mismo punto que la prueba del servidor (servidor-avisos/prueba.mjs).
         let alerta = Alerta(id: "a", formato: 5, dias: [2], franja: "n", puesto: "arquero", latitud: -34.6037, longitud: -58.3816, zona: "Palermo")

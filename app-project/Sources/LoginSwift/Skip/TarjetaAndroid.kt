@@ -2,6 +2,9 @@ package login.swift
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Color
@@ -13,7 +16,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 /// Dibuja la tarjeta de jugador (la misma de TarjetaView) y abre "Compartir" de Android con la imagen.
-internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, media: Int, nivel: String, rep: Int, tester: Boolean) {
+internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, media: Int, nivel: String, rep: Int, tester: Boolean, foto: String) {
     val actividad = PermisoAvisos.actividadActual?.get() ?: return
     val ancho = 1080
     val alto = 1600
@@ -67,12 +70,22 @@ internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: In
     val cy = 360f
     pincel.color = panel
     lienzo.drawCircle(cx, cy, 215f, pincel)
+    // Si tiene foto, va recortada en el círculo; si no, las iniciales.
+    val retrato = if (foto.isNotEmpty()) BitmapFactory.decodeFile(foto) else null
+    if (retrato != null) {
+        lienzo.save()
+        lienzo.clipPath(Path().apply { addCircle(cx, cy, 215f, Path.Direction.CW) })
+        val lado = minOf(retrato.width, retrato.height)
+        val origen = Rect((retrato.width - lado) / 2, (retrato.height - lado) / 2, (retrato.width + lado) / 2, (retrato.height + lado) / 2)
+        lienzo.drawBitmap(retrato, origen, RectF(cx - 215f, cy - 215f, cx + 215f, cy + 215f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        lienzo.restore()
+    }
     pincel.style = Paint.Style.STROKE
     pincel.strokeWidth = 10f
     pincel.color = acento
     lienzo.drawCircle(cx, cy, 215f, pincel)
     pincel.style = Paint.Style.FILL
-    texto(iniciales, cx, cy + 58f, 160f, Color.WHITE, centro = true, maximo = 320f)
+    if (retrato == null) texto(iniciales, cx, cy + 58f, 160f, Color.WHITE, centro = true, maximo = 320f)
     // Nombre: si es largo, la letra se achica para que entre en la carta.
     texto(nombre.uppercase().take(20), ancho / 2f, 790f, 108f, Color.WHITE, centro = true, maximo = 860f)
     // Nivel en una cápsula del color del nivel, y la insignia de tester al lado.
