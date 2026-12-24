@@ -31,16 +31,22 @@ Play firma la app con su propia llave. En Play Console → Configuración → In
 > ¿Te falta uno para el partido? ¿Querés jugar y no tenés con quién? One junta a los que quieren jugar.
 >
 > ⚽ ENCONTRÁ PARTIDOS CERCA
-> Partidos de fútbol 5, 7 y 11 en el mapa, con horario, nivel y qué puesto falta. Pedís sumarte y quien organiza te acepta.
+> Partidos de fútbol 5, 7 y 11 en el mapa, con horario, nivel, qué puesto falta y si se paga o es gratis. Los colores te dicen cuáles empiezan pronto. Pedís sumarte y quien organiza te acepta.
 >
 > 📣 COMPLETÁ TU PARTIDO
-> Publicá tu partido en un minuto y mandalo al grupo de WhatsApp: los que no tienen One se anotan desde el link. Te avisamos cuando alguien pide sumarse.
+> Publicá tu partido en un minuto y mandalo al grupo de WhatsApp: los que no tienen One se anotan desde el link. Te avisamos cuando alguien pide sumarse. Si se paga, tus jugadores copian tu alias con un toque.
 >
 > 🔁 EL PARTIDO DE TODAS LAS SEMANAS
 > Partido fijo: se arma solo cada semana y los que jugaron tienen su lugar guardado.
 >
+> 🃏 TU CARTA DE JUGADOR
+> Tu carta con media, puesto, partidos y reputación, para compartir en historias. Sumá logros jugando y entrá al equipo de la semana de tu barrio.
+>
 > 🤝 JUGÁ CON TUS AMIGOS
-> Agregá amigos, armá grupos fijos, filtrá los partidos donde juegan ellos y chateá con el equipo.
+> Agregá amigos, armá grupos fijos, mirá su perfil y chateá con el equipo.
+>
+> 📍 CANCHAS DE TU ZONA
+> Mirá dónde se juega cerca y qué partidos hay en cada cancha.
 >
 > ⭐ CONFIANZA
 > Reputación para saber quién va siempre, equipos parejos, resultados y figura del partido. Podés reportar y bloquear a cualquiera.
@@ -50,6 +56,12 @@ Play firma la app con su propia llave. En Play Console → Configuración → In
 Los emojis van solo en la ficha de la tienda, no en la app.
 
 ## Contenido de la app (formularios)
+
+**Funciones financieras:** "Mi app no proporciona ninguna función financiera". El alias es un texto entre jugadores: One no cobra ni mueve plata.
+
+**Declaración de salud:** "Mi app no tiene funciones relacionadas con la salud".
+
+**Países de la prueba cerrada:** Argentina.
 
 **Acceso a la app:** "Todas o algunas funciones están restringidas". Para la revisión hace falta una cuenta de prueba: crearla con Ucha justo antes de mandar a revisión (no dejar claves en el repo).
 
