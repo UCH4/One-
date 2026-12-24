@@ -74,7 +74,7 @@ struct TarjetaJugador: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Spacer(minLength: 8)
-            Text("One · @uchalabs").font(.caption2).foregroundStyle(Tema.tenue)
+            Text("One · @ucha.lab").font(.caption2).foregroundStyle(Tema.tenue)
         }
         .padding(24)
         .frame(width: 320, height: 470)
@@ -145,7 +145,7 @@ struct MiTarjetaView: View {
             VStack(spacing: 22) {
                 Spacer()
                 tarjeta
-                Text("Compartila en tus historias y etiquetá a @uchalabs.").font(.footnote).foregroundStyle(Tema.tenue)
+                Text("Compartila en tus historias y etiquetá a @ucha.lab.").font(.footnote).foregroundStyle(Tema.tenue)
                 botonCompartir(tarjeta)
                 Spacer()
             }

@@ -119,7 +119,7 @@ internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: In
         texto(n, columna, fila, 120f, acento)
         texto(t, columna + pn.measureText(n) + 28f, fila, 44f, tenue)
     }
-    texto("One · @uchalabs", ancho / 2f, alto - 110f, 38f, tenue, negrita = false, centro = true)
+    texto("One · @ucha.lab", ancho / 2f, alto - 110f, 38f, tenue, negrita = false, centro = true)
 
     val carpeta = File(actividad.cacheDir, "tarjetas")
     carpeta.mkdirs()

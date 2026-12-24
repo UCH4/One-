@@ -65,7 +65,7 @@ internal fun compartirEquipoAndroid(barrio: String, nombres: String, detalles: S
     firma.color = tenue
     firma.textSize = 38f
     firma.textAlign = Paint.Align.CENTER
-    lienzo.drawText("One · @uchalabs", ancho / 2f, alto - 110f, firma)
+    lienzo.drawText("One · @ucha.lab", ancho / 2f, alto - 110f, firma)
 
     // Misma carpeta que la tarjeta de jugador: el FileProvider ".tarjetas" ya la comparte.
     val carpeta = File(actividad.cacheDir, "tarjetas")

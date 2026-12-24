@@ -171,7 +171,7 @@ def tarjeta(escala, giro=0):
         <div class="arriba"><div><div class="num">12</div><div class="etq">PARTIDOS</div></div><div class="pos">ARQ</div></div>
         <div class="foto">V</div><div class="nombre">VOS</div>{insignia(70, "TESTER FUNDADOR")}<i class="raya"></i>
         <div class="datos"><div><b>3</b><span>ORGANIZÓ</span></div><div><b>2</b><span>FIGURA</span></div></div>
-        <div class="rep">Siempre cumple</div><div class="pie">One · @uchalabs</div></div></div>'''
+        <div class="rep">Siempre cumple</div><div class="pie">One · @ucha.lab</div></div></div>'''
 
 # El mensaje que arma One al tocar Compartir (textoParaCompartir en Tienda.swift), con la vista previa del link.
 def burbuja():

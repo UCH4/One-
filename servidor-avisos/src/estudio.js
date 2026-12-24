@@ -79,7 +79,7 @@ export function paginaEstudio() {
 <div class="ancho">
   <header>
     <div class="marca">Ucha<span>Labs</span></div>
-    <a href="https://instagram.com/uchalabs">Instagram</a>
+    <a href="https://instagram.com/ucha.lab">Instagram</a>
   </header>
 
   <section class="portada">
@@ -104,7 +104,7 @@ export function paginaEstudio() {
       </ul>
       <div class="botones">
         <a class="boton principal" href="/probar">Probar en Google Play</a>
-        <a class="boton secundario" href="https://instagram.com/uchalabs">Seguir novedades</a>
+        <a class="boton secundario" href="https://instagram.com/ucha.lab">Seguir novedades</a>
       </div>
     </div>
     <div class="captura"><img src="/img/mapa.jpg" alt="El mapa de One con partidos en Buenos Aires"></div>
@@ -117,7 +117,7 @@ export function paginaEstudio() {
 
   <footer>
     <span>© 2026 Ucha Labs · Argentina</span>
-    <span><a href="/terminos">Términos de One</a><a href="/privacidad">Privacidad</a><a href="https://instagram.com/uchalabs">@uchalabs</a></span>
+    <span><a href="/terminos">Términos de One</a><a href="/privacidad">Privacidad</a><a href="https://instagram.com/ucha.lab">@ucha.lab</a></span>
   </footer>
 </div>
 </body>
@@ -140,7 +140,7 @@ export function paginaProbar(entorno = {}) {
         <a class="boton secundario" href="https://play.google.com/store/apps/details?id=${PAQUETE}">Abrir en Google Play</a></div></li>
     </ol>` : `
     <div class="pronto"><strong>Se abre muy pronto.</strong> Seguinos en Instagram y te avisamos.<br><br>
-      <a class="boton principal" href="https://instagram.com/uchalabs">Enterate en Instagram</a></div>`;
+      <a class="boton principal" href="https://instagram.com/ucha.lab">Enterate en Instagram</a></div>`;
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
@@ -183,7 +183,7 @@ export function paginaProbar(entorno = {}) {
   <p class="bajada">Encontrá un partido de fútbol cerca o los jugadores que te faltan. Gratis, en Android.</p>
   ${pasos}
   <p class="nota">Por ahora solo para Android. Si tenías la beta de antes, desinstalala primero: tu cuenta y tus partidos quedan.<br>
-    <a href="/terminos">Términos</a> · <a href="/privacidad">Privacidad</a> · <a href="https://instagram.com/uchalabs">@uchalabs</a></p>
+    <a href="/terminos">Términos</a> · <a href="/privacidad">Privacidad</a> · <a href="https://instagram.com/ucha.lab">@ucha.lab</a></p>
 </main>
 </body>
 </html>`;

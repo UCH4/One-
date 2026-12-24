@@ -98,7 +98,7 @@ private struct ImagenEquipo: View {
                 }
             }
             Spacer(minLength: 6)
-            Text("One · @uchalabs").font(.caption2).foregroundStyle(Tema.tenue)
+            Text("One · @ucha.lab").font(.caption2).foregroundStyle(Tema.tenue)
         }
         .padding(26)
         .frame(width: 320, height: 470, alignment: .topLeading)

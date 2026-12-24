@@ -2,7 +2,7 @@
 // Al cambiar algo importante, actualizar la fecha.
 
 const ACTUALIZADO = '24 de diciembre de 2026';
-const CONTACTO = '<a href="mailto:uchalabs@gmail.com">uchalabs@gmail.com</a> o a <a href="https://instagram.com/uchalabs">@uchalabs en Instagram</a>';
+const CONTACTO = '<a href="mailto:uchalabs@gmail.com">uchalabs@gmail.com</a> o a <a href="https://instagram.com/ucha.lab">@ucha.lab en Instagram</a>';
 
 const TERMINOS = `
 <h1>Términos y <span class="lima">condiciones</span></h1>
