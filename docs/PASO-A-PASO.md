@@ -104,9 +104,9 @@ En el menú: **Política → Contenido de la app**. Completá cada sección con 
 **Crecimiento → Presencia en Play Store → Ficha principal**:
 
 - [ ] Descripción breve y completa (copiar de PLAY.md)
-- [ ] Ícono 512×512: `marketing/fuente/icono.png` (achicarlo; o pedímelo)
-- [ ] Imagen destacada 1024×500 (te la armo)
-- [ ] Al menos 2 capturas del celular (te las armo)
+- [ ] Ícono 512×512: `docs/play/icono-512.png`
+- [ ] Imagen destacada 1024×500: `docs/play/destacada.png`
+- [ ] Capturas del celular: las 7 de `docs/play/` (1-mapa … 7-canchas), en ese orden. Se rehacen con `python3 marketing/fuente/play.py`
 - [ ] Categoría: **Deportes** · mail de contacto: uchalabs@gmail.com
 
 ### 3.4 Prueba cerrada
