@@ -64,6 +64,8 @@ struct BuscarView: View {
                 }
             }
         }
+        // Al abrir, si ya compartió la ubicación, el mapa va a donde está.
+        .task { await centrarEnMiUbicacion() }
     }
 
     // Convierte los partidos en marcadores.
@@ -74,6 +76,21 @@ struct BuscarView: View {
         return [PuntoMapa(id: "centro", lugar: tienda.centro, texto: "", destacado: false)] + ordenados.map {
             PuntoMapa(id: $0.id, lugar: $0.lugar, texto: Fechas.hora($0.fecha), destacado: $0.id == elegido?.id, propio: tienda.participo($0), cercania: tienda.cercania($0))
         }
+    }
+
+    /// Una vez por apertura de la app: si la ubicación ya está compartida y está lejos de su zona, centra el mapa ahí.
+    private func centrarEnMiUbicacion() async {
+        guard !tienda.centroEnGPS, tienda.filtros.lugar == nil else { return }
+        tienda.centroEnGPS = true
+        guard let punto = await Ubicador.siCompartida() else { return }
+        // A menos de 300 m de su zona no hace falta mover nada.
+        if punto.distancia(a: tienda.perfil.punto) < 0.3 { return }
+        let lugar = await Ubicador.describir(punto, nombre: "Tu ubicación")
+        // Si mientras tanto buscó otro lugar, no se lo pisa.
+        guard tienda.filtros.lugar == nil else { return }
+        tienda.mirarEn(lugar)
+        elegidoId = ""
+        llamado += 1
     }
 
     /// Qué quiere decir cada color del mapa.

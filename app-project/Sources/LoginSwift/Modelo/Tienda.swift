@@ -82,6 +82,8 @@ import Observation
     private(set) var esVisitante: Bool = false
     /// Latitud de la franja de partidos que se escucha (ver Nube.escucharZona).
     private var latitudEscuchada: Double = 0.0
+    /// El mapa ya se centró en el GPS desde que se abrió la app (se hace una sola vez).
+    var centroEnGPS: Bool = false
 
     /// Modo de prueba, con los datos en el teléfono.
     init(almacen: Almacen) {

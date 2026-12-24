@@ -67,6 +67,10 @@ object PermisoUbicacion {
 // El servicio de ubicación del teléfono.
 private val gps: LocationManager get() = contexto.getSystemService(LocationManager::class.java)
 
+// Ya dio permiso y la ubicación está prendida: se puede leer sin preguntar nada.
+internal fun ubicacionCompartidaAndroid(): Boolean =
+    PermisoUbicacion.tiene(Manifest.permission.ACCESS_COARSE_LOCATION) && LocationManagerCompat.isLocationEnabled(gps)
+
 // La ubicación puede estar apagada para todo el teléfono.
 internal fun ubicacionPrendida(): Boolean = LocationManagerCompat.isLocationEnabled(gps)
 

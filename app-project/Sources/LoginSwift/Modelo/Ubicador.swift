@@ -83,6 +83,19 @@ enum ProblemaUbicacion: Error {
         return lugar
     }
 
+    /// Dónde está el teléfono, solo si ya compartió la ubicación antes: no pregunta nada.
+    static func siCompartida() async -> Coordenada? {
+        #if SKIP
+        guard ubicacionCompartidaAndroid() else { return nil }
+        return await ubicacionActualAndroid()
+        #else
+        let estado = CLLocationManager().authorizationStatus
+        // Ya contestó que sí (en Mac, donde corren las pruebas, no existe "mientras se usa").
+        guard estado != .notDetermined && estado != .denied && estado != .restricted else { return nil }
+        return try? await Localizador().ubicar()
+        #endif
+    }
+
     /// Dónde está el teléfono ahora. Pide permiso la primera vez.
     static func actual() async throws -> Lugar {
         #if SKIP
