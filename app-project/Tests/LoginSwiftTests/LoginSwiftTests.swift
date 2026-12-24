@@ -209,6 +209,17 @@ import Foundation
         #expect(t.libres(partido, Posicion.ala) == 1)
     }
 
+    @Test func unPartidoVsAvisaUnaSolaVez() throws {
+        var uno = try #require(DatosDePrueba.crear().partidos.first)
+        uno.id = "vs1"
+        uno.organizadorId = "yo"
+        uno.fecha = Date().addingTimeInterval(5.0 * 3600.0)
+        var otro = uno
+        otro.id = "vs2"
+        let avisos = Recordatorios.para([uno, otro], yo: "yo")
+        #expect(avisos.filter { $0.titulo.hasPrefix("En una hora") }.count == 1)
+    }
+
     @Test func elPagoSeDistingue() throws {
         var partido = try #require(DatosDePrueba.crear().partidos.first)
         partido.precio = 0

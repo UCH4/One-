@@ -33,9 +33,14 @@ enum Recordatorios {
     /// - una hora antes de empezar.
     static func para(_ partidos: [Partido], yo: String, ahora: Date = Date()) -> [Recordatorio] {
         var lista: [Recordatorio] = []
+        // Un partido vs son dos partidos con la misma cancha y hora (uno por equipo): un solo aviso.
+        var vistos = Set<String>()
         for partido in partidos where !partido.cancelado && partido.fecha > ahora {
             let organizo = partido.organizadorId == yo
             guard organizo || partido.aceptados[yo] != nil else { continue }
+            let clave = "\(Int(partido.fecha.timeIntervalSince1970))|\(partido.direccion.lowercased())"
+            if vistos.contains(clave) { continue }
+            vistos.insert(clave)
             let hora = Fechas.hora(partido.fecha)
             // "¿Vas?": 15 minutos antes de cada corte (24, 12 y 4 h), cuando bajarse empieza a costar más.
             // Los dos primeros solo a quien no confirmó; el último, a todos los jugadores.
