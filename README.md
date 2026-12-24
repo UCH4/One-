@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Android-9%2B-0B2B1F?logo=android&logoColor=white" alt="Android 9 o más nuevo">
   <img src="https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white" alt="Swift y SwiftUI">
   <img src="https://img.shields.io/badge/Firebase-Auth%20y%20Firestore-FFCA28?logo=firebase&logoColor=black" alt="Firebase Auth y Firestore">
-  <img src="https://img.shields.io/badge/estado-beta-D9F54F" alt="Estado: beta">
+  <img src="https://img.shields.io/badge/Google%20Play-prueba%20cerrada-D9F54F" alt="Estado: prueba cerrada en Google Play">
 </p>
 
 <p align="center">
@@ -24,6 +24,8 @@
   <a href="#para-aprender-leyendo-el-código">Para aprender</a> ·
   <a href="#qué-falta">Qué falta</a>
 </p>
+
+> **¿Querés probarla?** En Android, sumate a la prueba de Google Play en [uchalabs.pages.dev/probar](https://uchalabs.pages.dev/probar).
 
 ## Cómo funciona
 
@@ -210,10 +212,11 @@ El proyecto también es para aprender Swift, así que el código está comentado
 
 ## Qué falta
 
-La app está en beta. Estas son las ideas para más adelante:
+La app está en prueba cerrada en Google Play. Estas son las ideas para más adelante:
 
 - [ ] iPhone: avisos y App Store (necesitan la cuenta paga de Apple)
-- [ ] Salir de la beta en Google Play: firma definitiva, página para pedir que te borren la cuenta y política de privacidad con un mail de contacto
+- [x] Google Play: firma de Play, página para borrar la cuenta, política de privacidad y prueba cerrada
+- [ ] Pasar a producción en Google Play, después de 14 días con 12 testers
 - [ ] Un dominio propio para los links
 - [ ] Partidos privados y de grupo más protegidos en las reglas (hoy se esconden en la app)
 - [ ] "Estoy libre", calificar puntualidad y fair play, rachas y resumen del año

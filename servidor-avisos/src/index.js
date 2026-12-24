@@ -43,9 +43,9 @@ export default {
       const imagen = imagenEstudio(camino);
       if (imagen) return imagen;
     }
-    // Enlace corto para la bio de Instagram: lleva a anotarse en la beta.
-    if (pedido.method === 'GET' && (camino === '/bajar' || camino === '/beta') && entorno.DESCARGA_ANDROID) {
-      return Response.redirect(entorno.DESCARGA_ANDROID, 302);
+    // Los enlaces viejos de la beta ahora llevan a la prueba de Google Play.
+    if (pedido.method === 'GET' && (camino === '/bajar' || camino === '/beta')) {
+      return Response.redirect(new URL('/probar', pedido.url).toString(), 302);
     }
     // Enlace de un partido para compartir por WhatsApp: /p/ID, su calendario (/p/ID.ics)
     // y el formulario para anotarse sin la app (/p/ID/voy).

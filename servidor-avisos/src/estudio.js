@@ -92,7 +92,7 @@ export function paginaEstudio() {
     <div class="texto">
       <div class="app">
         <img src="/img/one.png" alt="Ícono de One">
-        <div><strong>One</strong><small>Android · beta abierta</small></div>
+        <div><strong>One</strong><small>Android · prueba en Google Play</small></div>
       </div>
       <h3>Encontrá un partido cerca o <em>los jugadores que te faltan.</em></h3>
       <p>Para los que juegan al fútbol y siempre les falta uno.</p>
@@ -103,7 +103,7 @@ export function paginaEstudio() {
         <li>Partido fijo semanal, equipos parejos y reputación.</li>
       </ul>
       <div class="botones">
-        <a class="boton principal" href="/beta">Probar la beta</a>
+        <a class="boton principal" href="/probar">Probar en Google Play</a>
         <a class="boton secundario" href="https://instagram.com/uchalabs">Seguir novedades</a>
       </div>
     </div>
@@ -112,7 +112,7 @@ export function paginaEstudio() {
 
   <section class="seccion">
     <h2>Lo que viene</h2>
-    <div class="pronto"><strong>Más proyectos en camino.</strong> Seguinos en Instagram para enterarte primero y probar las betas.</div>
+    <div class="pronto"><strong>Más proyectos en camino.</strong> Seguinos en Instagram para enterarte primero y probar lo nuevo.</div>
   </section>
 
   <footer>
@@ -140,7 +140,7 @@ export function paginaProbar(entorno = {}) {
         <a class="boton secundario" href="https://play.google.com/store/apps/details?id=${PAQUETE}">Abrir en Google Play</a></div></li>
     </ol>` : `
     <div class="pronto"><strong>Se abre muy pronto.</strong> Seguinos en Instagram y te avisamos.<br><br>
-      <a class="boton principal" href="/beta">Mientras tanto, probá la beta</a></div>`;
+      <a class="boton principal" href="https://instagram.com/uchalabs">Enterate en Instagram</a></div>`;
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>

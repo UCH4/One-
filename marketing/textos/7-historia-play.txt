@@ -1,0 +1,4 @@
+Imagen: marketing/posts/7-historia-play.png
+Sticker de link (en el hueco de abajo): https://uchalabs.pages.dev/probar  ·  texto del sticker: "Probar One"
+
+Texto: Faltan testers en Play. Tenés Android y jugás con amigos: entrá en 3 toques y quedate 14 días.

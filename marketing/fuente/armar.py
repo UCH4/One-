@@ -332,6 +332,15 @@ POSTS = {
       <div class="fila"><span><b class="nro">3</b>Instalala y creá tu cuenta</span>{insignia(56)}</div></div>
     <div style="margin-top:40px;display:flex;align-items:center;gap:34px"><span class="boton" style="flex:none">Link en la bio</span>
       <p class="tenue parejo" style="font-size:28px;line-height:1.3">¿Primero querés chusmear? Tocá Mirar partidos sin cuenta.</p></div>''',
+  # Post 7: prueba cerrada en Google Play. Play pide 12 testers 14 días seguidos para salir; apuntamos a 20.
+  "7-play-testers": f'''{marca("Google Play")}<h1 style="font-size:104px;line-height:1">One llega a<br><span class="lima">Google Play</span></h1>
+    <p class="texto parejo" style="font-size:35px">Antes de salir, Play pide una prueba cerrada: al menos 12 personas, 14 días seguidos. Me faltás vos.</p>
+    <div class="abajo panel pasos">
+      <div class="fila"><span><b class="nro">1</b>Unite al grupo con la cuenta de Google del celu</span></div>
+      <div class="fila"><span><b class="nro">2</b>Aceptá la prueba</span></div>
+      <div class="fila"><span><b class="nro">3</b>Bajala de Play</span>{insignia(56)}</div></div>
+    <div style="margin-top:40px;display:flex;align-items:center;gap:34px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">Solo Android. No la desinstales en esos 14 días: si te salís, el conteo se cae.</p></div>''',
 }
 
 # Ucha Labs: la identidad del estudio (crema, carbón y un punto lima). Cada proyecto mantiene la suya.
@@ -446,6 +455,10 @@ HISTORIAS = {
   "6-reel-v20-portada": f'''<div style="margin:auto 0">{marca()}<h1 style="font-size:150px;margin-top:60px">Se bajó<br>el <span class="lima">arquero</span></h1>
     <p class="texto parejo" style="margin-top:30px">Un toque y les avisás a los que juegan cerca de la cancha.</p>
     <div style="margin-top:64px">{noti("Falta 1 arquero cerca", "Fútbol 5 en La Canchita, mar 5/1 21:00. Tocá para pedir tu lugar.", 908)}</div></div>''',
+  # Historia: link a la prueba de Play (el sticker de link va en el hueco de abajo).
+  "7-historia-play": f'''{marca("Google Play")}<h1 style="font-size:130px;margin-top:110px">Faltan<br><span class="lima">testers</span><br>en Play</h1>
+    <p class="texto parejo">Tenés Android y jugás con amigos: entrá en 3 toques y quedate 14 días.</p>
+    <p class="tenue abajo" style="font-size:34px;text-align:center">uchalabs.pages.dev/probar</p>''',
 }
 for nombre, cuerpo in HISTORIAS.items():
     sacar(nombre, f'<div class="historia">{cuerpo}</div>', 1080, 1920, clase="")
