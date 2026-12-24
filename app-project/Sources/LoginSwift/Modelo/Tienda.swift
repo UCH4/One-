@@ -432,6 +432,9 @@ import Observation
     }
 
     /// La cancha patrocinada más cercana al lugar que se mira, si alguna llega hasta acá.
+    /// Directorio de canchas de la zona que se mira.
+    var canchas: [Cancha] { Canchas.armar(datos.partidos, patrocinios: patrocinios, centro: centro) }
+
     func patrocinioCerca(ahora: Date = Date()) -> Patrocinio? {
         let vigentes = patrocinios.filter { $0.hasta > ahora && centro.distancia(a: $0.lugar) <= $0.alcanceKm }
         return vigentes.min(by: { centro.distancia(a: $0.lugar) < centro.distancia(a: $1.lugar) })

@@ -311,6 +311,31 @@ import Foundation
         #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
     }
 
+    @Test func elDirectorioJuntaCanchasYPonePrimeroLasPatrocinadas() throws {
+        let ahora = Date()
+        var partidos = Array(DatosDePrueba.crear().partidos.filter { !$0.privado && $0.grupoId.isEmpty && !$0.cancelado }.prefix(3))
+        try #require(partidos.count == 3)
+        let centro = partidos[0].lugar
+        for i in 0..<3 {
+            partidos[i].lugar = centro
+            partidos[i].fecha = ahora.addingTimeInterval(Double(i + 1) * 3600.0)
+        }
+        partidos[0].direccion = "Cancha del Parque"
+        partidos[1].direccion = " cancha del parque "
+        partidos[2].direccion = "Club del Barrio"
+        let sinPatrocinio = Canchas.armar(partidos, patrocinios: [], centro: centro, ahora: ahora)
+        #expect(sinPatrocinio.count == 2)
+        #expect(sinPatrocinio.first?.nombre == "Cancha del Parque")
+        #expect(sinPatrocinio.first?.proximos == 2)
+        let patrocinio = Patrocinio(id: "x", nombre: "Club del Barrio", texto: "2x1 los martes", direccion: "Palermo", lugar: centro, alcanceKm: 10.0, enlace: "https://wa.me/1", hasta: ahora.addingTimeInterval(86400.0))
+        let conPatrocinio = Canchas.armar(partidos, patrocinios: [patrocinio], centro: centro, ahora: ahora)
+        #expect(conPatrocinio.first?.nombre == "Club del Barrio")
+        #expect(conPatrocinio.first?.patrocinio != nil)
+        // Los privados no publican su cancha.
+        partidos[2].privado = true
+        #expect(Canchas.armar(partidos, patrocinios: [], centro: centro, ahora: ahora).count == 1)
+    }
+
     @Test func soloSePideFotoDeUsuariosConCuenta() {
         #expect(Fotos.tieneCuenta("aB3xYz9QwErT"))
         #expect(!Fotos.tieneCuenta("ext:Juan"))

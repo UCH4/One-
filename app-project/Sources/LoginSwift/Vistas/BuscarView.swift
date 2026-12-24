@@ -15,6 +15,7 @@ struct BuscarView: View {
     // Ventana para elegir la posición abierta.
     @State private var verPosiciones: Bool = false
     @State private var verAlertas: Bool = false
+    @State private var verCanchas: Bool = false
     // Cartel de "falta uno cerca": sale una vez, solo con cuenta y donde hay avisos push.
     @State private var preguntarCerca: Bool = Cerca.disponible && !Cerca.activado && !Cerca.preguntado
 
@@ -54,6 +55,7 @@ struct BuscarView: View {
         .foregroundStyle(Color.white)
         .background(Tema.fondo)
         .sheet(isPresented: $verAlertas) { AlertasView() }
+        .sheet(isPresented: $verCanchas) { CanchasView() }
         .sheet(isPresented: $verPosiciones) {
             PosicionesView(formato: tienda.filtros.formato, elegida: tienda.filtros.posicion) { tienda.filtros.posicion = $0 }
         }
@@ -294,9 +296,14 @@ struct BuscarView: View {
                     .font(.subheadline)
                     .foregroundStyle(Tema.tenue)
                 BotonPrincipal(texto: "Ver partido") { abrir(.detalle(partido.id)) }
-                Text(cuenta(todos))
-                    .font(.footnote)
-                    .foregroundStyle(Tema.tenue)
+                HStack {
+                    Text(cuenta(todos))
+                        .font(.footnote)
+                        .foregroundStyle(Tema.tenue)
+                    Spacer()
+                    Button("Canchas") { verCanchas = true }
+                        .font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
+                }
             }
             .padding(18)
         } else {
