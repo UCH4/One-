@@ -11,6 +11,7 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
+        LoNuevo(version: 23, icono: "square.and.arrow.up", titulo: "Compartí tu partido al toque", texto: "Apenas lo publicás, mandalo al grupo de WhatsApp. Los que no tienen One se anotan desde el link."),
         LoNuevo(version: 22, icono: "checkmark.circle.fill", titulo: "Actualizar sin vueltas", texto: "El botón Actualizar ya no cierra la app, y te avisamos de una versión nueva más rápido."),
         LoNuevo(version: 21, icono: "person.crop.circle.fill", titulo: "Partidos de amigos", texto: "En el mapa, el filtro Amigos muestra los partidos que arma un amigo o donde ya juega alguno."),
         LoNuevo(version: 21, icono: "checkmark.circle.fill", titulo: "Arreglos", texto: "Ya no aparece \"Sin conexión\" al entrar, los botones se ven mejor y el filtro de insultos conoce los de acá."),
