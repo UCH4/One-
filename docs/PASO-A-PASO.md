@@ -63,6 +63,15 @@ Para tu papá: *"Son 25 dólares, un solo pago y para siempre, para publicar mis
 
 - [ ] Cuenta creada y pagada
 
+### 2.2b Sumar uchalabs como dueña de Firebase (gratis, ya)
+No hace falta migrar nada: el proyecto puede tener las dos cuentas como dueñas.
+1. Con tu cuenta personal: https://console.firebase.google.com → proyecto **onemore** → ⚙️ **Configuración del proyecto** → **Usuarios y permisos**.
+2. **Agregar miembro** → `uchalabs@gmail.com` → rol **Propietario** → Agregar.
+3. Abrí el mail de invitación en uchalabs@gmail.com y aceptala.
+4. No saques tu cuenta personal: dejá las dos.
+
+- [ ] Hecho
+
 ### 2.3 Verificar identidad
 Google te pide una foto del **DNI** y a veces una selfie. Puede tardar entre unas horas y unos días.
 También te pide verificar el celular con un SMS y, a veces, confirmar que tenés un celular Android (instalando la app de Play Console).
@@ -117,6 +126,7 @@ En el menú: **Política → Contenido de la app**. Completá cada sección con 
 ### 3.5 Después de la primera subida (avisame y lo hacemos juntos)
 - [ ] Copiar las huellas SHA-1 y SHA-256 de **Configuración → Integridad de la app** y cargarlas en Firebase (si no, "Continuar con Google" falla en la versión de Play)
 - [ ] Agregar el SHA-256 al servidor, para que los links abran la app directo
+- [ ] Vincular Firebase con Play: en Firebase, ⚙️ → **Integraciones** → **Google Play** → Vincular (con uchalabs, que es dueña de los dos)
 
 ---
 
