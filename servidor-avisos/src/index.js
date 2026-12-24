@@ -14,6 +14,7 @@ import { anotarDesdeLink } from './web.js';
 import { siguienteFijo, avisosDelFijo } from './fijo.js';
 import { valor, campos } from './valores.js';
 import { paginaLegal } from './legal.js';
+import { paginaEstudio, imagenEstudio } from './estudio.js';
 
 export { valor, campos };
 
@@ -32,10 +33,13 @@ export default {
         target: { namespace: 'android_app', package_name: 'com.uch4.OneMore', sha256_cert_fingerprints: huellas },
       }], { headers: { 'Cache-Control': 'public, max-age=3600' } });
     }
-    // Términos, privacidad y cómo borrar la cuenta.
+    // Términos, privacidad y cómo borrar la cuenta, y la web del estudio con sus imágenes.
     if (pedido.method === 'GET') {
       const legal = paginaLegal(camino);
       if (legal) return legal;
+      if (camino === '/') return paginaEstudio();
+      const imagen = imagenEstudio(camino);
+      if (imagen) return imagen;
     }
     // Enlace corto para la bio de Instagram: lleva a anotarse en la beta.
     if (pedido.method === 'GET' && (camino === '/bajar' || camino === '/beta') && entorno.DESCARGA_ANDROID) {
