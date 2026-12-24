@@ -11,6 +11,12 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
+        LoNuevo(version: 24, icono: Icono.trofeo, titulo: "Logros", texto: "12 logros con anillos que se llenan jugando, organizando y cumpliendo. Mirá los tuyos en el perfil."),
+        LoNuevo(version: 24, icono: "star.fill", titulo: "Tu carta de jugador", texto: "Media de 40 a 99 y nivel Debut, Titular o Crack. Compartila, y mirá la de cualquiera con Ver perfil."),
+        LoNuevo(version: 24, icono: "person.crop.circle.fill", titulo: "Foto de perfil", texto: "Subila en Configurar. La revisamos antes de mostrarla."),
+        LoNuevo(version: 24, icono: "bell.fill", titulo: "Alertas de partidos", texto: "\"Avisame cuando haya fútbol 5 los martes de noche que busque arquero\": armala desde el mapa con Avisame."),
+        LoNuevo(version: 24, icono: "mappin.circle.fill", titulo: "Mapa por horario", texto: "Lima si empieza en menos de 3 horas, blanco si es hoy. Tus partidos llevan ✓ y el mapa arranca donde estás."),
+        LoNuevo(version: 24, icono: "checkmark.circle.fill", titulo: "¿Vas?", texto: "Te preguntamos 24, 12 y 4 horas antes. Cuanto más tarde te bajás, más descuenta, y cada falta se borra a los 60 días."),
         LoNuevo(version: 23, icono: "square.and.arrow.up", titulo: "Compartí tu partido al toque", texto: "Apenas lo publicás, mandalo al grupo de WhatsApp. Los que no tienen One se anotan desde el link."),
         LoNuevo(version: 22, icono: "checkmark.circle.fill", titulo: "Actualizar sin vueltas", texto: "El botón Actualizar ya no cierra la app, y te avisamos de una versión nueva más rápido."),
         LoNuevo(version: 21, icono: "person.crop.circle.fill", titulo: "Partidos de amigos", texto: "En el mapa, el filtro Amigos muestra los partidos que arma un amigo o donde ya juega alguno."),
