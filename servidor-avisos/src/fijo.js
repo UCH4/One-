@@ -11,7 +11,7 @@ const idValido = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test
 
 // Lo que pasa igual de una semana a la otra.
 const COPIAR = ['formato', 'direccion', 'zona', 'latitud', 'longitud', 'organizadorId', 'organizadorNombre', 'cupos',
-  'precio', 'nota', 'puestoOrganizador', 'privado', 'grupoId', 'nivel', 'tipo', 'alias', 'esperaAutomatica'];
+  'precio', 'nota', 'puestoOrganizador', 'privado', 'grupoId', 'nivel', 'tipo', 'alias', 'gratis', 'esperaAutomatica'];
 
 /// "20261230": el día en hora de Buenos Aires, para el id del partido de esa semana.
 export function diaDe(segundos) {

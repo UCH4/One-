@@ -550,3 +550,53 @@ struct AnotadosWebView: View {
         }
     }
 }
+
+/// "$3000 c/u" en lima si cada uno paga, "Gratis" en blanco si nadie paga.
+struct EtiquetaPago: View {
+    let texto: String
+    let gratis: Bool
+
+    var body: some View {
+        Text(texto)
+            .font(.caption)
+            .fontWeight(.bold)
+            .lineLimit(1)
+            .foregroundStyle(gratis ? Color.white : Tema.barra)
+            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .background(gratis ? Tema.linea : Tema.lima)
+            .clipShape(Capsule())
+    }
+}
+
+/// Si se paga, al crear o editar: "Cada uno paga" (con precio y alias), "Gratis" o, sin elegir, no dice nada.
+struct CampoPago: View {
+    /// 0 no dice, 1 cada uno paga, 2 gratis.
+    @Binding var modo: Int
+    @Binding var precio: String
+    @Binding var alias: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("¿Se paga?").font(.subheadline).fontWeight(.semibold)
+            HStack(spacing: 8) {
+                // Tocar el elegido lo saca: vuelve a "no dice".
+                ChipOpcion(texto: "Cada uno paga", elegido: modo == 1) { modo = modo == 1 ? 0 : 1 }
+                ChipOpcion(texto: "Gratis", elegido: modo == 2) { modo = modo == 2 ? 0 : 2 }
+            }
+            if modo == 1 {
+                TextField("Precio por jugador", text: $precio, prompt: Text("Cuánto paga cada uno, en pesos").foregroundStyle(Tema.tenue))
+                    .textFieldStyle(.plain)
+                    .campoNumero()
+                    .enCampo()
+                TextField("Alias", text: $alias, prompt: Text("Alias, CBU o CVU para que te paguen").foregroundStyle(Tema.tenue))
+                    .textFieldStyle(.plain)
+                    .campoMail()
+                    .enCampo()
+                Text("Los que juegan ven cuánto pagar y copian tu alias con un toque.").font(.footnote).foregroundStyle(Tema.tenue)
+            } else if modo == 2 {
+                Text("Nadie paga nada: el partido aparece como Gratis.").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+        }
+    }
+}

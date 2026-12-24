@@ -52,6 +52,8 @@ struct CrearView: View {
     @State private var tipo: TipoPartido = .abierto
     // Alias, CBU o CVU para que te paguen.
     @State private var alias: String = ""
+    /// Si se paga: 0 no dice, 1 cada uno paga, 2 gratis.
+    @State private var modoPago: Int = 0
     // Si alguien se baja, entra solo el primero de la lista de espera.
     @State private var esperaAutomatica: Bool = true
     // Partido fijo: cada semana se arma solo el siguiente.
@@ -87,7 +89,8 @@ struct CrearView: View {
         if lugar == nil { return "Falta marcar dónde se juega." }
         if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }
         if Moderacion.ofensivo(direccion + " " + nota + " " + equipo1 + " " + equipo2) { return Moderacion.aviso }
-        if !precio.isEmpty && Int(precio) == nil { return "El precio va en números, sin puntos." }
+        if modoPago == 1 && precio.isEmpty { return "Poné cuánto paga cada uno." }
+        if modoPago == 1 && Int(precio) == nil { return "El precio va en números, sin puntos." }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         if total == 0 && yaJuegan.isEmpty { return "Elegí al menos un jugador, o tocá \"Estoy solo yo\"." }
         // Si juego, mi lugar ya está ocupado. Los amigos que ya juegan también.
@@ -229,16 +232,7 @@ struct CrearView: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Detalles (opcional)").font(.headline)
-                TextField("Precio por jugador", text: $precio, prompt: Text("Precio por jugador, en pesos").foregroundStyle(Tema.tenue))
-                    .textFieldStyle(.plain)
-                    .campoNumero()
-                    .enCampo()
-                if !precio.isEmpty {
-                    TextField("Alias", text: $alias, prompt: Text("Alias, CBU o CVU para que te paguen").foregroundStyle(Tema.tenue))
-                        .textFieldStyle(.plain)
-                        .campoMail()
-                        .enCampo()
-                }
+                CampoPago(modo: $modoPago, precio: $precio, alias: $alias)
                 TextField("Nota", text: $nota, prompt: Text("Nota: \"llevar remera blanca\"").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
                     .enCampo()
@@ -408,11 +402,11 @@ struct CrearView: View {
             cupos: formato.posiciones.map { posicion in
                 Cupo(posicion: posicion, cantidad: (cantidades[posicion] ?? 0) + yaJuegan.values.filter { $0 == posicion.rawValue }.count)
             },
-            precio: Int(precio) ?? 0, nota: nota, semanas: semanas,
+            precio: modoPago == 1 ? (Int(precio) ?? 0) : 0, nota: nota, semanas: semanas,
             puesto: miPuesto, privado: privado,
             equipos: vs ? [equipo1, equipo2] : [String](),
             grupoId: grupoId, reservados: yaJuegan, invitados: invitados,
-            nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica, fijo: fijo && !vs
+            nivel: nivel, tipo: tipo, alias: modoPago == 1 ? alias : "", gratis: modoPago == 2, esperaAutomatica: esperaAutomatica, fijo: fijo && !vs
         )
         guard publicado else { return }
         paraCompartir = tienda.ultimoCreado
@@ -436,6 +430,7 @@ struct CrearView: View {
         nivel = .intermedio
         tipo = .abierto
         alias = ""
+        modoPago = 0
         esperaAutomatica = true
         fijo = false
         elegiPuesto = false

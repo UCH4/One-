@@ -209,6 +209,23 @@ import Foundation
         #expect(t.libres(partido, Posicion.ala) == 1)
     }
 
+    @Test func elPagoSeDistingue() throws {
+        var partido = try #require(DatosDePrueba.crear().partidos.first)
+        partido.precio = 0
+        #expect(partido.textoPago == "")
+        partido.precio = 3000
+        #expect(partido.textoPago == "$3000 c/u")
+        partido.precio = 0
+        partido.gratis = true
+        #expect(partido.textoPago == "Gratis")
+        // Gratis solo se guarda en true, y vuelve igual.
+        #expect(Fichas.datos(partido)["gratis"] as? Bool == true)
+        #expect(Fichas.partido(partido.id, Fichas.datos(partido))?.gratis == true)
+        partido.gratis = false
+        #expect(Fichas.datos(partido)["gratis"] == nil)
+        #expect(Fichas.partido(partido.id, Fichas.datos(partido))?.gratis == false)
+    }
+
     @Test func losDocumentosVanYVuelvenIguales() throws {
         let datos = DatosDePrueba.crear()
         for partido in datos.partidos {

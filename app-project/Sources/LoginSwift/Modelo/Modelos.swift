@@ -269,6 +269,10 @@ struct Partido: Identifiable, Codable, Hashable {
     var tipo: TipoPartido = .abierto
     /// Alias, CBU o CVU para pagarle a quien organiza ("" si no dice).
     var alias: String = ""
+    /// Gratis: nadie paga nada. Distinto de precio 0, que es "no dice".
+    var gratis: Bool = false
+    /// Lo que se paga, corto: "$3000 c/u", "Gratis" o "" si no dice.
+    var textoPago: String { gratis ? "Gratis" : (precio > 0 ? "$\(precio) c/u" : "") }
     /// Si alguien se baja, el primero de la lista de espera entra solo (lo hace el servidor de avisos).
     var esperaAutomatica: Bool = false
     /// Partido fijo: cuando termina, el servidor de avisos arma solo el de la semana siguiente,

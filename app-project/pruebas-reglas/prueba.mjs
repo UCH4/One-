@@ -350,6 +350,14 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('editar nivel y alias', si(updateDoc(doc(ana, 'one_partidos/connivel'), { nivel: 'tranqui', alias: 'otro.alias', esperaAutomatica: false })));
   await t('otro no cambia el alias', no(updateDoc(doc(beto, 'one_partidos/connivel'), { alias: 'robo.alias' })));
 
+  // Partido gratis: solo en true y sin precio.
+  await t('crear un partido gratis', si(setDoc(doc(ana, 'one_partidos/gratis1'), { ...conNivel, gratis: true })));
+  await t('gratis en false no se guarda', no(setDoc(doc(ana, 'one_partidos/gratis2'), { ...conNivel, gratis: false })));
+  await t('gratis con precio', no(setDoc(doc(ana, 'one_partidos/gratis3'), { ...conNivel, gratis: true, precio: 3000 })));
+  await t('editar: deja de ser gratis', si(updateDoc(doc(ana, 'one_partidos/gratis1'), { gratis: deleteField(), precio: 2500 })));
+  await t('editar: pasa a gratis', si(updateDoc(doc(ana, 'one_partidos/gratis1'), { gratis: true, precio: 0 })));
+  await t('otro no lo hace gratis', no(updateDoc(doc(beto, 'one_partidos/connivel'), { gratis: true })));
+
   // Problemas reportados desde Configurar.
   const problema = { autorId: 'beto', texto: 'No carga el mapa', version: 19, plataforma: 'android', sistema: 'Android 14', fecha: ahora };
   await t('reportar un problema', si(setDoc(doc(beto, 'one_problemas/p1'), problema)));

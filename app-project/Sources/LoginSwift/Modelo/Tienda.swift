@@ -371,8 +371,11 @@ import Observation
 
     // Partidos a los que me sumé o pedí entrar.
     var unidos: [Partido] {
-        ordenar(datos.partidos.filter { partido in
-            guard reciente(partido), let solicitud = miSolicitud(partido.id) else { return false }
+        // Mis pedidos en un diccionario: buscar cada partido en toda la lista de pedidos era lento con muchos.
+        var mios: [String: Solicitud] = [:]
+        for solicitud in datos.solicitudes where solicitud.jugadorId == perfil.id { mios[solicitud.partidoId] = solicitud }
+        return ordenar(datos.partidos.filter { partido in
+            guard reciente(partido), let solicitud = mios[partido.id] else { return false }
             return solicitud.estado != .rechazada
         })
     }
@@ -614,7 +617,7 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool, fijo: Bool) -> Bool {
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, gratis: Bool = false, esperaAutomatica: Bool, fijo: Bool) -> Bool {
         guard puedeCambiar() else { return false }
         // El alias se copia tal cual para pagar: sin espacios.
         let aliasLimpio = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
@@ -646,11 +649,11 @@ import Observation
                         id: ids[i], formato: formato, direccion: direccion, zona: zona, lugar: lugar,
                         fecha: dia, organizadorId: perfil.id, organizadorNombre: perfil.nombre,
                         cupos: buscados.filter { $0.cantidad > 0 }, aceptados: [:], cancelado: false,
-                        precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
+                        precio: gratis ? 0 : max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
                         puestoOrganizador: i == 0 ? (puesto?.rawValue ?? "") : "", privado: privado,
                         vsId: ids[1 - i], equipo: nombres[i].isEmpty ? "Equipo \(i + 1)" : nombres[i], grupoId: grupoId,
                         reservados: i == 0 ? reservados : [:], invitados: i == 0 ? invitados : [:],
-                        nivel: nivel, tipo: tipo, alias: aliasLimpio, esperaAutomatica: esperaAutomatica
+                        nivel: nivel, tipo: tipo, alias: gratis ? "" : aliasLimpio, gratis: gratis, esperaAutomatica: esperaAutomatica
                     )
                     datos.partidos.append(equipo)
                     guardar(.partido(equipo))
@@ -667,10 +670,10 @@ import Observation
                 // Guarda solo los puestos donde se busca alguien.
                 cupos: cupos.filter { $0.cantidad > 0 },
                 aceptados: [:], cancelado: false,
-                precio: max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
+                precio: gratis ? 0 : max(0, min(1_000_000, precio)), nota: String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140)),
                 puestoOrganizador: puesto?.rawValue ?? "", privado: privado, grupoId: grupoId,
                 reservados: reservados, invitados: invitados,
-                nivel: nivel, tipo: tipo, alias: aliasLimpio, esperaAutomatica: esperaAutomatica, fijo: fijo
+                nivel: nivel, tipo: tipo, alias: gratis ? "" : aliasLimpio, gratis: gratis, esperaAutomatica: esperaAutomatica, fijo: fijo
             )
             datos.partidos.append(partido)
             guardar(.partido(partido))
@@ -929,12 +932,21 @@ import Observation
     // MARK: Ranking
 
     /// Con cuenta lo trae de Firebase; en modo de prueba lo calcula con los datos del teléfono.
+    /// Hasta cuándo sirve el ranking ya leído.
+    private var rankingVigenteHasta: Date? = nil
+
     func cargarRanking() async {
         guard !cargandoRanking else { return }
         cargandoRanking = true
         if let nube {
+            // El ranking cambia poco: se vuelve a leer como mucho cada 10 minutos, no cada vez que se abre la pestaña.
+            if let hasta = rankingVigenteHasta, Date() < hasta {
+                cargandoRanking = false
+                return
+            }
             do {
                 let traidos = try await nube.traerRanking()
+                rankingVigenteHasta = Date().addingTimeInterval(600.0)
                 ranking = Ranking.calcular(partidos: traidos.partidos, perfiles: traidos.fichas, noVinieron: traidos.noVinieron)
                 equipoSemana = Ranking.semana(partidos: traidos.partidos, perfiles: traidos.fichas, noVinieron: traidos.noVinieron, municipio: Ranking.municipio(perfil.zona))
             } catch {
@@ -1157,7 +1169,7 @@ import Observation
     }
 
     /// Cambia fecha, cancha, cupos, precio o nota. No deja bajar un puesto por debajo de los ya aceptados.
-    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String, nivel: Nivel, tipo: TipoPartido, alias: String, esperaAutomatica: Bool, fijo: Bool) -> Bool {
+    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String, nivel: Nivel, tipo: TipoPartido, alias: String, gratis: Bool = false, esperaAutomatica: Bool, fijo: Bool) -> Bool {
         guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return false }
         let limpia = String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
         let notaLimpia = String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
@@ -1180,11 +1192,12 @@ import Observation
         datos.partidos[indice].fecha = fecha
         datos.partidos[indice].direccion = limpia
         datos.partidos[indice].cupos = nuevos
-        datos.partidos[indice].precio = max(0, min(1_000_000, precio))
+        datos.partidos[indice].precio = gratis ? 0 : max(0, min(1_000_000, precio))
+        datos.partidos[indice].gratis = gratis
         datos.partidos[indice].nota = notaLimpia
         datos.partidos[indice].nivel = nivel
         datos.partidos[indice].tipo = tipo
-        datos.partidos[indice].alias = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
+        datos.partidos[indice].alias = gratis ? "" : String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
         datos.partidos[indice].esperaAutomatica = esperaAutomatica
         // Un vs no puede ser fijo: son dos partidos enlazados.
         datos.partidos[indice].fijo = fijo && !datos.partidos[indice].esVs
@@ -1248,7 +1261,7 @@ import Observation
             cupos: viejo.cupos, aceptados: [:], cancelado: false, precio: viejo.precio, nota: viejo.nota,
             puestoOrganizador: viejo.puestoOrganizador, privado: viejo.privado, grupoId: viejo.grupoId,
             reservados: Tienda.guardadosParaRepetir(viejo), invitados: [:],
-            nivel: viejo.nivel, tipo: viejo.tipo, alias: viejo.alias, esperaAutomatica: viejo.esperaAutomatica
+            nivel: viejo.nivel, tipo: viejo.tipo, alias: viejo.alias, gratis: viejo.gratis, esperaAutomatica: viejo.esperaAutomatica
         )
         datos.partidos.append(nuevo)
         guardar(.partido(nuevo))

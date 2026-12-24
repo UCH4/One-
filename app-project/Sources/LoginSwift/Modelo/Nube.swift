@@ -493,10 +493,25 @@ enum Cambio {
             ids.insert(partido.organizadorId)
             for id in partido.aceptados.keys { ids.insert(id) }
         }
+        // De a 30 perfiles por consulta (lo máximo que deja Firestore), en vez de uno por uno: mucho más rápido.
+        let todos: [String] = Array(ids.sorted().prefix(400))
         var fichas: [FichaRanking] = []
-        for id in ids.sorted().prefix(400) {
-            if let datos = try? await perfiles.document(id).getDocument().data(), let perfil = Fichas.perfil(id, datos) {
-                fichas.append(FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona))
+        var desde = 0
+        while desde < todos.count {
+            // [Any]: así lo pide Firestore para "in" (en Android, una lista de textos no sirve).
+            var tanda: [Any] = []
+            var i = desde
+            while i < todos.count && i < desde + 30 {
+                tanda.append(todos[i])
+                i += 1
+            }
+            desde = i
+            if let encontrados = try? await perfiles.whereField(FieldPath.documentID(), in: tanda).getDocuments() {
+                for documento in encontrados.documents {
+                    if let perfil = Fichas.perfil(documento.documentID, documento.data()) {
+                        fichas.append(FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona))
+                    }
+                }
             }
         }
         let marcadas = try await faltas.whereField("tipo", isEqualTo: TipoFalta.noVino.rawValue).whereField("fecha", isGreaterThan: inicio).getDocuments()
@@ -857,6 +872,8 @@ enum Cambio {
             let completo = Fichas.datos(partido)
             var cambios: [String: Any] = [:]
             for clave in ["fecha", "direccion", "cupos", "precio", "nota", "nivel", "tipo", "alias", "esperaAutomatica", "fijo"] { cambios[clave] = completo[clave] }
+            // Gratis se guarda solo en true: si dejó de serlo, se borra.
+            cambios["gratis"] = partido.gratis ? (true as Any) : (FieldValue.delete() as Any)
             try await partidos.document(partido.id).updateData(cambios)
         case .falta(let falta):
             try await faltas.document(falta.id).setData(Fichas.datos(falta))
@@ -1123,7 +1140,7 @@ enum Fichas {
         // Pasa la lista de cupos a un diccionario: "ala" -> 2.
         var cupos: [String: Any] = [:]
         for cupo in partido.cupos { cupos[cupo.posicion.rawValue] = cupo.cantidad }
-        return [
+        var datos: [String: Any] = [
             "formato": partido.formato.rawValue, "direccion": partido.direccion, "zona": partido.zona,
             "latitud": partido.lugar.latitud, "longitud": partido.lugar.longitud,
             // La fecha se guarda como segundos desde 1970: un número igual en iOS y Android.
@@ -1137,6 +1154,9 @@ enum Fichas {
             "nivel": partido.nivel.rawValue, "tipo": partido.tipo.rawValue,
             "alias": partido.alias, "esperaAutomatica": partido.esperaAutomatica, "fijo": partido.fijo
         ]
+        // Solo se guarda si es gratis: así los partidos de siempre quedan igual.
+        if partido.gratis { datos["gratis"] = true }
+        return datos
     }
 
     static func partido(_ id: String, _ datos: [String: Any]) -> Partido? {
@@ -1171,7 +1191,7 @@ enum Fichas {
             // Los partidos de antes no tienen nivel ni tipo: quedan como los más comunes.
             nivel: Nivel(rawValue: texto(datos["nivel"])) ?? .intermedio,
             tipo: TipoPartido(rawValue: texto(datos["tipo"])) ?? .abierto,
-            alias: texto(datos["alias"]), esperaAutomatica: datos["esperaAutomatica"] as? Bool ?? false,
+            alias: texto(datos["alias"]), gratis: datos["gratis"] as? Bool ?? false, esperaAutomatica: datos["esperaAutomatica"] as? Bool ?? false,
             fijo: datos["fijo"] as? Bool ?? false, urgente: numero(datos["urgente"]) ?? 0.0
         )
     }

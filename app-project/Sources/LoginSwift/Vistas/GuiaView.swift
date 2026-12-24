@@ -12,8 +12,11 @@ struct BienvenidaView: View {
     @State private var venis: Int = 0
     @State private var votado: Int = -1
     @State private var validado: Bool = false
+    @State private var pinTocado: Int = -1
+    @State private var modoPago: Int = 0
+    @State private var jugadosDemo: Int = 9
 
-    private let total = 6
+    private let total = 9
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -53,10 +56,13 @@ struct BienvenidaView: View {
     @ViewBuilder private var contenido: some View {
         switch paso {
         case 0: buscar
-        case 1: crear
-        case 2: amigos
-        case 3: confirmar
-        case 4: despues
+        case 1: mapa
+        case 2: crear
+        case 3: amigos
+        case 4: confirmar
+        case 5: despues
+        case 6: carta
+        case 7: ranking
         default: comunidad
         }
     }
@@ -97,10 +103,10 @@ struct BienvenidaView: View {
         }
     }
 
-    // 2. Crear un partido.
+    // 3. Crear un partido.
     @ViewBuilder private var crear: some View {
-        encabezado("plus.circle.fill", "¿Te falta gente? Publicalo", "En Crear elegís cancha, día y qué puestos buscás. Vos ocupás tu puesto y te llegan los pedidos.")
-        probalo("prendé \"Estoy solo yo\".")
+        encabezado("plus.circle.fill", "¿Te falta gente? Publicalo", "En Crear elegís cancha, día y qué puestos buscás. Vos ocupás tu puesto y te llegan los pedidos. Después lo mandás al grupo de WhatsApp con un toque.")
+        probalo("prendé \"Estoy solo yo\" y elegí si se paga.")
         VStack(alignment: .leading, spacing: 8) {
             Toggle("Estoy solo yo", isOn: $soloYo).tint(Tema.lima)
             let faltan = soloYo ? Formato.cinco.faltan(equipos: 2, sinContar: .ala) : [Posicion: Int]()
@@ -116,9 +122,92 @@ struct BienvenidaView: View {
         .background(Tema.panel)
         .clipShape(RoundedRectangle(cornerRadius: 10))
         respuesta(soloYo ? "Se busca el equipo entero menos tu puesto (acá, ala). Bajá lo que ya tengas cubierto." : "Arranca todo en 0: sumá solo lo que te falta.", ok: soloYo)
+        HStack(spacing: 8) {
+            ChipOpcion(texto: "Cada uno paga", elegido: modoPago == 1) { modoPago = modoPago == 1 ? 0 : 1 }
+            ChipOpcion(texto: "Gratis", elegido: modoPago == 2) { modoPago = modoPago == 2 ? 0 : 2 }
+        }
+        if modoPago == 1 {
+            respuesta("En el mapa y en las listas sale \"$3000 c/u\". Los que juegan ven cuánto pagarte, copian tu alias con un toque y te avisan cuando pagaron.")
+        } else if modoPago == 2 {
+            respuesta("Sale como \"Gratis\": todos saben que no tienen que pagar nada.")
+        }
     }
 
-    // 3. Amigos.
+    // 2. Cómo leer el mapa.
+    @ViewBuilder private var mapa: some View {
+        encabezado("mappin.circle.fill", "Leé el mapa", "Cada partido es un cartelito con la hora. El color dice qué tan pronto empieza: cuanto más llamativo, más cerca está.")
+        probalo("tocá cada cartel.")
+        HStack(spacing: 10) {
+            pinDemo(0, "19:30", fondo: Tema.lima, letra: Tema.barra)
+            pinDemo(1, "21:00", fondo: Color.white, letra: Tema.barra)
+            pinDemo(2, "Sáb 18:00", fondo: Tema.panel, letra: Color.white)
+            pinDemo(3, "✓ 20:30", fondo: Tema.panel, letra: Color.white)
+        }
+        if pinTocado == 0 {
+            respuesta("Lima: empieza en menos de 3 horas. Ideal si querés jugar ya.")
+        } else if pinTocado == 1 {
+            respuesta("Blanco: es hoy, más tarde.")
+        } else if pinTocado == 2 {
+            respuesta("Verde: otro día. Hay tiempo para organizarse.")
+        } else if pinTocado == 3 {
+            respuesta("Con ✓: es un partido tuyo o en el que ya jugás. Siempre se ve, aunque los filtros lo escondan.")
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            ayudaFila("Filtros", "Arriba elegís formato, puesto, horario y nivel. \"Mi puesto\" muestra solo donde falta lo que jugás.")
+            ayudaFila("Canchas", "Abajo del mapa: las canchas de tu zona y sus partidos.")
+            ayudaFila("Avisame", "Guardá una búsqueda y te avisamos cuando aparezca un partido así.")
+            ayudaFila("?", "En el mapa, el botón ? te explica todo esto cuando quieras.")
+        }
+    }
+
+    private func pinDemo(_ i: Int, _ texto: String, fondo: Color, letra: Color) -> some View {
+        Button { pinTocado = i } label: {
+            Text(texto).font(.subheadline).fontWeight(.bold).foregroundStyle(letra)
+                .padding(.horizontal, 10).frame(height: 34)
+                .background(fondo)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(pinTocado == i ? Tema.lima : Tema.linea, lineWidth: pinTocado == i ? 3.0 : 1.0))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func ayudaFila(_ titulo: String, _ texto: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(titulo).font(.subheadline).fontWeight(.bold).foregroundStyle(Tema.lima).frame(width: 74, alignment: .leading)
+            Text(texto).font(.subheadline).foregroundStyle(Tema.tenue)
+        }
+    }
+
+    // 7. Tu carta y tus logros.
+    @ViewBuilder private var carta: some View {
+        encabezado("person.crop.circle.fill", "Tu carta y tus logros", "En Perfil está tu carta de jugador: media, puesto, partidos y reputación. Compartila en tus historias. Cada partido suma para los logros.")
+        probalo("jugá un partido más.")
+        let logro = Logro(id: "habitue", nombre: "Habitué", texto: "Jugá 10 partidos.", icono: "calendar", actual: jugadosDemo, meta: 10, puntos: 25)
+        HStack(spacing: 16) {
+            AnilloLogro(logro: logro, tamano: 72.0)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(logro.nombre).font(.headline)
+                Text("\(logro.texto) \(logro.cuenta)").font(.subheadline).foregroundStyle(Tema.tenue)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        if jugadosDemo < 10 {
+            BotonSecundario(texto: "Jugar un partido") { jugadosDemo = 10 }
+        } else {
+            respuesta("¡Desbloqueaste Habitué! +25 pts. Tocando a otro jugador ves su perfil: su carta, sus partidos y sus logros.")
+        }
+    }
+
+    // 8. Ranking y equipo de la semana.
+    @ViewBuilder private var ranking: some View {
+        encabezado(Icono.trofeo, "Ranking y equipo de la semana", "En Torneos → Ranking ves quién más jugó en los últimos 90 días: en general, en tu municipio o entre tus amigos.")
+        respuesta("Arriba está el equipo de la semana: los 5 que más jugaron estos 7 días en tu barrio. Compartilo y etiquetá a los cracks.")
+    }
+
+    // 4. Amigos.
     @ViewBuilder private var amigos: some View {
         encabezado("person.2.fill", "Sumá a tus amigos", "Al crear, elegís un puesto y a quién: si ya juega le guardás el lugar; si lo invitás, le llega primero el aviso.")
         probalo("elegí qué hacer con Juan, que ataja.")
@@ -136,9 +225,9 @@ struct BienvenidaView: View {
         }
     }
 
-    // 4. ¿Venís?
+    // 5. ¿Vas?
     @ViewBuilder private var confirmar: some View {
-        encabezado("bell.fill", "¿Venís?", "Un día antes te preguntamos si vas. El organizador ve quién confirmó. Bajarte a último momento baja tu reputación.")
+        encabezado("bell.fill", "¿Vas?", "Te preguntamos 24, 12 y 4 horas antes si vas. El organizador ve quién confirmó. Bajarte más de 24 horas antes no cuesta nada; cuanto más cerca del partido, más baja tu reputación.")
         probalo("respondé.")
         HStack(spacing: 8) {
             BotonPrincipal(texto: "Voy") { venis = 1 }
@@ -147,11 +236,11 @@ struct BienvenidaView: View {
         if venis == 1 {
             respuesta("Listo: aparecés con una tilde en la lista de los que juegan.")
         } else if venis == 2 {
-            respuesta("Te bajás y tu lugar queda libre para un suplente. Avisá con tiempo: con menos de 3 horas queda anotado.", ok: false)
+            respuesta("Te bajás y tu lugar queda para un suplente. Entre 24 y 12 horas antes resta poco, a menos de 4 horas resta bastante, y faltar sin avisar es lo peor. Cada falta se borra a los 60 días.", ok: false)
         }
     }
 
-    // 5. Después del partido.
+    // 6. Después del partido.
     @ViewBuilder private var despues: some View {
         encabezado(Icono.trofeo, "Después del partido", "El organizador carga el resultado y los goles. Los que jugaron lo validan: así nadie inventa. Y todos votan a la figura.")
         probalo("votá a la figura y validá el 5 a 3.")
@@ -186,7 +275,7 @@ struct BienvenidaView: View {
         }
     }
 
-    // 6. Grupos, torneos y más.
+    // 9. Grupos, torneos y más.
     @ViewBuilder private var comunidad: some View {
         encabezado("person.crop.circle.fill", "Los de siempre", "Armá un grupo con tu gente: chat propio y partidos que solo ven ustedes. También hay torneos, equipos parejos automáticos y quién pagó.")
         respuesta("Podés volver a ver esta guía cuando quieras desde Perfil, Configurar.")

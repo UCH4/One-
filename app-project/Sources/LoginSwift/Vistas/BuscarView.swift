@@ -16,6 +16,7 @@ struct BuscarView: View {
     @State private var verPosiciones: Bool = false
     @State private var verAlertas: Bool = false
     @State private var verCanchas: Bool = false
+    @State private var verAyuda: Bool = false
     // Cartel de "falta uno cerca": sale una vez, solo con cuenta y donde hay avisos push.
     @State private var preguntarCerca: Bool = Cerca.disponible && !Cerca.activado && !Cerca.preguntado
 
@@ -56,6 +57,7 @@ struct BuscarView: View {
         .background(Tema.fondo)
         .sheet(isPresented: $verAlertas) { AlertasView() }
         .sheet(isPresented: $verCanchas) { CanchasView() }
+        .sheet(isPresented: $verAyuda) { AyudaMapaView() }
         .sheet(isPresented: $verPosiciones) {
             PosicionesView(formato: tienda.filtros.formato, elegida: tienda.filtros.posicion) { tienda.filtros.posicion = $0 }
         }
@@ -97,13 +99,17 @@ struct BuscarView: View {
         llamado += 1
     }
 
-    /// Qué quiere decir cada color del mapa.
+    /// El botón ? (explica el mapa) y las alertas.
     private var leyenda: some View {
         HStack(spacing: 12) {
-            marca(Tema.lima, "Menos de 3 h")
-            marca(Color.white, "Hoy")
-            marca(Tema.fondo, "Más adelante")
-            Text("✓ Vas").font(.caption2).fontWeight(.bold).foregroundStyle(Tema.tenue)
+            Button { verAyuda = true } label: {
+                HStack(spacing: 6) {
+                    BotonAyuda()
+                    Text("Cómo usar el mapa").font(.caption2).fontWeight(.bold).foregroundStyle(Tema.lima)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cómo usar el mapa")
             Spacer()
             // Alertas guardadas: los avisos push por ahora llegan solo en Android.
             if Cerca.disponible && tienda.conCuenta {
@@ -118,13 +124,6 @@ struct BuscarView: View {
         }
     }
 
-    private func marca(_ color: Color, _ texto: String) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 12, height: 12)
-                .overlay(RoundedRectangle(cornerRadius: 3).stroke(Tema.linea, lineWidth: 1))
-            Text(texto).font(.caption2).foregroundStyle(Tema.tenue)
-        }
-    }
 
     // Fila de filtros, que se desliza de costado.
     /// Una sola vez: si quiere que le avisemos cuando falta uno cerca.
@@ -288,7 +287,9 @@ struct BuscarView: View {
         if let partido {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(tienda.esMio(partido) ? "Tu partido" : tienda.titulo(partido)).font(Tema.titular(28))
+                    Text(tienda.esMio(partido) ? "Tu partido" : tienda.titulo(partido)).font(Tema.titular(28)).lineLimit(1)
+                    // Se paga o es gratis, de un vistazo.
+                    if !partido.textoPago.isEmpty { EtiquetaPago(texto: partido.textoPago, gratis: partido.gratis) }
                     Spacer()
                     Text(Fechas.hora(partido.fecha)).font(Tema.titular(28)).foregroundStyle(Tema.lima)
                 }

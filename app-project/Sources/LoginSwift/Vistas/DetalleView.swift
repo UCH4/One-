@@ -68,7 +68,8 @@ struct DetalleView: View {
                     if partido.tipo != .abierto { dato("Juegan", partido.tipo.nombre) }
                     if partido.fijo { dato("Se repite", "Todas las semanas") }
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
-                    if partido.precio > 0 { dato("Precio", "$\(partido.precio) por jugador") }
+                    if partido.gratis { dato("Precio", "Gratis, nadie paga") }
+                    if partido.precio > 0 { dato("Precio", "$\(partido.precio) cada uno") }
                 }
                 // Pronóstico para la hora del partido.
                 if let clima = tienda.climas[partido.id] {
@@ -428,6 +429,7 @@ struct EditarPartidoView: View {
     @State private var nivel: Nivel = .intermedio
     @State private var tipo: TipoPartido = .abierto
     @State private var alias: String = ""
+    @State private var modoPago: Int = 0
     @State private var esperaAutomatica: Bool = false
     @State private var fijo: Bool = false
     @State private var cargado: Bool = false
@@ -441,7 +443,8 @@ struct EditarPartidoView: View {
         if direccion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Falta el nombre de la cancha." }
         if fecha <= Date() { return "La fecha tiene que ser futura." }
         if Moderacion.ofensivo(direccion + " " + nota) { return Moderacion.aviso }
-        if !precio.isEmpty && Int(precio) == nil { return "El precio va en números, sin puntos." }
+        if modoPago == 1 && precio.isEmpty { return "Poné cuánto paga cada uno." }
+        if modoPago == 1 && Int(precio) == nil { return "El precio va en números, sin puntos." }
         if partido.formato.posiciones.reduce(0, { $0 + (cantidades[$1] ?? 0) }) == 0 { return "Tiene que quedar al menos un lugar." }
         return nil
     }
@@ -468,16 +471,7 @@ struct EditarPartidoView: View {
                             .fixedSize()
                     }
                 }
-                TextField("Precio por jugador", text: $precio, prompt: Text("Precio por jugador, en pesos").foregroundStyle(Tema.tenue))
-                    .textFieldStyle(.plain)
-                    .campoNumero()
-                    .enCampo()
-                if !precio.isEmpty {
-                    TextField("Alias", text: $alias, prompt: Text("Alias, CBU o CVU para que te paguen").foregroundStyle(Tema.tenue))
-                        .textFieldStyle(.plain)
-                        .campoMail()
-                        .enCampo()
-                }
+                CampoPago(modo: $modoPago, precio: $precio, alias: $alias)
                 TextField("Nota", text: $nota, prompt: Text("Nota para los que juegan").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
                     .enCampo()
@@ -505,7 +499,7 @@ struct EditarPartidoView: View {
                 }
                 BotonPrincipal(texto: "Guardar cambios", activo: pendiente == nil && !tienda.sinConexion) {
                     let cupos = partido.formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
-                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: Int(precio) ?? 0, nota: nota, nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica, fijo: fijo) {
+                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: modoPago == 1 ? (Int(precio) ?? 0) : 0, nota: nota, nivel: nivel, tipo: tipo, alias: modoPago == 1 ? alias : "", gratis: modoPago == 2, esperaAutomatica: esperaAutomatica, fijo: fijo) {
                         dismiss()
                     }
                 }
@@ -526,6 +520,7 @@ struct EditarPartidoView: View {
             nivel = partido.nivel
             tipo = partido.tipo
             alias = partido.alias
+            modoPago = partido.gratis ? 2 : (partido.precio > 0 ? 1 : 0)
             esperaAutomatica = partido.esperaAutomatica
             fijo = partido.fijo
             for cupo in partido.cupos { cantidades[cupo.posicion] = cupo.cantidad }
