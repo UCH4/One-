@@ -659,6 +659,8 @@ import Foundation
 
     @Test func elEnlaceDePartidoTraeElId() {
         #expect(Tienda.partidoDeEnlace("https://one-avisos.almacena-gemini.workers.dev/p/abc-123") == "abc-123")
+        #expect(Tienda.partidoDeEnlace("https://uchalabs.pages.dev/p/abc-123") == "abc-123")
+        #expect(Tienda.codigoDeEnlace("https://uchalabs.pages.dev/amigo/k7p2qx") == "K7P2QX")
         #expect(Tienda.partidoDeEnlace("onefutbol://partido/abc_123") == "abc_123")
         #expect(Tienda.partidoDeEnlace("onefutbol://amigo/K7P2QX") == nil)
         #expect(Tienda.partidoDeEnlace("https://x.dev/p/ma%20lo") == nil)

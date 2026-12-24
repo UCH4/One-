@@ -54,6 +54,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
+                <!-- La dirección gratis del estudio, y la vieja para los links que ya se compartieron. -->
+                <data android:host="uchalabs.pages.dev" />
                 <data android:host="one-avisos.almacena-gemini.workers.dev" />
                 <data android:pathPrefix="/p/" />
                 <data android:pathPrefix="/amigo/" />

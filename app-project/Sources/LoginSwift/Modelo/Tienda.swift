@@ -265,10 +265,10 @@ import Observation
     // Partido de un enlace que llegó (por WhatsApp); RaizView lo abre.
     var partidoPendiente: String = ""
 
-    static let paginaPartido = "https://one-avisos.almacena-gemini.workers.dev/p/"
+    static let paginaPartido = "https://uchalabs.pages.dev/p/"
     /// Términos y privacidad, que piden las tiendas.
-    static let terminos = "https://one-avisos.almacena-gemini.workers.dev/terminos"
-    static let privacidad = "https://one-avisos.almacena-gemini.workers.dev/privacidad"
+    static let terminos = "https://uchalabs.pages.dev/terminos"
+    static let privacidad = "https://uchalabs.pages.dev/privacidad"
 
     /// "https://.../p/ID" o "onefutbol://partido/ID" -> ID.
     static func partidoDeEnlace(_ enlace: String) -> String? {
@@ -834,7 +834,7 @@ import Observation
     }
 
     /// Página de invitación del servidor de avisos (servidor-avisos/src/invitar.js).
-    static let paginaInvitacion = "https://one-avisos.almacena-gemini.workers.dev/amigo/"
+    static let paginaInvitacion = "https://uchalabs.pages.dev/amigo/"
 
     /// Texto para invitar por WhatsApp u otra app.
     var invitacion: String {
