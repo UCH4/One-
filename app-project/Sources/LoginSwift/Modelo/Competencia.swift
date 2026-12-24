@@ -261,16 +261,28 @@ struct Reputacion: Hashable {
     /// Suma de lo que pesa cada falta (TipoFalta.puntos).
     var puntos: Int = 0
 
-    init(_ faltas: [Falta]) {
-        conAviso = faltas.filter { $0.tipo == .aviso24 || $0.tipo == .aviso12 }.count
-        tarde = faltas.filter { $0.tipo == .tarde }.count
-        noVino = faltas.filter { $0.tipo == .noVino }.count
-        puntos = faltas.reduce(0) { $0 + $1.tipo.puntos }
+    /// Cada falta deja de contar a los 60 días: la reputación siempre se puede levantar.
+    static let diasQueCuenta: Double = 60.0
+
+    init(_ faltas: [Falta], ahora: Date = Date()) {
+        let desde = ahora.addingTimeInterval(-Reputacion.diasQueCuenta * 24.0 * 3600.0)
+        let vigentes = faltas.filter { $0.fecha > desde }
+        conAviso = vigentes.filter { $0.tipo == .aviso24 || $0.tipo == .aviso12 }.count
+        tarde = vigentes.filter { $0.tipo == .tarde }.count
+        noVino = vigentes.filter { $0.tipo == .noVino }.count
+        puntos = vigentes.reduce(0) { $0 + $1.tipo.puntos }
     }
+
+    /// REP de la carta, de 0 a 99: cada punto de falta resta 3.
+    var rep: Int { max(0, 99 - puntos * 3) }
+
+    /// Va bien: hasta una baja tarde (REP 87 o más).
+    var buena: Bool { puntos <= 4 }
 
     var titulo: String {
         if puntos == 0 { return "Siempre cumple" }
         if puntos <= 4 { return "Cumple casi siempre" }
+        if puntos <= 12 { return "A veces falla" }
         return "Falla seguido"
     }
 
@@ -280,6 +292,6 @@ struct Reputacion: Hashable {
         if conAviso > 0 { partes.append(conAviso == 1 ? "1 baja con poco aviso" : "\(conAviso) bajas con poco aviso") }
         if tarde > 0 { partes.append(tarde == 1 ? "1 baja tarde" : "\(tarde) bajas tarde") }
         if noVino > 0 { partes.append(noVino == 1 ? "1 vez no fue" : "\(noVino) veces no fue") }
-        return partes.joined(separator: " · ")
+        return partes.joined(separator: " · ") + ". Cada falta se borra a los 60 días."
     }
 }

@@ -25,7 +25,7 @@ struct PerfilView: View {
                             .foregroundStyle(Tema.tenue)
                         // Cómo te ven los organizadores.
                         if let reputacion = tienda.reputacion(tienda.perfil.id) {
-                            Text(reputacion.titulo).font(.footnote).fontWeight(.semibold).foregroundStyle(reputacion.puntos <= 2 ? Tema.lima : Tema.aviso)
+                            Text(reputacion.titulo).font(.footnote).fontWeight(.semibold).foregroundStyle(reputacion.buena ? Tema.lima : Tema.aviso)
                         }
                     }
                     Spacer()

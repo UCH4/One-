@@ -54,6 +54,9 @@ service cloud.firestore {
     function puedoBajarme(partidoId, partido) {
       let falta = /databases/$(database)/documents/one_faltas/$(partidoId + '_' + currentUID());
       return sinPerfil() || partido.cancelado == true || horasPara(partido) > 24
+        // TRANSICIÓN: las versiones 23 y anteriores se bajan gratis hasta 3 horas antes.
+        // Sacar esta línea cuando casi todos tengan la versión 24 o más.
+        || (horasPara(partido) > 3 && !existsAfter(falta))
         || (horasPara(partido) > 2 && existsAfter(falta) && getAfter(falta).data.tipo == faltaQueToca(partido));
     }
 

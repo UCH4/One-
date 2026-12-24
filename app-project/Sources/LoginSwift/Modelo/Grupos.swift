@@ -181,6 +181,6 @@ struct Carta: Hashable {
         }
         media = max(40, min(99, media))
         let nivel: NivelCarta = media >= 80 ? NivelCarta.crack : (media >= 62 ? NivelCarta.titular : NivelCarta.debut)
-        return Carta(media: media, nivel: nivel, rep: max(0, 99 - puntosFaltas * 3))
+        return Carta(media: media, nivel: nivel, rep: max(0, 99 - puntosFaltas * 3))  // igual que Reputacion.rep
     }
 }

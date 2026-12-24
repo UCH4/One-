@@ -627,7 +627,13 @@ import Foundation
         // La reputación suma lo que pesa cada falta.
         let faltas = [Falta(partidoId: "a", jugadorId: "yo", tipo: TipoFalta.aviso24, fecha: ahora), Falta(partidoId: "b", jugadorId: "yo", tipo: TipoFalta.noVino, fecha: ahora)]
         #expect(Reputacion(faltas).puntos == 9)
-        #expect(Reputacion(faltas).titulo == "Falla seguido")
+        #expect(Reputacion(faltas).rep == 72)
+        #expect(Reputacion(faltas).titulo == "A veces falla")
+        // Dos bajas tarde no te hunden, y a los 60 días ya no cuentan.
+        let dosTarde = [Falta(partidoId: "c", jugadorId: "yo", tipo: TipoFalta.tarde, fecha: ahora), Falta(partidoId: "d", jugadorId: "yo", tipo: TipoFalta.tarde, fecha: ahora)]
+        #expect(Reputacion(dosTarde).titulo == "A veces falla")
+        #expect(Reputacion(dosTarde, ahora: ahora.addingTimeInterval(61.0 * 24.0 * 3600.0)).puntos == 0)
+        #expect(Reputacion(dosTarde, ahora: ahora.addingTimeInterval(61.0 * 24.0 * 3600.0)).titulo == "Siempre cumple")
     }
 
     @Test func novedadesSoloLasQueNoVio() {

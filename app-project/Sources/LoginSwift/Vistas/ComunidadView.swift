@@ -231,7 +231,7 @@ struct FichaReputacion: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Icono(nombre: reputacion.puntos == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill", tamano: 18.0, color: reputacion.puntos <= 2 ? Tema.lima : Tema.aviso)
+            Icono(nombre: reputacion.puntos == 0 ? "checkmark.seal.fill" : "exclamationmark.triangle.fill", tamano: 18.0, color: reputacion.buena ? Tema.lima : Tema.aviso)
             VStack(alignment: .leading, spacing: 2) {
                 Text(reputacion.titulo).fontWeight(.semibold)
                 Text(reputacion.detalle).font(.footnote).foregroundStyle(Tema.tenue)
