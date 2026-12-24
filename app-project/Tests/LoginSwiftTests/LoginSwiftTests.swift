@@ -311,6 +311,28 @@ import Foundation
         #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
     }
 
+    @Test func losLogrosSeLlenanConLoQueJugo() {
+        var e = Estadisticas()
+        e.jugados = 12
+        e.organizados = 1
+        e.puestosDistintos = 2
+        let lista = Logros.calcular(e, amigos: 0, puntosFaltas: 0)
+        let porId = Dictionary(uniqueKeysWithValues: lista.map { ($0.id, $0) })
+        #expect(porId["debut"]?.completo == true)
+        #expect(porId["habitue"]?.completo == true)
+        #expect(porId["leyenda"]?.cuenta == "12/50")
+        #expect(porId["todoterreno"]?.progreso == 2.0 / 3.0)
+        #expect(porId["palabra"]?.completo == true)
+        // Debut 10 + organizador 10 + habitué 25 + palabra 50.
+        #expect(Logros.puntaje(lista) == 95)
+        // Con faltas vigentes, Palabra de honor vuelve a cero.
+        let conFaltas = Logros.calcular(e, amigos: 0, puntosFaltas: 4)
+        #expect(conFaltas.first(where: { $0.id == "palabra" })?.actual == 0)
+        // Lo próximo: el más avanzado primero.
+        #expect(Logros.proximos(lista).first?.id == "todoterreno")
+        #expect(Logros.nuevos(lista, vistos: Set<String>(["debut"])).count == 3)
+    }
+
     @Test func elColorDelMapaDependeDeCuandoEmpieza() throws {
         let t = tienda()
         var p = try #require(t.datos.partidos.first)

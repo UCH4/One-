@@ -39,23 +39,35 @@ struct Estadisticas: Hashable {
     var puestoFavorito: Posicion? = nil
     /// Votos de figura que recibió.
     var votosFigura: Int = 0
+    /// En cuántos puestos distintos jugó.
+    var puestosDistintos: Int = 0
+    /// En cuántos formatos (5, 7, 11) jugó.
+    var formatosDistintos: Int = 0
+    /// Partidos jugados que empezaban a las 22 o más tarde.
+    var nocturnos: Int = 0
 
     /// Cuenta los partidos ya jugados donde estuvo, como jugador o como organizador.
     static func calcular(_ partidos: [Partido], yo: String, ahora: Date = Date()) -> Estadisticas {
         var resultado = Estadisticas()
         var porPuesto: [Posicion: Int] = [:]
+        var formatos: Set<Int> = []
         for partido in partidos where !partido.cancelado && partido.fecha < ahora {
+            var jugo: Posicion? = nil
             if partido.organizadorId == yo {
                 resultado.organizados += 1
-                if let puesto = Posicion(rawValue: partido.puestoOrganizador) {
-                    resultado.jugados += 1
-                    porPuesto[puesto] = (porPuesto[puesto] ?? 0) + 1
-                }
-            } else if let puesto = Posicion(rawValue: partido.aceptados[yo] ?? "") {
+                jugo = Posicion(rawValue: partido.puestoOrganizador)
+            } else {
+                jugo = Posicion(rawValue: partido.aceptados[yo] ?? "")
+            }
+            if let puesto = jugo {
                 resultado.jugados += 1
                 porPuesto[puesto] = (porPuesto[puesto] ?? 0) + 1
+                formatos.insert(partido.formato.rawValue)
+                if Calendar.current.component(.hour, from: partido.fecha) >= 22 { resultado.nocturnos += 1 }
             }
         }
+        resultado.puestosDistintos = porPuesto.count
+        resultado.formatosDistintos = formatos.count
         // El más jugado; si empatan, el primero en la lista de puestos, para que no cambie solo.
         var mejor = 0
         for posicion in Posicion.allCases {

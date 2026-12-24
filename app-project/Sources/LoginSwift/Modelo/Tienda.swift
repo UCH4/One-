@@ -1708,6 +1708,23 @@ import Observation
         return numeros
     }
 
+    /// Mis logros, con su progreso.
+    var logros: [Logro] {
+        Logros.calcular(estadisticas, amigos: amigos.count, puntosFaltas: reputacion(perfil.id)?.puntos ?? 0)
+    }
+
+    /// Logros completos que ya se festejaron (se guardan en el teléfono).
+    var logrosVistos: Set<String> = Set((UserDefaults.standard.string(forKey: "one_logros") ?? "").split(separator: ",").map { String($0) })
+
+    /// Marca como festejados los logros completos de ahora.
+    func festejarLogros() {
+        let completos = logros.filter { $0.completo }.map { $0.id }
+        let todos = logrosVistos.union(completos)
+        guard todos != logrosVistos else { return }
+        logrosVistos = todos
+        UserDefaults.standard.set(todos.sorted().joined(separator: ","), forKey: "one_logros")
+    }
+
     func cargarEstadisticas() async {
         guard let nube else { return }
         if let n = try? await nube.traerVotosRecibidos(perfil.id) { misVotosFigura = n }

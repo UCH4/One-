@@ -56,6 +56,7 @@ struct PerfilView: View {
                 // Mis números y mi tarjeta para compartir.
                 EstadisticasView()
                 BotonSecundario(texto: "Ver mi tarjeta de jugador") { viendoTarjeta = true }
+                ResumenLogros()
                 // La cancha para elegir puesto. Se guarda al tocar.
                 PuestosView(puestos: tienda.perfil.puestos) { tienda.tocarPuesto($0, $1) }
                 // Las solapas muestran cuántos hay de cada uno.
