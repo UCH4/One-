@@ -13,7 +13,8 @@ if [ -z "$telefono" ]; then
 fi
 # El equipo sale del certificado de desarrollo de la Mac.
 equipo=$(security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject | sed -n 's/.*OU *= *\([A-Z0-9]*\).*/\1/p')
-carpeta="${TMPDIR:-/tmp}/one-iphone"
+# En Caches y no en la carpeta temporal: macOS borra a medias la temporal y la compilación se rompe.
+carpeta="$HOME/Library/Caches/one-iphone"
 
 echo "Compilando para el iPhone..."
 xcodebuild -project LoginSwift.xcodeproj -scheme "LoginSwift App" -configuration Debug \
