@@ -105,16 +105,12 @@ struct LogrosView: View {
                 VStack(spacing: 18) {
                     AnilloTotal(completos: lista.filter { $0.completo }.count, total: lista.count, puntaje: Logros.puntaje(lista))
                         .padding(.top, 8)
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 18) {
-                        ForEach(lista) { logro in
-                            VStack(spacing: 6) {
-                                AnilloLogro(logro: logro, tamano: 68.0)
-                                Text(logro.nombre).font(.footnote).fontWeight(.semibold).foregroundStyle(Color.white).multilineTextAlignment(.center)
-                                Text(logro.texto).font(.caption2).foregroundStyle(Tema.tenue).multilineTextAlignment(.center).lineLimit(3)
-                                Text(logro.completo ? "+\(logro.puntos) pts" : "\(logro.cuenta) · \(logro.puntos) pts")
-                                    .font(.caption2).fontWeight(.bold).foregroundStyle(logro.completo ? Tema.lima : Tema.tenue)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .top)
+                    let filas = Logros.enFilas(lista, de: 3)
+                    ForEach(0..<filas.count, id: \.self) { i in
+                        HStack(alignment: .top, spacing: 10) {
+                            ForEach(filas[i]) { logro in celda(logro) }
+                            // Relleno para que la última fila quede alineada con las demás.
+                            ForEach(0..<(3 - filas[i].count), id: \.self) { _ in Color.clear.frame(height: 1.0).frame(maxWidth: .infinity) }
                         }
                     }
                 }
@@ -126,5 +122,16 @@ struct LogrosView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Listo") { cerrar() } }
             }
         }
+    }
+
+    private func celda(_ logro: Logro) -> some View {
+        VStack(spacing: 6) {
+            AnilloLogro(logro: logro, tamano: 68.0)
+            Text(logro.nombre).font(.footnote).fontWeight(.semibold).foregroundStyle(Color.white).multilineTextAlignment(.center)
+            Text(logro.texto).font(.caption2).foregroundStyle(Tema.tenue).multilineTextAlignment(.center).lineLimit(3)
+            Text(logro.completo ? "+\(logro.puntos) pts" : "\(logro.cuenta) · \(logro.puntos) pts")
+                .font(.caption2).fontWeight(.bold).foregroundStyle(logro.completo ? Tema.lima : Tema.tenue)
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 }

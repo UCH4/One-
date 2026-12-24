@@ -696,6 +696,17 @@ enum Cambio {
         }
     }
 
+    /// Partidos donde organizó o jugó alguien, para su perfil público (números, carta y logros).
+    func traerPartidosDe(_ uid: String) async throws -> [Partido] {
+        let organizo = try await partidos.whereField("organizadorId", isEqualTo: uid).limit(to: 300).getDocuments()
+        let jugo = try await partidos.whereField("aceptados.\(uid)", isGreaterThan: "").limit(to: 300).getDocuments()
+        var porId: [String: Partido] = [:]
+        for documento in organizo.documents + jugo.documents {
+            if let partido = Fichas.partido(documento.documentID, documento.data()) { porId[partido.id] = partido }
+        }
+        return Array(porId.values)
+    }
+
     /// nil si la cuenta todavía no tiene perfil.
     func traerPerfil() async throws -> Perfil? {
         let documento = try await perfiles.document(uid).getDocument()

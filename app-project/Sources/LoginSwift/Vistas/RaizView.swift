@@ -43,6 +43,8 @@ enum Ruta: Hashable {
     case grupos
     case grupo(String)
     case chatGrupo(String)
+    /// Perfil público de otro jugador (id y nombre, que se muestra mientras carga el resto).
+    case jugador(String, String)
 }
 
 // Pantalla principal, con las pestañas.
@@ -80,6 +82,7 @@ struct RaizView: View {
                 case .grupos: GruposView(abrir: abrir)
                 case .grupo(let id): GrupoView(grupoId: id, abrir: abrir)
                 case .chatGrupo(let id): ChatView(partidoId: id, esTorneo: false, esAmigo: false, esGrupo: true)
+                case .jugador(let id, let nombre): JugadorView(jugadorId: id, nombreConocido: nombre)
                 }
             }
         }
@@ -103,6 +106,12 @@ struct RaizView: View {
         // Llegó el enlace de un partido: lo abre.
         .task(id: tienda.partidoPendiente) {
             if let id = await tienda.usarPartidoPendiente() { camino.append(Ruta.detalle(id)) }
+        }
+        // Se pidió ver el perfil de un jugador (desde el menú de cualquier pantalla).
+        .onChange(of: tienda.jugadorPedido) { _, persona in
+            guard let persona else { return }
+            camino.append(Ruta.jugador(persona.id, persona.nombre))
+            tienda.jugadorPedido = nil
         }
         .alert("Amigos", isPresented: Binding(get: { !tienda.resultadoEnlace.isEmpty }, set: { if !$0 { tienda.resultadoEnlace = "" } })) {
             Button("OK") { tienda.resultadoEnlace = "" }

@@ -50,6 +50,21 @@ enum Logros {
         lista.filter { !$0.completo }.sorted { $0.progreso > $1.progreso }
     }
 
+    /// Parte la lista en filas de n, para dibujarla en grilla sin LazyVGrid (que en Android no deja deslizar).
+    static func enFilas(_ lista: [Logro], de n: Int) -> [[Logro]] {
+        var filas: [[Logro]] = []
+        var fila: [Logro] = []
+        for logro in lista {
+            fila.append(logro)
+            if fila.count == n {
+                filas.append(fila)
+                fila = []
+            }
+        }
+        if !fila.isEmpty { filas.append(fila) }
+        return filas
+    }
+
     /// Completos que todavía no se festejaron.
     static func nuevos(_ lista: [Logro], vistos: Set<String>) -> [Logro] {
         lista.filter { $0.completo && !vistos.contains($0.id) }

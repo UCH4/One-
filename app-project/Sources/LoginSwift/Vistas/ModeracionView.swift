@@ -9,6 +9,8 @@ struct MenuModeracion: View {
     let contexto: String
     // Texto del botón. Vacío muestra tres puntos.
     var etiqueta: String = ""
+    /// Ofrece "Ver perfil" (no, si ya se está en su perfil).
+    var conVerPerfil: Bool = true
     @Environment(Tienda.self) var tienda
     @State private var reportando: Bool = false
     @State private var confirmarBloqueo: Bool = false
@@ -16,6 +18,7 @@ struct MenuModeracion: View {
     var body: some View {
         if !usuarioId.isEmpty && usuarioId != tienda.perfil.id {
             Menu {
+                if conVerPerfil { Button("Ver perfil de \(nombre)") { tienda.verJugador(usuarioId, nombre: nombre) } }
                 Button(tienda.esAmigo(usuarioId) ? "Sacar de amigos" : "Agregar a amigos") { tienda.alternarAmigo(usuarioId, nombre: nombre) }
                 Button("Reportar a \(nombre)") { reportando = true }
                 if tienda.bloqueado(usuarioId) {

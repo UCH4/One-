@@ -1708,6 +1708,34 @@ import Observation
         return numeros
     }
 
+    /// Números de otros jugadores, para su perfil (id -> estadísticas).
+    var fichasJugador: [String: Estadisticas] = [:]
+    /// Perfil de jugador que se pidió abrir desde cualquier pantalla (RaizView lo abre y lo vacía).
+    var jugadorPedido: Persona? = nil
+
+    func verJugador(_ id: String, nombre: String) { jugadorPedido = Persona(id: id, nombre: nombre) }
+
+    /// Los números de cualquiera: los míos, o los que se trajeron de la nube.
+    func estadisticasDe(_ id: String) -> Estadisticas? {
+        if id == perfil.id { return estadisticas }
+        if nube == nil { return Estadisticas.calcular(datos.partidos, yo: id) }
+        return fichasJugador[id]
+    }
+
+    /// Trae lo que hace falta para el perfil de otro jugador: datos, reputación y números.
+    func cargarFichaJugador(_ id: String) async {
+        if jugador(id) == nil { nube?.traerJugador(id) }
+        await cargarReputacion(id)
+        guard let nube else { return }
+        do {
+            var e = Estadisticas.calcular(try await nube.traerPartidosDe(id), yo: id)
+            e.votosFigura = (try? await nube.traerVotosRecibidos(id)) ?? 0
+            fichasJugador[id] = e
+        } catch {
+            logger.error("No se pudieron traer los números del jugador: \(error)")
+        }
+    }
+
     /// Mis logros, con su progreso.
     var logros: [Logro] {
         Logros.calcular(estadisticas, amigos: amigos.count, puntosFaltas: reputacion(perfil.id)?.puntos ?? 0)
