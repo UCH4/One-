@@ -506,6 +506,22 @@ struct Filtros: Hashable {
     var amigos: FiltroAmigos? = nil
 }
 
+/// Una cancha que paga por aparecer primera en su zona. Se cargan a mano desde la consola de Firebase.
+struct Patrocinio: Identifiable, Hashable {
+    var id: String
+    var nombre: String
+    /// Frase corta: "2x1 los martes", "Reservá por WhatsApp".
+    var texto: String
+    var direccion: String
+    var lugar: Coordenada
+    /// Hasta cuántos km de la cancha se muestra.
+    var alcanceKm: Double
+    /// WhatsApp (https://wa.me/...) o la web de la cancha. Solo https.
+    var enlace: String
+    /// Hasta cuándo está pago.
+    var hasta: Date
+}
+
 /// Filtro de amigos del mapa.
 enum FiltroAmigos: String, CaseIterable, Identifiable, Hashable {
     case cualquiera = "Con amigos"

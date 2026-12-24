@@ -42,6 +42,8 @@ enum Novedad {
     case ideas([Idea])
     // Gente sin la app que se anotó por el link en mis partidos.
     case anotadosWeb([AnotadoWeb])
+    // Canchas patrocinadas vigentes.
+    case patrocinios([Patrocinio])
     case problema(String)
     // true si los datos están al día con el servidor, false si son los guardados en el teléfono.
     case conexion(Bool)
@@ -347,6 +349,16 @@ enum Cambio {
         return Persona(id: perfil.id, nombre: perfil.nombre)
     }
 
+    /// Canchas patrocinadas que siguen pagas. Son pocas: se leen todas y la app elige la más cercana.
+    /// Si falla no se avisa nada: es publicidad, no tiene que molestar.
+    private func seguirPatrocinios() {
+        guard escuchaPatrocinios == nil else { return }
+        let consulta = base.collection("one_patrocinios").whereField("hasta", isGreaterThan: Date().timeIntervalSince1970).limit(to: 100)
+        escuchaPatrocinios = registrar(consulta, conConexion: false, { .patrocinios($0.compactMap { Fichas.patrocinio($0.id, $0.datos) }) }) {
+            self.escuchaPatrocinios = nil
+        }
+    }
+
     /// Ideas de los testers, las 200 más nuevas, mientras la pantalla está abierta.
     func seguirIdeas() {
         guard escuchaIdeas == nil else { return }
@@ -484,6 +496,8 @@ enum Cambio {
         torneoAbierto = [:]
         escuchaIdeas?.remove()
         escuchaIdeas = nil
+        escuchaPatrocinios?.remove()
+        escuchaPatrocinios = nil
         escuchas = []
         chats = [:]
         misChats = []
@@ -493,6 +507,7 @@ enum Cambio {
     // Abre una conexión y la guarda en la lista.
     // Escucha de los partidos de la zona: se rehace si la persona cambia de zona.
     private var escuchaZona: ListenerRegistration? = nil
+    private var escuchaPatrocinios: ListenerRegistration? = nil
     // Sin cuenta solo se ven los partidos abiertos a todos (ni privados ni de grupo).
     private var soloPublicos: Bool = false
     // La zona que se está escuchando, para volver a abrirla si Firestore corta la escucha.
@@ -510,6 +525,7 @@ enum Cambio {
     /// Solo los partidos futuros en una franja alrededor de la zona, no los de todo el país.
     /// La franja es de latitud (Firestore filtra por un rango por campo): al menos 50 km para cada lado.
     func escucharZona(centro: Coordenada, radioKm: Int) {
+        seguirPatrocinios()
         zonaCentro = centro
         zonaRadio = radioKm
         intentosZona = 0
@@ -1218,6 +1234,17 @@ enum Fichas {
             "autorId": idea.autorId, "autorNombre": idea.autorNombre, "tipo": idea.tipo.rawValue,
             "texto": idea.texto, "fecha": idea.fecha.timeIntervalSince1970, "votos": idea.votos
         ]
+    }
+
+    static func patrocinio(_ id: String, _ datos: [String: Any]) -> Patrocinio? {
+        guard let latitud = numero(datos["latitud"]), let longitud = numero(datos["longitud"]), let hasta = numero(datos["hasta"]) else { return nil }
+        let nombre = texto(datos["nombre"])
+        let enlace = texto(datos["enlace"])
+        // Sin nombre o con un enlace que no es https, no se muestra.
+        guard !nombre.isEmpty, enlace.isEmpty || enlace.hasPrefix("https://") else { return nil }
+        return Patrocinio(id: id, nombre: String(nombre.prefix(40)), texto: String(texto(datos["texto"]).prefix(80)), direccion: String(texto(datos["direccion"]).prefix(100)),
+                          lugar: Coordenada(latitud: latitud, longitud: longitud), alcanceKm: numero(datos["alcanceKm"]) ?? 10.0,
+                          enlace: enlace, hasta: Date(timeIntervalSince1970: hasta))
     }
 
     static func idea(_ id: String, _ datos: [String: Any]) -> Idea? {

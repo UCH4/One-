@@ -46,6 +46,11 @@ import Observation
     var resultadoEnlace: String = ""
     // Ideas y quejas de los testers.
     private(set) var ideas: [Idea] = []
+    private(set) var patrocinios: [Patrocinio] = []
+    /// El último partido que creé, para ofrecer compartirlo.
+    private(set) var ultimoCreado: Partido? = nil
+    // Patrocinios ya contados como vistos en esta sesión.
+    private var patrociniosVistos: Set<String> = []
     // Reputación de cada jugador que se consultó.
     private(set) var reputaciones: [String: Reputacion] = [:]
     // Faltas marcadas en cada partido mío que ya se jugó.
@@ -136,7 +141,7 @@ import Observation
     }
 
     // Recibe cada novedad de Firebase y actualiza los datos.
-    private func recibir(_ novedad: Novedad) {
+    func recibir(_ novedad: Novedad) {
         let yo = perfil.id
         switch novedad {
         // Reemplaza los partidos y escucha los chats que correspondan.
@@ -183,6 +188,8 @@ import Observation
             mensajesPorGrupo[grupoId] = mensajes
         case .ideas(let lista):
             ideas = lista
+        case .patrocinios(let lista):
+            patrocinios = lista
         case .anotadosWeb(let lista):
             anotadosWeb = lista
         }
@@ -259,6 +266,9 @@ import Observation
     var partidoPendiente: String = ""
 
     static let paginaPartido = "https://one-avisos.almacena-gemini.workers.dev/p/"
+    /// Términos y privacidad, que piden las tiendas.
+    static let terminos = "https://one-avisos.almacena-gemini.workers.dev/terminos"
+    static let privacidad = "https://one-avisos.almacena-gemini.workers.dev/privacidad"
 
     /// "https://.../p/ID" o "onefutbol://partido/ID" -> ID.
     static func partidoDeEnlace(_ enlace: String) -> String? {
@@ -396,6 +406,23 @@ import Observation
     // Kilómetros hasta un partido.
     func distancia(_ partido: Partido) -> Double {
         centro.distancia(a: partido.lugar)
+    }
+
+    /// La cancha patrocinada más cercana al lugar que se mira, si alguna llega hasta acá.
+    func patrocinioCerca(ahora: Date = Date()) -> Patrocinio? {
+        let vigentes = patrocinios.filter { $0.hasta > ahora && centro.distancia(a: $0.lugar) <= $0.alcanceKm }
+        return vigentes.min(by: { centro.distancia(a: $0.lugar) < centro.distancia(a: $1.lugar) })
+    }
+
+    /// Cuenta cuántas personas la vieron y la tocaron: es lo que se le muestra a la cancha.
+    func vioPatrocinio(_ patrocinio: Patrocinio) {
+        guard !patrociniosVistos.contains(patrocinio.id) else { return }
+        patrociniosVistos.insert(patrocinio.id)
+        Metricas.evento("patrocinio_visto", ["cancha": patrocinio.id])
+    }
+
+    func tocoPatrocinio(_ patrocinio: Patrocinio) {
+        Metricas.evento("patrocinio_tocado", ["cancha": patrocinio.id])
     }
 
     /// Punto desde el que se mira el mapa.
@@ -593,6 +620,7 @@ import Observation
                     )
                     datos.partidos.append(equipo)
                     guardar(.partido(equipo))
+                    if semana == 0 && i == 0 { ultimoCreado = equipo }
                 }
                 continue
             }
@@ -612,6 +640,7 @@ import Observation
             )
             datos.partidos.append(partido)
             guardar(.partido(partido))
+            if semana == 0 { ultimoCreado = partido }
         }
         Metricas.evento("partido_creado", ["formato": "\(formato.rawValue)", "nivel": nivel.rawValue, "tipo": tipo.rawValue, "vs": esVs ? "si" : "no", "fijo": fijo && !esVs ? "si" : "no"])
         return true

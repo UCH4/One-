@@ -272,6 +272,11 @@ struct AjustesView: View {
                 }
                 .listRowBackground(Tema.panel)
             }
+            Section("Legal") {
+                if let url = URL(string: Tienda.terminos) { Link("Términos y condiciones", destination: url) }
+                if let url = URL(string: Tienda.privacidad) { Link("Política de privacidad", destination: url) }
+            }
+            .listRowBackground(Tema.panel)
             // Qué versión está instalada: sirve para saber si ya llegó la última.
             Section("Ayuda") {
                 Button("Cómo usar One: la guía") { tienda.mostrarBienvenida = true }

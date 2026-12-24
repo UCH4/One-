@@ -295,6 +295,22 @@ import Foundation
         #expect(leido.bloqueados == ["caro": "Caro"])
     }
 
+    @Test func laCanchaPatrocinadaSeMuestraSoloCercaYMientrasEstaPaga() throws {
+        let t = Tienda(almacen: AlmacenEnMemoria(datos: DatosDePrueba.crear()))
+        let aca = t.centro
+        let manana = Date().addingTimeInterval(86400.0)
+        let cerca = Patrocinio(id: "cerca", nombre: "Cancha Cerca", texto: "", direccion: "", lugar: Coordenada(latitud: aca.latitud + 0.01, longitud: aca.longitud), alcanceKm: 10.0, enlace: "", hasta: manana)
+        let lejos = Patrocinio(id: "lejos", nombre: "Cancha Lejos", texto: "", direccion: "", lugar: Coordenada(latitud: aca.latitud + 1.0, longitud: aca.longitud), alcanceKm: 10.0, enlace: "", hasta: manana)
+        let vencida = Patrocinio(id: "vencida", nombre: "Cancha Vencida", texto: "", direccion: "", lugar: aca, alcanceKm: 10.0, enlace: "", hasta: Date().addingTimeInterval(-60.0))
+        t.recibir(Novedad.patrocinios([lejos, vencida]))
+        #expect(t.patrocinioCerca() == nil)
+        t.recibir(Novedad.patrocinios([lejos, vencida, cerca]))
+        #expect(t.patrocinioCerca()?.id == "cerca")
+        // Un enlace que no es https no se acepta.
+        #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "http://x.com"]) == nil)
+        #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
+    }
+
     @Test func elFiltroDeAmigosMiraQuienArmaYQuienJuega() throws {
         var datos = DatosDePrueba.crear()
         datos.perfil.amigos = ["amiga": "Ana"]

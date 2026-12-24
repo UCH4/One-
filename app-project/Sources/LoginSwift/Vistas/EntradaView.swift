@@ -184,9 +184,15 @@ struct PrimerPerfilView: View {
                 }
                 .buttonStyle(.plain)
                 // Las reglas de convivencia, que piden las tiendas antes de dejar publicar.
-                Text("Al empezar aceptás las reglas de One: nada de insultos, acoso, discriminación ni contenido ofensivo. Podés reportar o bloquear a cualquiera, y revisamos los reportes en menos de 24 horas. Quien no cumple pierde la cuenta.")
+                Text("Al empezar confirmás que tenés 13 años o más y aceptás las reglas de One: nada de insultos, acoso, discriminación ni contenido ofensivo. Podés reportar o bloquear a cualquiera, y revisamos los reportes en menos de 24 horas. Quien no cumple pierde la cuenta.")
                     .font(.footnote)
                     .foregroundStyle(Tema.tenue)
+                HStack(spacing: 16) {
+                    if let url = URL(string: Tienda.terminos) { Link("Términos", destination: url) }
+                    if let url = URL(string: Tienda.privacidad) { Link("Privacidad", destination: url) }
+                }
+                .font(.footnote)
+                .foregroundStyle(Tema.lima)
                 MensajeSesion()
                 // Revisa que no falte nada y guarda.
                 BotonPrincipal(texto: "Empezar") {

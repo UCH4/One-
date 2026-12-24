@@ -15,6 +15,8 @@ struct CrearView: View {
     @State private var lugar: Lugar? = nil
     // Cuenta las publicaciones, para dejar el mapa limpio después de cada una.
     @State private var publicados: Int = 0
+    // Recién publicado: se ofrece mandarlo al grupo de WhatsApp.
+    @State private var paraCompartir: Partido? = nil
     // Arranca mañana a esta hora.
     @State private var fecha: Date = Date().addingTimeInterval(86400.0)
     // Cuántos jugadores se buscan de cada puesto.
@@ -70,6 +72,9 @@ struct CrearView: View {
             .padding(20)
         }
         .background(Tema.fondo)
+        .sheet(item: $paraCompartir) { partido in
+            PublicadoView(partido: partido) { paraCompartir = nil }
+        }
     }
 
     // Suma los jugadores de los puestos de este formato.
@@ -410,6 +415,7 @@ struct CrearView: View {
             nivel: nivel, tipo: tipo, alias: alias, esperaAutomatica: esperaAutomatica, fijo: fijo && !vs
         )
         guard publicado else { return }
+        paraCompartir = tienda.ultimoCreado
         // Deja el formulario vacío para el próximo.
         direccion = ""
         sugerido = ""
@@ -620,5 +626,36 @@ struct SumarJugadoresView: View {
         guard !limpio.isEmpty, !Moderacion.ofensivo(limpio), yaJuegan.count < 20 else { return }
         yaJuegan["ext:" + limpio] = puesto.rawValue
         nombreSinApp = ""
+    }
+}
+
+/// Apenas se publica un partido: lo primero es mandarlo al grupo.
+struct PublicadoView: View {
+    @Environment(Tienda.self) private var tienda
+    let partido: Partido
+    let cerrar: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Icono(nombre: "checkmark.seal.fill", tamano: 44.0, color: Tema.lima)
+            Text("¡Partido publicado!").font(Tema.titular(36))
+            Text("Mandalo al grupo de WhatsApp. Los que no tienen One se anotan desde el link con su nombre, y vos los aceptás.")
+                .foregroundStyle(Tema.tenue)
+            ShareLink(item: tienda.textoParaCompartir(partido)) {
+                Label("Compartir por WhatsApp", systemImage: "square.and.arrow.up")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Tema.fondo)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: 52)
+                    .background(Tema.lima)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+            BotonSecundario(texto: "Ahora no") { cerrar() }
+            Spacer()
+        }
+        .foregroundStyle(Color.white)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Tema.fondo)
     }
 }

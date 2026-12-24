@@ -258,6 +258,15 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: canchas patrocinadas. Las lee cualquiera (también sin cuenta);
+    // se cargan solo desde la consola de Firebase.
+    // ==========================================================
+    match /one_patrocinios/{patrocinioId} {
+      allow read: if puedeMirar();
+      allow write: if false;
+    }
+
+    // ==========================================================
     // ONE: ideas y quejas de los testers. Todos las leen; cada uno borra las suyas
     // y suma o saca solo su propio voto.
     // ==========================================================

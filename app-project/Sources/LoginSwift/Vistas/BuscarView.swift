@@ -6,6 +6,8 @@ struct BuscarView: View {
     @Environment(Tienda.self) var tienda
     // Partido tocado en el mapa.
     @State private var elegidoId: String = ""
+    // Abre el WhatsApp o la web de una cancha patrocinada.
+    @Environment(\.openURL) private var abrirEnlace
 
     // Sube de a uno para pedirle al mapa que se vuelva a centrar.
     @State private var llamado: Int = 0
@@ -33,6 +35,7 @@ struct BuscarView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             if preguntarCerca && tienda.conCuenta && !tienda.esVisitante { cartelCerca }
+            if let patrocinio = tienda.patrocinioCerca() { franjaPatrocinio(patrocinio) }
             MapaView(
                 puntos: puntos(partidos, elegido: elegido),
                 centro: tienda.centro,
@@ -202,6 +205,31 @@ struct BuscarView: View {
             .frame(height: 44)
             .background(activo ? Tema.lima : Tema.panel)
             .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    // Cancha patrocinada: una franja chica arriba del mapa, siempre marcada como "Patrocinado".
+    private func franjaPatrocinio(_ patrocinio: Patrocinio) -> some View {
+        HStack(spacing: 12) {
+            Icono(nombre: "star.fill", tamano: 18.0, color: Tema.lima)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Patrocinado · \(patrocinio.nombre)").font(.footnote).fontWeight(.semibold).lineLimit(1)
+                Text(patrocinio.texto.isEmpty ? patrocinio.direccion : patrocinio.texto).font(.caption).foregroundStyle(Tema.tenue).lineLimit(1)
+            }
+            Spacer()
+            if let url = URL(string: patrocinio.enlace), !patrocinio.enlace.isEmpty {
+                Button {
+                    tienda.tocoPatrocinio(patrocinio)
+                    abrirEnlace(url)
+                } label: {
+                    Text("Reservar").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Tema.panel)
+        .onAppear { tienda.vioPatrocinio(patrocinio) }
     }
 
     // Panel de abajo.
