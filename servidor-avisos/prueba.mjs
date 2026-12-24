@@ -400,4 +400,16 @@ await t('revisión de fotos de perfil', async () => {
   assert.ok(pedido.messages[1].content[1].image_url.url.startsWith('data:image/jpeg;base64,/9j/'));
 });
 
+await t('la página /probar: con el grupo da los tres pasos; sin el grupo, avisa que falta poco', async () => {
+  const { paginaProbar } = await import('./src/estudio.js');
+  const con = await paginaProbar({ GRUPO_TESTERS: 'https://groups.google.com/g/one-testers' }).text();
+  assert.ok(con.includes('href="https://groups.google.com/g/one-testers"'));
+  assert.ok(con.includes('https://play.google.com/apps/testing/com.uch4.OneMore'));
+  const sin = await paginaProbar({}).text();
+  assert.ok(sin.includes('Se abre muy pronto'));
+  // Un enlace que no es de Google Groups no se usa.
+  const otro = await paginaProbar({ GRUPO_TESTERS: 'https://malo.com/x' }).text();
+  assert.ok(!otro.includes('malo.com'));
+});
+
 console.log(process.exitCode ? 'Hay pruebas que fallan' : `${bien} de ${bien} bien`);

@@ -124,3 +124,68 @@ export function paginaEstudio() {
 </html>`;
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' } });
 }
+
+/// /probar: la página para las historias de Instagram. Tres pasos para ser tester de One en Google Play:
+/// unirse al grupo (GRUPO_TESTERS), aceptar la prueba y bajarla. Sin el grupo cargado, avisa que falta poco.
+export function paginaProbar(entorno = {}) {
+  const PAQUETE = 'com.uch4.OneMore';
+  const grupo = typeof entorno.GRUPO_TESTERS === 'string' && entorno.GRUPO_TESTERS.startsWith('https://groups.google.com/') ? entorno.GRUPO_TESTERS : '';
+  const pasos = grupo ? `
+    <ol class="pasos">
+      <li><span class="n">1</span><div><strong>Unite al grupo de testers</strong><p>Tocá "Unirse al grupo" con la cuenta de Google de tu celular. Nadie ve tu mail.</p>
+        <a class="boton principal" href="${grupo}">Unirme al grupo</a></div></li>
+      <li><span class="n">2</span><div><strong>Aceptá la prueba</strong><p>Tocá "Convertirme en verificador". Si dice que no tenés acceso, esperá un minuto y volvé a entrar.</p>
+        <a class="boton principal" href="https://play.google.com/apps/testing/${PAQUETE}">Aceptar la prueba</a></div></li>
+      <li><span class="n">3</span><div><strong>Bajala de Google Play</strong><p>Instalala como cualquier app. Usala unos días: cada partido que armes nos ayuda.</p>
+        <a class="boton secundario" href="https://play.google.com/store/apps/details?id=${PAQUETE}">Abrir en Google Play</a></div></li>
+    </ol>` : `
+    <div class="pronto"><strong>Se abre muy pronto.</strong> Seguinos en Instagram y te avisamos.<br><br>
+      <a class="boton principal" href="/beta">Mientras tanto, probá la beta</a></div>`;
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probá One · Ucha Labs</title>
+<meta name="description" content="Sumate a la prueba de One en Google Play: encontrá un partido de fútbol cerca o los jugadores que te faltan.">
+<meta property="og:title" content="Probá One antes que nadie">
+<meta property="og:description" content="Sumate a la prueba en Google Play. Es gratis y tarda un minuto.">
+<meta property="og:image" content="/img/one.png">
+<link rel="icon" href="/img/one.png">
+<style>
+  :root { color-scheme: dark; --fondo: #0e3b2a; --texto: #f2f5f3; --tenue: #c9ded3; --lima: #d8f34e; --panel: #15503a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(560px, 100% - 36px); margin: 0 auto; padding: 36px 0 48px; }
+  .app { display: flex; align-items: center; gap: 14px; font-weight: 900; font-size: 26px; }
+  .app img { width: 56px; height: 56px; border-radius: 14px; }
+  h1 { font-size: clamp(38px, 10vw, 56px); line-height: 1; letter-spacing: -1px; margin: 28px 0 12px; font-weight: 900; }
+  h1 em { font-style: normal; color: var(--lima); }
+  .bajada { color: var(--tenue); margin: 0 0 28px; }
+  .pasos { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .pasos li { background: var(--panel); border-radius: 20px; padding: 20px; display: flex; gap: 14px; }
+  .n { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--lima); color: #0a2c1f; font-weight: 900; display: grid; place-items: center; }
+  .pasos strong { font-size: 19px; }
+  .pasos p { color: var(--tenue); margin: 4px 0 14px; font-size: 15px; }
+  .boton { display: inline-block; text-decoration: none; font-weight: 800; padding: 13px 20px; border-radius: 12px; }
+  .principal { background: var(--lima); color: #0a2c1f; }
+  .secundario { background: #0e3b2a; color: #fff; }
+  .pronto { background: var(--panel); border-radius: 20px; padding: 24px; color: var(--tenue); }
+  .pronto strong { color: var(--texto); }
+  .nota { color: var(--tenue); font-size: 14px; margin-top: 24px; }
+  .nota a { color: var(--tenue); }
+</style>
+</head>
+<body>
+<main>
+  <div class="app"><img src="/img/one.png" alt="">One</div>
+  <h1>Probala antes <em>que nadie</em></h1>
+  <p class="bajada">Encontrá un partido de fútbol cerca o los jugadores que te faltan. Gratis, en Android.</p>
+  ${pasos}
+  <p class="nota">Por ahora solo para Android. Si tenías la beta de antes, desinstalala primero: tu cuenta y tus partidos quedan.<br>
+    <a href="/terminos">Términos</a> · <a href="/privacidad">Privacidad</a> · <a href="https://instagram.com/uchalabs">@uchalabs</a></p>
+</main>
+</body>
+</html>`;
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+}

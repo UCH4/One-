@@ -14,7 +14,7 @@ import { anotarDesdeLink } from './web.js';
 import { siguienteFijo, avisosDelFijo } from './fijo.js';
 import { valor, campos } from './valores.js';
 import { paginaLegal } from './legal.js';
-import { paginaEstudio, imagenEstudio } from './estudio.js';
+import { paginaEstudio, imagenEstudio, paginaProbar } from './estudio.js';
 import { esJpeg, revisarFoto, TAMANO_MAXIMO } from './fotos.js';
 
 export { valor, campos };
@@ -39,6 +39,7 @@ export default {
       const legal = paginaLegal(camino);
       if (legal) return legal;
       if (camino === '/') return paginaEstudio();
+      if (camino === '/probar') return paginaProbar(entorno);
       const imagen = imagenEstudio(camino);
       if (imagen) return imagen;
     }
