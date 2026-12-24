@@ -11,7 +11,7 @@ DESCARGA_ANDROID = "https://appdistribution.firebase.dev/i/ec6f16507beafc74"
 GRUPO_TESTERS = "https://groups.google.com/g/one-testers"
 # Huella (SHA-256) del certificado con que se firma la app de Android, para los App Links.
 # Es pública: está en cada APK. Cuando salga en Google Play, se suma la de Play separada por coma.
-HUELLAS_ANDROID = "8C:D4:64:82:2D:59:CB:B4:25:3B:D1:EE:D9:E1:8A:15:08:BF:0E:52:E4:7A:40:F3:B4:E4:6B:CF:38:3B:A8:23"
+HUELLAS_ANDROID = "8C:D4:64:82:2D:59:CB:B4:25:3B:D1:EE:D9:E1:8A:15:08:BF:0E:52:E4:7A:40:F3:B4:E4:6B:CF:38:3B:A8:23,43:34:59:17:18:6A:46:AC:37:9C:7C:13:79:19:D9:B8:19:72:B7:D3:22:7C:2C:88:2A:1B:52:E4:BD:E8:82:85,90:3D:DE:B3:3A:00:97:21:72:4C:46:FD:C8:35:10:83:F6:84:8E:52:DF:C8:CB:F5:8D:4B:B1:84:95:C7:69:DF,29:3F:32:4E:CE:4F:8C:1F:A8:D4:2D:E1:66:54:F3:D7:09:BE:6D:C9:D2:93:5B:AB:70:47:38:D9:01:8E:03:00"
 
 # IA de Cloudflare (plan gratis): revisa que las fotos de perfil sean apropiadas (src/fotos.js).
 [ai]
