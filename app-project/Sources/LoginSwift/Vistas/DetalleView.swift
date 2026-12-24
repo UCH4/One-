@@ -159,7 +159,7 @@ struct DetalleView: View {
             }
             Button("Volver", role: .cancel) { sacando = nil }
         } message: {
-            Text("Su lugar vuelve a quedar libre. Hasta \(Int(Partido.horasAviso)) horas antes podés hacerlo.")
+            Text("Su lugar vuelve a quedar libre. Hasta \(Int(Partido.horasSacar)) horas antes podés hacerlo.")
         }
         .confirmationDialog(
             tienda.esMio(partido) ? "¿Cancelar este partido?" : "¿Bajarte de este partido?",
@@ -184,8 +184,8 @@ struct DetalleView: View {
             // cancel solo cierra el cartel.
             Button("Volver", role: .cancel) { }
         } message: {
-            if !tienda.esMio(partido) && tienda.baja(partido) == .tarde {
-                Text("Faltan menos de \(Int(Partido.horasAviso)) horas: si te bajás, queda anotado como baja tarde y baja tu reputación.")
+            if !tienda.esMio(partido), case .conFalta(let tipo) = tienda.baja(partido) {
+                Text("Falta poco para el partido: si te bajás, tu reputación baja \(tipo.puntos * 3) puntos. Cuanto antes avises, menos descuenta.")
             } else if tienda.esMio(partido) && partido.fijo {
                 Text("Es un partido fijo: si cancelás solo esta semana, el de la que viene se arma igual.")
             }
@@ -247,7 +247,7 @@ struct DetalleView: View {
                                 Text(falto ? "No vino" : "Vino").fontWeight(.semibold).foregroundStyle(falto ? Tema.aviso : Tema.lima).frame(minHeight: 40)
                             }
                             .buttonStyle(.plain)
-                        } else if tienda.esMio(partido) && !partido.cancelado && partido.horasParaEmpezar() > Partido.horasAviso {
+                        } else if tienda.esMio(partido) && !partido.cancelado && partido.horasParaEmpezar() > Partido.horasSacar {
                             Button {
                                 sacando = persona
                             } label: {

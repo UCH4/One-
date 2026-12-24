@@ -140,21 +140,28 @@ const conBeto = (fecha) => ({ ...partido, fecha, aceptados: { beto: 'ala' } });
 const pedidoBeto = (id) => ({ partidoId: id, organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: 'ala', estado: 'aceptada' });
 await env.withSecurityRulesDisabled(async (x) => {
   const f = x.firestore();
-  for (const [id, horas] of [['h25', 2.5], ['h1', 1], ['h5', 5], ['pas', -1]]) {
+  for (const [id, horas] of [['h25', 2.5], ['h1', 1], ['h5', 5], ['h8', 8], ['h20', 20], ['h30', 30], ['pas', -1]]) {
     await setDoc(doc(f, `one_partidos/${id}`), conBeto(ahora + horas * 3600));
     await setDoc(doc(f, `one_solicitudes/${id}_beto`), pedidoBeto(id));
   }
 });
-const bajarse = (id, conFalta) => {
+// tipo: la falta que se anota al bajarse (null: ninguna). Cuesta más cuanto más cerca del partido.
+const bajarse = (id, tipo) => {
   const l = writeBatch(beto);
   l.delete(doc(beto, `one_solicitudes/${id}_beto`));
   l.update(doc(beto, `one_partidos/${id}`), { 'aceptados.beto': deleteField() });
-  if (conFalta) l.set(doc(beto, `one_faltas/${id}_beto`), { partidoId: id, jugadorId: 'beto', tipo: 'tarde', fecha: ahora });
+  if (tipo) l.set(doc(beto, `one_faltas/${id}_beto`), { partidoId: id, jugadorId: 'beto', tipo, fecha: ahora });
   return l.commit();
 };
-await t('bajarse a 2,5 h sin falta', no(bajarse('h25', false)));
-await t('bajarse a 1 h', no(bajarse('h1', true)));
-await t('bajarse a 2,5 h con falta', si(bajarse('h25', true)));
+await t('bajarse a 2,5 h sin falta', no(bajarse('h25', null)));
+await t('bajarse a 1 h', no(bajarse('h1', 'tarde')));
+await t('bajarse a 2,5 h con una falta más leve', no(bajarse('h25', 'aviso12')));
+await t('bajarse a 2,5 h con falta', si(bajarse('h25', 'tarde')));
+await t('bajarse a 8 h sin falta', no(bajarse('h8', null)));
+await t('bajarse a 8 h con poco aviso', si(bajarse('h8', 'aviso12')));
+await t('bajarse a 20 h sin falta', no(bajarse('h20', null)));
+await t('bajarse a 20 h con aviso', si(bajarse('h20', 'aviso24')));
+await t('bajarse a 30 h gratis', si(bajarse('h30', null)));
 const sacar = (id) => {
   const l = writeBatch(ana);
   l.update(doc(ana, `one_solicitudes/${id}_beto`), { estado: 'rechazada' });

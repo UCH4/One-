@@ -283,10 +283,15 @@ struct Partido: Identifiable, Codable, Hashable {
     /// "Intermedio" o "Tranqui · Femenino": el nivel y, si no es abierto, quiénes juegan.
     var etiqueta: String { tipo == .abierto ? nivel.nombre : "\(nivel.nombre) · \(tipo.nombre)" }
 
-    /// Desde cuántas horas antes ya no se puede bajar gratis ni sacar a nadie.
-    static let horasAviso: Double = 3.0
+    /// Bajarse cuesta más cuanto más cerca del partido (ver TipoFalta):
+    /// gratis hasta 24 h antes, "con aviso" hasta 12, "con poco aviso" hasta 4 y "tarde" hasta 2.
+    static let horasGratis: Double = 24.0
+    static let horasPocoAviso: Double = 12.0
+    static let horasAviso: Double = 4.0
     /// Desde cuántas horas antes ya no se puede bajar.
     static let horasCierre: Double = 2.0
+    /// Desde cuántas horas antes el organizador ya no puede sacar a nadie.
+    static let horasSacar: Double = 3.0
 
     /// Horas que faltan para que empiece (negativo si ya empezó).
     func horasParaEmpezar(_ ahora: Date = Date()) -> Double {

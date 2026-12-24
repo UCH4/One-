@@ -323,9 +323,9 @@ import Foundation
         let crack = Carta.calcular(e, puntosFaltas: 0)
         #expect(crack.media == 99)
         #expect(crack.nivel == NivelCarta.crack)
-        let faltador = Carta.calcular(e, puntosFaltas: 4)
+        let faltador = Carta.calcular(e, puntosFaltas: 12)
         #expect(faltador.media == 85)
-        #expect(faltador.rep == 51)
+        #expect(faltador.rep == 63)
         e.jugados = 10
         e.organizados = 1
         e.votosFigura = 0
@@ -408,9 +408,9 @@ import Foundation
         datos.partidos[i].fecha = Date().addingTimeInterval(2.5 * 3600.0)
         let t = Tienda(almacen: AlmacenEnMemoria(datos: datos))
         let partido = try #require(t.partido("p1"))
-        #expect(t.baja(partido) == Tienda.Baja.tarde)
+        #expect(t.baja(partido) == Tienda.Baja.conFalta(TipoFalta.tarde))
         #expect(t.baja(partido, ahora: Date().addingTimeInterval(3600.0)) == Tienda.Baja.cerrada)
-        #expect(t.baja(partido, ahora: Date().addingTimeInterval(-3600.0)) == Tienda.Baja.libre)
+        #expect(t.baja(partido, ahora: Date().addingTimeInterval(-22.0 * 3600.0)) == Tienda.Baja.libre)
         t.bajarme("p1")
         #expect(t.miSolicitud("p1") == nil)
         #expect(t.reputacion("yo")?.tarde == 1)
@@ -468,23 +468,24 @@ import Foundation
         #expect(!Clima.hayPronostico(Date().addingTimeInterval(30.0 * 86400.0)))
     }
 
-    @Test func losRecordatoriosAvisanAntesDelLimiteYUnaHoraAntes() throws {
+    @Test func losRecordatoriosAvisanAntesDeCadaCorteYUnaHoraAntes() throws {
         let ahora = Date()
         var datos = DatosDePrueba.crear()
         // p1: juego. p7: organizo. Los dos dentro de 6 horas.
         for id in ["p1", "p7"] {
             let i = try #require(datos.partidos.firstIndex(where: { $0.id == id }))
             datos.partidos[i].fecha = ahora.addingTimeInterval(6.0 * 3600.0)
+            datos.partidos[i].confirmados = [:]
         }
         let lista = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora)
         let deP1 = lista.filter { $0.id.hasPrefix("p1-") }
         let deP7 = lista.filter { $0.id.hasPrefix("p7-") }
-        // Jugador: el del límite (3 h 30 antes) y el de una hora antes.
-        #expect(deP1.count == 2)
-        #expect(abs(deP1[0].fecha.timeIntervalSince(ahora) - 2.5 * 3600.0) < 1.0)
+        // Jugador: el del corte de 4 h (4 h 15 antes, o sea en 1 h 45) y el de una hora antes.
+        #expect(deP1.map { $0.id } == ["p1-vas-4", "p1-hora"])
+        #expect(abs(deP1[0].fecha.timeIntervalSince(ahora) - 1.75 * 3600.0) < 1.0)
         // Organizador: solo el de una hora antes.
         #expect(deP7.count == 1)
-        // A 2 horas del partido ya no hay aviso de límite.
+        // A 2 horas del partido ya pasaron todos los cortes.
         let tarde = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora.addingTimeInterval(4.0 * 3600.0))
         #expect(tarde.filter { $0.id.hasPrefix("p1-") }.map { $0.id } == ["p1-hora"])
     }
@@ -578,14 +579,42 @@ import Foundation
         #expect(t.esSuplente(pedido))
     }
 
-    @Test func venisSePreguntaUnDiaAntes() throws {
+    @Test func vasSePreguntaEnLosTresCortesSiNoConfirmo() throws {
         let ahora = Date()
         var datos = DatosDePrueba.crear()
         let i = try #require(datos.partidos.firstIndex(where: { $0.id == "p1" }))
         datos.partidos[i].fecha = ahora.addingTimeInterval(30.0 * 3600.0)
-        #expect(Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora).contains(where: { $0.id == "p1-venis" }))
+        datos.partidos[i].confirmados = [:]
+        let ids = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora).map { $0.id }
+        #expect(ids.contains("p1-vas-24"))
+        #expect(ids.contains("p1-vas-12"))
+        #expect(ids.contains("p1-vas-4"))
+        // Si ya confirmó, solo queda el último aviso.
         datos.partidos[i].confirmados = ["yo": true]
-        #expect(!Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora).contains(where: { $0.id == "p1-venis" }))
+        let confirmado = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora).map { $0.id }
+        #expect(!confirmado.contains("p1-vas-24"))
+        #expect(confirmado.contains("p1-vas-4"))
+    }
+
+    @Test func bajarseCuestaMasCuantoMasCercaDelPartido() throws {
+        let t = tienda()
+        let ahora = Date()
+        let mio = try #require(t.datos.solicitudes.first(where: { $0.jugadorId == "yo" && $0.estado == EstadoSolicitud.aceptada }))
+        var partido = try #require(t.partido(mio.partidoId))
+        partido.fecha = ahora.addingTimeInterval(30.0 * 3600.0)
+        #expect(t.baja(partido, ahora: ahora) == Tienda.Baja.libre)
+        partido.fecha = ahora.addingTimeInterval(20.0 * 3600.0)
+        #expect(t.baja(partido, ahora: ahora) == Tienda.Baja.conFalta(TipoFalta.aviso24))
+        partido.fecha = ahora.addingTimeInterval(8.0 * 3600.0)
+        #expect(t.baja(partido, ahora: ahora) == Tienda.Baja.conFalta(TipoFalta.aviso12))
+        partido.fecha = ahora.addingTimeInterval(3.0 * 3600.0)
+        #expect(t.baja(partido, ahora: ahora) == Tienda.Baja.conFalta(TipoFalta.tarde))
+        partido.fecha = ahora.addingTimeInterval(1.0 * 3600.0)
+        #expect(t.baja(partido, ahora: ahora) == Tienda.Baja.cerrada)
+        // La reputación suma lo que pesa cada falta.
+        let faltas = [Falta(partidoId: "a", jugadorId: "yo", tipo: TipoFalta.aviso24, fecha: ahora), Falta(partidoId: "b", jugadorId: "yo", tipo: TipoFalta.noVino, fecha: ahora)]
+        #expect(Reputacion(faltas).puntos == 9)
+        #expect(Reputacion(faltas).titulo == "Falla seguido")
     }
 
     @Test func novedadesSoloLasQueNoVio() {

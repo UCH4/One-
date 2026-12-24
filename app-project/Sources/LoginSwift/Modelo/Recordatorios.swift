@@ -17,8 +17,19 @@ enum Recordatorios {
     /// El sistema de iPhone guarda hasta 64; con 30 alcanza y sobra.
     static let maximo = 30
 
+    /// Qué cuesta bajarse antes y después de cada corte, para que nadie se entere tarde.
+    static func textoVas(corte: Double, direccion: String) -> String {
+        if corte == Partido.horasGratis {
+            return "\(direccion). Confirmá tu lugar. Si no podés, bajate ahora gratis: en 15 minutos bajarse descuenta 3 de reputación."
+        }
+        if corte == Partido.horasPocoAviso {
+            return "\(direccion). Confirmá tu lugar. Si no podés, bajate ahora (−3): en 15 minutos pasa a descontar 6."
+        }
+        return "\(direccion). Último aviso: bajarte ahora descuenta 6; en 15 minutos, 12. Y si no vas, 24."
+    }
+
     /// Para cada partido donde juego u organizo:
-    /// - un poco antes del límite de 3 horas, para bajarse sin que cuente como baja tarde (solo jugadores);
+    /// - "¿Vas?" antes de cada corte de 24, 12 y 4 horas (solo jugadores);
     /// - una hora antes de empezar.
     static func para(_ partidos: [Partido], yo: String, ahora: Date = Date()) -> [Recordatorio] {
         var lista: [Recordatorio] = []
@@ -26,27 +37,19 @@ enum Recordatorios {
             let organizo = partido.organizadorId == yo
             guard organizo || partido.aceptados[yo] != nil else { continue }
             let hora = Fechas.hora(partido.fecha)
-            // "¿Venís?": un día antes, a quien todavía no confirmó.
-            if !organizo && partido.confirmados[yo] != true {
-                let unDia = partido.fecha.addingTimeInterval(-24.0 * 3600.0)
-                if unDia > ahora {
-                    lista.append(Recordatorio(
-                        id: partido.id + "-venis",
-                        titulo: "¿Venís mañana a las \(hora)?",
-                        texto: "\(partido.direccion). Entrá y confirmá tu lugar, así el organizador sabe con quién cuenta.",
-                        fecha: unDia
-                    ))
-                }
-            }
+            // "¿Vas?": 15 minutos antes de cada corte (24, 12 y 4 h), cuando bajarse empieza a costar más.
+            // Los dos primeros solo a quien no confirmó; el último, a todos los jugadores.
             if !organizo {
-                let limite = partido.fecha.addingTimeInterval(-Partido.horasAviso * 3600.0)
-                let aviso = limite.addingTimeInterval(-30.0 * 60.0)
-                if aviso > ahora {
+                let cortes: [Double] = [Partido.horasGratis, Partido.horasPocoAviso, Partido.horasAviso]
+                for corte in cortes {
+                    let cuando = partido.fecha.addingTimeInterval(-corte * 3600.0 - 15.0 * 60.0)
+                    guard cuando > ahora else { continue }
+                    if corte > Partido.horasAviso && partido.confirmados[yo] == true { continue }
                     lista.append(Recordatorio(
-                        id: partido.id + "-limite",
-                        titulo: "Hoy jugás a las \(hora)",
-                        texto: "\(partido.direccion). Si no podés ir, bajate antes de las \(Fechas.hora(limite)): después cuenta como baja tarde.",
-                        fecha: aviso
+                        id: partido.id + "-vas-\(Int(corte))",
+                        titulo: corte == Partido.horasGratis ? "¿Vas mañana a las \(hora)?" : "¿Seguís yendo a las \(hora)?",
+                        texto: Recordatorios.textoVas(corte: corte, direccion: partido.direccion),
+                        fecha: cuando
                     ))
                 }
             }

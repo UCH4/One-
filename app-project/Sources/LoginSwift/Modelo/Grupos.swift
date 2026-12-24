@@ -177,10 +177,10 @@ struct Carta: Hashable {
         if puntosFaltas == 0 {
             if e.jugados > 0 { media += 2 }
         } else {
-            media -= min(15, puntosFaltas * 3)
+            media -= min(15, puntosFaltas)
         }
         media = max(40, min(99, media))
         let nivel: NivelCarta = media >= 80 ? NivelCarta.crack : (media >= 62 ? NivelCarta.titular : NivelCarta.debut)
-        return Carta(media: media, nivel: nivel, rep: max(0, 99 - puntosFaltas * 12))
+        return Carta(media: media, nivel: nivel, rep: max(0, 99 - puntosFaltas * 3))
     }
 }

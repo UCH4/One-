@@ -223,10 +223,24 @@ struct Invitacion: Identifiable, Hashable {
 
 /// Por qué se anota una falta.
 enum TipoFalta: String, Hashable {
-    // Se bajó entre 3 y 2 horas antes.
+    // Se bajó entre 24 y 12 horas antes.
+    case aviso24
+    // Se bajó entre 12 y 4 horas antes.
+    case aviso12
+    // Se bajó entre 4 y 2 horas antes.
     case tarde
     // El organizador marcó que no fue.
     case noVino
+
+    /// Cuánto pesa en la reputación. REP baja 3 por punto: −3, −6, −12 y −24.
+    var puntos: Int {
+        switch self {
+        case .aviso24: return 1
+        case .aviso12: return 2
+        case .tarde: return 4
+        case .noVino: return 8
+        }
+    }
 }
 
 /// Una falta de un jugador en un partido. Una sola por par: el id es partido_jugador.
@@ -241,26 +255,29 @@ struct Falta: Identifiable, Hashable {
 
 /// Lo que ven los organizadores antes de aceptar a alguien.
 struct Reputacion: Hashable {
+    var conAviso: Int = 0
     var tarde: Int = 0
     var noVino: Int = 0
+    /// Suma de lo que pesa cada falta (TipoFalta.puntos).
+    var puntos: Int = 0
 
     init(_ faltas: [Falta]) {
+        conAviso = faltas.filter { $0.tipo == .aviso24 || $0.tipo == .aviso12 }.count
         tarde = faltas.filter { $0.tipo == .tarde }.count
         noVino = faltas.filter { $0.tipo == .noVino }.count
+        puntos = faltas.reduce(0) { $0 + $1.tipo.puntos }
     }
-
-    /// Un "no fue" pesa el doble que una baja tarde.
-    var puntos: Int { tarde + 2 * noVino }
 
     var titulo: String {
         if puntos == 0 { return "Siempre cumple" }
-        if puntos <= 2 { return "Cumple casi siempre" }
+        if puntos <= 4 { return "Cumple casi siempre" }
         return "Falla seguido"
     }
 
     var detalle: String {
         if puntos == 0 { return "Nunca se bajó tarde ni faltó." }
         var partes: [String] = []
+        if conAviso > 0 { partes.append(conAviso == 1 ? "1 baja con poco aviso" : "\(conAviso) bajas con poco aviso") }
         if tarde > 0 { partes.append(tarde == 1 ? "1 baja tarde" : "\(tarde) bajas tarde") }
         if noVino > 0 { partes.append(noVino == 1 ? "1 vez no fue" : "\(noVino) veces no fue") }
         return partes.joined(separator: " · ")

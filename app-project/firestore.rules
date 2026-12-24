@@ -44,13 +44,17 @@ service cloud.firestore {
       return (partido.fecha - request.time.toMillis() / 1000) / 3600;
     }
 
-    // Puedo bajarme de un partido en el que estoy aceptado: con más de 3 horas, libre;
-    // entre 3 y 2, solo anotando la baja tarde en la misma operación; con menos, no.
+    // Puedo bajarme de un partido en el que estoy aceptado: con más de 24 horas, libre;
+    // entre 24 y 2, solo anotando en la misma operación la falta que toca (cuesta más cuanto más cerca):
+    // 'aviso24' (24 a 12 h), 'aviso12' (12 a 4 h) o 'tarde' (4 a 2 h). Con menos de 2, no.
     // Si el partido se canceló, siempre.
+    function faltaQueToca(partido) {
+      return horasPara(partido) > 12 ? 'aviso24' : (horasPara(partido) > 4 ? 'aviso12' : 'tarde');
+    }
     function puedoBajarme(partidoId, partido) {
       let falta = /databases/$(database)/documents/one_faltas/$(partidoId + '_' + currentUID());
-      return sinPerfil() || partido.cancelado == true || horasPara(partido) > 3
-        || (horasPara(partido) > 2 && existsAfter(falta) && getAfter(falta).data.tipo == 'tarde');
+      return sinPerfil() || partido.cancelado == true || horasPara(partido) > 24
+        || (horasPara(partido) > 2 && existsAfter(falta) && getAfter(falta).data.tipo == faltaQueToca(partido));
     }
 
     // true si quien organiza bloqueó a quien hace el pedido.
@@ -296,7 +300,7 @@ service cloud.firestore {
 
     // ==========================================================
     // ONE: faltas, de donde sale la reputación. El id es partido_jugador.
-    // "tarde" la anota el propio jugador al bajarse entre 3 y 2 horas antes;
+    // "aviso24", "aviso12" y "tarde" las anota el propio jugador al bajarse con poco aviso (ver puedoBajarme);
     // "noVino" la marca el organizador después del partido.
     // ==========================================================
     match /one_faltas/{faltaId} {
@@ -308,7 +312,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['partidoId', 'jugadorId', 'tipo', 'fecha'])
         && faltaId == request.resource.data.partidoId + '_' + request.resource.data.jugadorId
         && request.resource.data.fecha is number
-        && ((request.resource.data.tipo == 'tarde' && request.resource.data.jugadorId == currentUID())
+        && ((request.resource.data.tipo in ['aviso24', 'aviso12', 'tarde'] && request.resource.data.jugadorId == currentUID())
             || (request.resource.data.tipo == 'noVino'
                 && partidoDe(request.resource.data.partidoId).organizadorId == currentUID()
                 && request.resource.data.jugadorId in partidoDe(request.resource.data.partidoId).aceptados

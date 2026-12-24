@@ -705,14 +705,21 @@ import Observation
 
     // Retira el pedido o se baja del partido.
     /// Cómo me puedo bajar de un partido ahora.
-    enum Baja { case libre, tarde, cerrada }
+    /// libre: gratis. conFalta: se puede, anotando esa falta. cerrada: ya no.
+    enum Baja: Hashable {
+        case libre
+        case conFalta(TipoFalta)
+        case cerrada
+    }
 
     func baja(_ partido: Partido, ahora: Date = Date()) -> Baja {
         // Un pedido que no aceptaron todavía se retira cuando sea.
         if partido.cancelado || miSolicitud(partido.id)?.estado != .aceptada { return .libre }
         let horas = partido.horasParaEmpezar(ahora)
-        if horas > Partido.horasAviso { return .libre }
-        return horas > Partido.horasCierre ? .tarde : .cerrada
+        if horas > Partido.horasGratis { return .libre }
+        if horas > Partido.horasPocoAviso { return .conFalta(TipoFalta.aviso24) }
+        if horas > Partido.horasAviso { return .conFalta(TipoFalta.aviso12) }
+        return horas > Partido.horasCierre ? .conFalta(TipoFalta.tarde) : .cerrada
     }
 
     func bajarme(_ partidoId: String) {
@@ -729,9 +736,9 @@ import Observation
         if let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }) {
             datos.partidos[indice].aceptados[perfil.id] = nil
         }
-        if modo == .tarde {
-            // La baja tarde queda anotada y baja la reputación.
-            let falta = Falta(partidoId: partidoId, jugadorId: perfil.id, tipo: .tarde, fecha: Date())
+        if case .conFalta(let tipo) = modo {
+            // La baja con poco aviso queda anotada y baja la reputación, más cuanto más cerca del partido.
+            let falta = Falta(partidoId: partidoId, jugadorId: perfil.id, tipo: tipo, fecha: Date())
             if nube == nil { faltasLocales.append(falta) }
             guardar(.bajaTarde(solicitud, falta))
         } else {
@@ -1119,8 +1126,8 @@ import Observation
     /// Saco a un aceptado. Solo con más de 3 horas de anticipación.
     func sacar(_ partidoId: String, jugadorId: String) {
         guard puedeCambiar(), let partido = partido(partidoId), esMio(partido), partido.aceptados[jugadorId] != nil else { return }
-        guard partido.horasParaEmpezar() > Partido.horasAviso else {
-            aviso = "Falta menos de \(Int(Partido.horasAviso)) horas: ya no podés sacar a nadie. Si no viene, marcalo después del partido."
+        guard partido.horasParaEmpezar() > Partido.horasSacar else {
+            aviso = "Falta menos de \(Int(Partido.horasSacar)) horas: ya no podés sacar a nadie. Si no viene, marcalo después del partido."
             return
         }
         guard let indice = datos.solicitudes.firstIndex(where: { $0.partidoId == partidoId && $0.jugadorId == jugadorId && $0.estado == .aceptada }) else { return }
