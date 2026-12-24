@@ -481,7 +481,7 @@ enum Cambio {
     }
 
     /// Lee una vez los partidos ya jugados y los perfiles, para armar el ranking.
-    func traerRanking() async throws -> [Puntaje] {
+    func traerRanking() async throws -> DatosRanking {
         let ahora: Double = Date().timeIntervalSince1970
         // La temporada: los últimos 90 días. Así la lectura no crece para siempre.
         let inicio: Double = ahora - Ranking.diasTemporada * 86400.0
@@ -501,7 +501,7 @@ enum Cambio {
         }
         let marcadas = try await faltas.whereField("tipo", isEqualTo: TipoFalta.noVino.rawValue).whereField("fecha", isGreaterThan: inicio).getDocuments()
         let noVinieron: Set<String> = Set(marcadas.documents.compactMap { Fichas.falta($0.data())?.id })
-        return Ranking.calcular(partidos: lista, perfiles: fichas, noVinieron: noVinieron)
+        return DatosRanking(partidos: lista, fichas: fichas, noVinieron: noVinieron)
     }
 
     /// Las faltas de alguien, para su reputación.

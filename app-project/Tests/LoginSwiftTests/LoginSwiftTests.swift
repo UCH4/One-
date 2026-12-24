@@ -311,6 +311,26 @@ import Foundation
         #expect(Fichas.patrocinio("x", ["nombre": "X", "latitud": 1.0, "longitud": 1.0, "hasta": 9999999999.0, "enlace": "https://wa.me/54911"])?.alcanceKm == 10.0)
     }
 
+    @Test func elEquipoDeLaSemanaSonLosQueMasJugaronEnElBarrio() throws {
+        let ahora = Date()
+        var partidos = Array(DatosDePrueba.crear().partidos.filter { !$0.privado && $0.grupoId.isEmpty }.prefix(3))
+        try #require(partidos.count == 3)
+        for i in 0..<3 {
+            partidos[i].cancelado = false
+            partidos[i].organizadorId = "org"
+            partidos[i].aceptados = ["ana": "arquero"]
+            partidos[i].fecha = ahora.addingTimeInterval(-Double(i + 1) * 86400.0)
+        }
+        // Uno de hace 10 días no cuenta para la semana.
+        partidos[2].fecha = ahora.addingTimeInterval(-10.0 * 86400.0)
+        partidos[1].aceptados["beto"] = "pivot"
+        let gente = [FichaRanking(id: "ana", nombre: "Ana", zona: "Palermo"), FichaRanking(id: "beto", nombre: "Beto", zona: "Palermo"), FichaRanking(id: "org", nombre: "Org", zona: "Burzaco")]
+        let equipo = Ranking.semana(partidos: partidos, perfiles: gente, noVinieron: Set<String>(), municipio: Ranking.municipio("Palermo"), ahora: ahora)
+        #expect(equipo.map { $0.id } == ["ana", "beto"])
+        #expect(equipo.first?.partidos == 2)
+        #expect(equipo.first?.posicion == Posicion.arquero)
+    }
+
     @Test func elDirectorioJuntaCanchasYPonePrimeroLasPatrocinadas() throws {
         let ahora = Date()
         var partidos = Array(DatosDePrueba.crear().partidos.filter { !$0.privado && $0.grupoId.isEmpty && !$0.cancelado }.prefix(3))

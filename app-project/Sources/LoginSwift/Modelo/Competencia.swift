@@ -161,6 +161,13 @@ struct Puntaje: Identifiable, Hashable {
 }
 
 /// Datos mínimos de un perfil para el ranking.
+/// Lo que se trae para el ranking: los partidos de la temporada, quiénes jugaron y quiénes faltaron.
+struct DatosRanking {
+    var partidos: [Partido]
+    var fichas: [FichaRanking]
+    var noVinieron: Set<String>
+}
+
 struct FichaRanking: Hashable {
     var id: String
     var nombre: String
@@ -200,6 +207,14 @@ enum Ranking {
             resultado.append(Puntaje(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona, municipio: municipio(perfil.zona), partidos: total, posicion: mejor))
         }
         return resultado.sorted { a, b in a.partidos != b.partidos ? a.partidos > b.partidos : a.nombre < b.nombre }
+    }
+
+    /// Equipo de la semana del barrio: los 5 que más jugaron en los últimos 7 días, en ese municipio.
+    static func semana(partidos: [Partido], perfiles: [FichaRanking], noVinieron: Set<String>, municipio: String, ahora: Date = Date()) -> [Puntaje] {
+        let desde = ahora.addingTimeInterval(-7.0 * 86400.0)
+        let deLaSemana = partidos.filter { $0.fecha > desde && !$0.privado && $0.grupoId.isEmpty }
+        let lista = calcular(partidos: deLaSemana, perfiles: perfiles, noVinieron: noVinieron, ahora: ahora)
+        return Array(lista.filter { $0.municipio == municipio }.prefix(5))
     }
 
     /// "Burzaco" -> "Almirante Brown". Si no la conoce, devuelve la zona tal cual.

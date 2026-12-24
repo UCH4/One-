@@ -70,6 +70,8 @@ import Observation
     private(set) var inscriptosPorTorneo: [String: [Inscripto]] = [:]
     // Ranking de partidos jugados. Se carga al abrirlo.
     private(set) var ranking: [Puntaje] = []
+    /// Equipo de la semana de mi municipio (sale de los mismos datos que el ranking).
+    private(set) var equipoSemana: [Puntaje] = []
     private(set) var cargandoRanking: Bool = false
     /// Gente sin la app que se anotó por el link en mis partidos.
     private(set) var anotadosWeb: [AnotadoWeb] = []
@@ -932,14 +934,18 @@ import Observation
         cargandoRanking = true
         if let nube {
             do {
-                ranking = try await nube.traerRanking()
+                let traidos = try await nube.traerRanking()
+                ranking = Ranking.calcular(partidos: traidos.partidos, perfiles: traidos.fichas, noVinieron: traidos.noVinieron)
+                equipoSemana = Ranking.semana(partidos: traidos.partidos, perfiles: traidos.fichas, noVinieron: traidos.noVinieron, municipio: Ranking.municipio(perfil.zona))
             } catch {
                 logger.error("No se pudo cargar el ranking: \(error)")
                 aviso = "No se pudo cargar el ranking. Revisá tu conexión."
             }
         } else {
             let gente = [FichaRanking(id: perfil.id, nombre: perfil.nombre, zona: perfil.zona)] + datos.jugadores.map { FichaRanking(id: $0.id, nombre: $0.nombre, zona: $0.zona) }
-            ranking = Ranking.calcular(partidos: datos.partidos, perfiles: gente, noVinieron: Set(faltasLocales.filter { $0.tipo == .noVino }.map { $0.id }))
+            let faltaron = Set(faltasLocales.filter { $0.tipo == .noVino }.map { $0.id })
+            ranking = Ranking.calcular(partidos: datos.partidos, perfiles: gente, noVinieron: faltaron)
+            equipoSemana = Ranking.semana(partidos: datos.partidos, perfiles: gente, noVinieron: faltaron, municipio: Ranking.municipio(perfil.zona))
         }
         cargandoRanking = false
     }
