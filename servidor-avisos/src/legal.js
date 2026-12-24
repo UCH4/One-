@@ -2,7 +2,7 @@
 // Al cambiar algo importante, actualizar la fecha.
 
 const ACTUALIZADO = '24 de diciembre de 2026';
-const CONTACTO = '<a href="https://instagram.com/uchalabs">@uchalabs en Instagram</a>';
+const CONTACTO = '<a href="mailto:uchalabs@gmail.com">uchalabs@gmail.com</a> o a <a href="https://instagram.com/uchalabs">@uchalabs en Instagram</a>';
 
 const TERMINOS = `
 <h1>Términos y <span class="lima">condiciones</span></h1>
@@ -34,7 +34,7 @@ const TERMINOS = `
 <p>La app puede cambiar, tener errores o dejar de funcionar. Si cambiamos estos términos, lo avisamos en la app. Se rigen por las leyes de la República Argentina.</p>
 
 <h2>Contacto</h2>
-<p>${CONTACTO}, o desde la app en Avisos → Ideas.</p>
+<p>Escribinos a ${CONTACTO}, o desde la app en Avisos → Ideas.</p>
 <p><a href="/privacidad">Política de privacidad</a> · <a href="/borrar-cuenta">Borrar tu cuenta</a></p>
 `;
 
@@ -75,12 +75,15 @@ const PRIVACIDAD = `
 
 const BORRAR = `
 <h1>Borrar tu <span class="lima">cuenta</span></h1>
+<p>Cómo borrar tu cuenta de <strong>One</strong>, la app de Ucha Labs, y qué pasa con tus datos.</p>
 <h2>Desde la app</h2>
 <p>Abrí One, andá a <strong>Perfil → Configurar → Borrar mi cuenta</strong> y confirmá. Se borra en el momento.</p>
 <h2>Sin la app</h2>
 <p>Escribinos a ${CONTACTO} con el mail de tu cuenta y la borramos en menos de 7 días.</p>
 <h2>Qué se borra</h2>
 <p>Tu perfil, tu foto, tus pedidos, amigos, mensajes, faltas y avisos. Los partidos que organizaste quedan cancelados y sin tu nombre.</p>
+<h2>Qué se conserva y por cuánto</h2>
+<p>Los resultados y goles de los partidos ya jugados quedan para los demás, pero sin tu nombre. Los registros de fallas de la app (Crashlytics) y las estadísticas de uso (Analytics) no llevan tu nombre ni tu mail: Google borra los de fallas a los 90 días y las estadísticas con el tiempo, hasta 14 meses como máximo. No guardamos otras copias de tu cuenta.</p>
 <p><a href="/privacidad">Política de privacidad</a> · <a href="/terminos">Términos</a></p>
 `;
 
