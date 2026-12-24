@@ -20,27 +20,37 @@ internal class Actualizador(private val actividad: Activity) {
         if (firebase.isTesterSignedIn) buscar(manual) else pedirCuenta()
     }
 
-    /// Revisa si pasaron 6 horas desde la última vez, para no preguntar cada vez que se vuelve a la app.
+    /// Revisa si pasaron 30 minutos desde la última vez, para no preguntar cada vez que se vuelve a la app.
+    /// Si la persona dijo "Ahora no" a una versión nueva, espera 6 horas para volver a ofrecerla.
     fun revisarSiToca() {
         if (!BuildConfig.ES_BETA) return
-        val preferencias = actividad.getSharedPreferences("one_actualizador", Activity.MODE_PRIVATE)
         val ahora = System.currentTimeMillis()
-        if (ahora - preferencias.getLong("ultima", 0L) < 6 * 3600 * 1000L) return
-        preferencias.edit().putLong("ultima", ahora).apply()
+        val espera = if (preferencias.getLong("rechazada", 0L) > preferencias.getLong("ultima", 0L)) 6 * 3600 * 1000L else 30 * 60 * 1000L
+        if (ahora - maxOf(preferencias.getLong("ultima", 0L), preferencias.getLong("rechazada", 0L)) < espera) return
         revisar()
     }
+
+    private val preferencias by lazy { actividad.getSharedPreferences("one_actualizador", Activity.MODE_PRIVATE) }
+
+    // Se anota solo cuando la revisión anduvo: si falló (sin internet), se reintenta la próxima vez que se abre.
+    private fun anotarRevision() = preferencias.edit().putLong("ultima", System.currentTimeMillis()).apply()
 
     private fun pedirCuenta() = preguntar(
         titulo = "Avisos de versión nueva",
         texto = "Entrá con la cuenta de Google en la que te invitaron y te avisamos cuando haya una versión nueva.",
-        boton = "Entrar"
+        boton = "Entrar",
+        rechazar = { rechazo() }
     ) {
-        firebase.signInTester().addOnSuccessListener { buscar() }.addOnFailureListener { anotar(it) }
+        firebase.signInTester().addOnSuccessListener { buscar() }.addOnFailureListener { anotar(it); rechazo() }
     }
+
+    // Dijo "Ahora no" (o no entró): se vuelve a ofrecer en 6 horas.
+    private fun rechazo() = preferencias.edit().putLong("rechazada", System.currentTimeMillis()).apply()
 
     private fun buscar(manual: Boolean = false) {
         firebase.checkForNewRelease()
             .addOnSuccessListener { nueva ->
+                anotarRevision()
                 if (nueva != null) ofrecer(nueva)
                 else if (manual && !cerrada()) AlertDialog.Builder(actividad).setTitle("Estás al día").setMessage("Tenés la última versión de One.").setPositiveButton("Listo", null).show()
             }
@@ -55,7 +65,8 @@ internal class Actualizador(private val actividad: Activity) {
         preguntar(
             titulo = "Hay una versión nueva",
             texto = if (notas.isEmpty()) "¿Querés actualizar One ahora?" else notas,
-            boton = "Actualizar"
+            boton = "Actualizar",
+            rechazar = { rechazo() }
         ) { instalar() }
     }
 
@@ -120,13 +131,13 @@ internal class Actualizador(private val actividad: Activity) {
         const val DESCARGA = "https://appdistribution.firebase.dev/i/ec6f16507beafc74"
     }
 
-    private fun preguntar(titulo: String, texto: String, boton: String, aceptar: () -> Unit) {
+    private fun preguntar(titulo: String, texto: String, boton: String, rechazar: () -> Unit = {}, aceptar: () -> Unit) {
         if (cerrada()) return
         AlertDialog.Builder(actividad)
             .setTitle(titulo)
             .setMessage(texto)
             .setPositiveButton(boton) { _, _ -> aceptar() }
-            .setNegativeButton("Ahora no", null)
+            .setNegativeButton("Ahora no") { _, _ -> rechazar() }
             .show()
     }
 
