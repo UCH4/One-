@@ -28,6 +28,8 @@ import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
 import kotlin.math.cos
 import kotlin.math.ln
 
@@ -160,6 +162,9 @@ internal fun MapaOSM(
                         )
                         vista.puntoDe[marcador.id] = punto.id
                     }
+                    // Si dos se pisan, MapLibre pone arriba el de más abajo en la pantalla.
+                    // Así respeta el orden en que se agregaron: el elegido va último y queda arriba.
+                    m.style?.getLayer("org.maplibre.annotations.points")?.setProperties(PropertyFactory.symbolZOrder(Property.SYMBOL_Z_ORDER_SOURCE))
                 }
             }
             // Si el mapa todavía carga, lo dibuja apenas esté.

@@ -24,8 +24,9 @@ numerar "$nueva"
 trap 'numerar "$actual"; echo "No se publicó. La versión sigue en $actual."' ERR INT TERM
 
 echo "Compilando la versión $nueva..."
-gradle -q -p Android assembleDebug -Pbeta
-firebase appdistribution:distribute .build/Android/app/outputs/apk/debug/app-debug.apk \
+# "beta": optimizada como la de Play (más fluida y la mitad de pesada), firmada con la llave de siempre.
+gradle -q -p Android assembleBeta -Pbeta
+firebase appdistribution:distribute .build/Android/app/outputs/apk/beta/app-beta.apk \
   --project "$proyecto" --app "$app" --groups amigos,testing --release-notes "$notas"
 
 trap - ERR INT TERM

@@ -111,5 +111,12 @@ android {
             isDebuggable = false // can be set to true for debugging release build, but needs to be false when uploading to store
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // La beta para testers: optimizada como la de Play (mucho más fluida que la de desarrollo),
+        // pero firmada con la misma llave que las betas anteriores, así se actualiza encima sin desinstalar.
+        create("beta") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
 }
