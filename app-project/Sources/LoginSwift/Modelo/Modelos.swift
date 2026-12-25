@@ -272,7 +272,7 @@ struct Partido: Identifiable, Codable, Hashable {
     /// Gratis: nadie paga nada. Distinto de precio 0, que es "no dice".
     var gratis: Bool = false
     /// Lo que se paga, corto: "$3000 c/u", "Gratis" o "" si no dice.
-    var textoPago: String { gratis ? "Gratis" : (precio > 0 ? "$\(precio) c/u" : "") }
+    var textoPago: String { pagoJugador > 0 ? "Te pagan $\(pagoJugador)" : (gratis ? "Gratis" : (precio > 0 ? "$\(precio) c/u" : "")) }
     /// Si alguien se baja, el primero de la lista de espera entra solo (lo hace el servidor de avisos).
     var esperaAutomatica: Bool = false
     /// Partido fijo: cuando termina, el servidor de avisos arma solo el de la semana siguiente,
@@ -281,6 +281,9 @@ struct Partido: Identifiable, Codable, Hashable {
     /// Cuándo quien organiza pidió ayuda a los jugadores de la zona (segundos desde 1970; 0 si todavía no).
     /// Lo anota el servidor de avisos: la app solo lo lee.
     var urgente: Double = 0
+    /// Reemplazo pago: lo que quien organiza le paga a cada jugador que venga a completar (0 es que no paga).
+    /// One no toca la plata: se arreglan entre ellos, por alias, después del partido.
+    var pagoJugador: Int = 0
 
     var esVs: Bool { !vsId.isEmpty }
 

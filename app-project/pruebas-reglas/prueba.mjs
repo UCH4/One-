@@ -358,6 +358,13 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('editar: pasa a gratis', si(updateDoc(doc(ana, 'one_partidos/gratis1'), { gratis: true, precio: 0 })));
   await t('otro no lo hace gratis', no(updateDoc(doc(beto, 'one_partidos/connivel'), { gratis: true })));
 
+  // Reemplazo pago: un entero positivo, solo quien organiza.
+  await t('ofrecer pago al reemplazo', si(updateDoc(doc(ana, 'one_partidos/gratis1'), { pagoJugador: 3000 })));
+  await t('pago al reemplazo en 0 no se guarda', no(updateDoc(doc(ana, 'one_partidos/gratis1'), { pagoJugador: 0 })));
+  await t('pago al reemplazo con texto', no(updateDoc(doc(ana, 'one_partidos/gratis1'), { pagoJugador: '3000' })));
+  await t('sacar el pago al reemplazo', si(updateDoc(doc(ana, 'one_partidos/gratis1'), { pagoJugador: deleteField() })));
+  await t('otro no ofrece pago', no(updateDoc(doc(beto, 'one_partidos/connivel'), { pagoJugador: 3000 })));
+
   // Problemas reportados desde Configurar.
   const problema = { autorId: 'beto', texto: 'No carga el mapa', version: 19, plataforma: 'android', sistema: 'Android 14', fecha: ahora };
   await t('reportar un problema', si(setDoc(doc(beto, 'one_problemas/p1'), problema)));

@@ -70,6 +70,7 @@ struct DetalleView: View {
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                     if partido.gratis { dato("Precio", "Gratis, nadie paga") }
                     if partido.precio > 0 { dato("Precio", "$\(partido.precio) cada uno") }
+                    if partido.pagoJugador > 0 { dato("Te pagan", "$\(partido.pagoJugador) a cada reemplazo") }
                 }
                 // Pronóstico para la hora del partido.
                 if let clima = tienda.climas[partido.id] {

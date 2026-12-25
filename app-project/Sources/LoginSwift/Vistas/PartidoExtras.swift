@@ -479,6 +479,8 @@ struct UrgenteView: View {
     let partido: Partido
     @Environment(Tienda.self) var tienda
     @State private var confirmar: Bool = false
+    /// Reemplazo pago: cuánto le paga a cada uno que venga ("" si no paga).
+    @State private var pago: String = ""
 
     var body: some View {
         if tienda.puedeAvisarUrgente(partido) {
@@ -491,12 +493,26 @@ struct UrgenteView: View {
                     Text("Les llegó a los jugadores cerca de la cancha que tienen prendido el aviso. Se puede una vez por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
+                    if partido.pagoJugador > 0 {
+                        Text("Ofreciste $\(partido.pagoJugador) a cada reemplazo. Pagale por alias después del partido.")
+                            .font(.footnote)
+                            .foregroundStyle(Tema.lima)
+                    }
                 } else {
                     Text("¿Te falta gente?").font(.headline)
                     Text("Avisales a los jugadores que están cerca de la cancha. Les llega a los que lo activaron, una sola vez por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
-                    BotonSecundario(texto: "Avisar a los de la zona", fondo: Tema.fondo) { confirmar = true }
+                    // Reemplazo pago: para urgencias, le paga a cada uno que venga a completar.
+                    Text("¿Le pagás al que venga? (opcional)").font(.subheadline).fontWeight(.semibold)
+                    TextField("Monto por jugador, ej. 3000", text: $pago)
+                        .padding(10)
+                        .background(Tema.fondo)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    Text("Se arreglan entre ustedes: le pagás por alias después del partido. One no cobra ni maneja la plata.")
+                        .font(.caption)
+                        .foregroundStyle(Tema.tenue)
+                    BotonSecundario(texto: montoPago > 0 ? "Avisar y ofrecer $\(montoPago)" : "Avisar a los de la zona", fondo: Tema.fondo) { confirmar = true }
                 }
             }
             .padding(14)
@@ -504,12 +520,23 @@ struct UrgenteView: View {
             .background(Tema.panel)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .confirmationDialog("¿Avisar a los de la zona?", isPresented: $confirmar, titleVisibility: .visible) {
-                Button("Avisar ahora") { tienda.avisarUrgente(partido.id) }
+                Button("Avisar ahora") {
+                    if montoPago > 0 { tienda.ofrecerPago(partido.id, monto: montoPago) }
+                    tienda.avisarUrgente(partido.id)
+                }
                 Button("Volver", role: .cancel) { }
             } message: {
-                Text("Les llega qué puesto falta, el día y la cancha. Se puede una sola vez por partido.")
+                Text(montoPago > 0
+                    ? "Les llega que pagás $\(montoPago) por jugar, el puesto, el día y la cancha. Si viene alguien, le pagás vos. Se puede una sola vez por partido."
+                    : "Les llega qué puesto falta, el día y la cancha. Se puede una sola vez por partido.")
             }
         }
+    }
+
+    /// El monto escrito, solo números, hasta $1.000.000.
+    var montoPago: Int {
+        let numeros = pago.filter { $0 >= "0" && $0 <= "9" }
+        return min(1_000_000, Int(String(numeros.prefix(7))) ?? 0)
     }
 }
 

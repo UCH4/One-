@@ -393,7 +393,7 @@ service cloud.firestore {
       // El organizador corrige fecha, cancha, cupos, precio o nota. Los puestos de los aceptados no se pueden sacar.
       function edito() {
         let d = request.resource.data;
-        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota', 'nivel', 'tipo', 'alias', 'gratis', 'esperaAutomatica', 'fijo'])
+        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota', 'nivel', 'tipo', 'alias', 'gratis', 'pagoJugador', 'esperaAutomatica', 'fijo'])
           && textoEntre(d.direccion, 1, 100)
           && d.fecha is number
           && d.fecha > request.time.toMillis() / 1000 - 300
@@ -474,6 +474,8 @@ service cloud.firestore {
           && textoEntre(d.get('alias', ''), 0, 60)
           // Gratis: nadie paga. Solo se guarda en true, y un partido gratis no tiene precio.
           && d.get('gratis', true) == true && !(d.get('gratis', false) == true && d.get('precio', 0) > 0)
+          // Reemplazo pago: lo que quien organiza le paga a cada uno que venga a completar. Solo se guarda si hay.
+          && d.get('pagoJugador', 1) is int && d.get('pagoJugador', 1) > 0 && d.get('pagoJugador', 1) <= 1000000
           && d.get('esperaAutomatica', false) is bool
           // Partido fijo: el servidor arma solo el de cada semana siguiente.
           && d.get('fijo', false) is bool;
@@ -504,7 +506,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
                                                  'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota',
                                                  'puestoOrganizador', 'privado', 'vsId', 'equipo', 'grupoId', 'reservados', 'invitados',
-                                                 'nivel', 'tipo', 'alias', 'gratis', 'esperaAutomatica', 'fijo'])
+                                                 'nivel', 'tipo', 'alias', 'gratis', 'pagoJugador', 'esperaAutomatica', 'fijo'])
         && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)

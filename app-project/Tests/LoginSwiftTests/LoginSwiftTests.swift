@@ -220,6 +220,14 @@ import Foundation
         #expect(avisos.filter { $0.titulo.hasPrefix("En una hora") }.count == 1)
     }
 
+    @Test func elReemplazoPagoSeGuardaSoloSiHay() throws {
+        var partido = try #require(DatosDePrueba.crear().partidos.first)
+        #expect(Fichas.datos(partido)["pagoJugador"] == nil)
+        partido.pagoJugador = 4000
+        #expect(partido.textoPago == "Te pagan $4000")
+        #expect(Fichas.partido(partido.id, Fichas.datos(partido))?.pagoJugador == 4000)
+    }
+
     @Test func elPagoSeDistingue() throws {
         var partido = try #require(DatosDePrueba.crear().partidos.first)
         partido.precio = 0
@@ -917,9 +925,10 @@ import Foundation
         var lejos = partido
         lejos.fecha = Date().addingTimeInterval(5.0 * 86400.0)
         #expect(!t.puedeAvisarUrgente(lejos))
-        let evento = Nube.eventos(Cambio.urgente("p7"), uid: "yo")
+        let evento = Nube.eventos(Cambio.urgente("p7", 3000), uid: "yo")
         #expect(evento.count == 1)
         #expect(evento[0]["tipo"] == "urgente")
+        #expect(evento[0]["pago"] == "3000")
         #expect(evento[0]["partidoId"] == "p7")
     }
 

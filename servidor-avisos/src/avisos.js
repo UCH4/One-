@@ -249,11 +249,19 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const faltan = faltantes(p);
       const total = faltan.reduce((n, f) => n + f.libres, 0);
       if (total === 0) return null;
+      // Reemplazo pago: el del partido o, si todavía no llegó a guardarse, el que manda la app.
+      const pagoGuardado = Number.isInteger(p.pagoJugador) ? p.pagoJugador : 0;
+      const pagoPedido = /^\d{1,7}$/.test(String(evento.pago ?? '')) ? Number(evento.pago) : 0;
+      const pago = Math.min(1000000, Math.max(0, pagoGuardado || pagoPedido));
       return {
         tema: temaCerca(p.latitud, p.longitud),
         marcarUrgente: evento.partidoId,
-        titulo: total === 1 ? `Falta 1 ${faltan[0].puesto} cerca` : `Faltan ${total} jugadores cerca`,
-        texto: `Fútbol ${p.formato} en ${p.direccion}, ${cuando(p.fecha)}. Tocá para pedir tu lugar.`,
+        titulo: pago > 0
+          ? `Pagan $${pago} por jugar cerca`
+          : total === 1 ? `Falta 1 ${faltan[0].puesto} cerca` : `Faltan ${total} jugadores cerca`,
+        texto: pago > 0
+          ? `Fútbol ${p.formato} en ${p.direccion}, ${cuando(p.fecha)}. ${total === 1 ? `Falta 1 ${faltan[0].puesto}` : `Faltan ${total}`}: tocá para pedir tu lugar.`
+          : `Fútbol ${p.formato} en ${p.direccion}, ${cuando(p.fecha)}. Tocá para pedir tu lugar.`,
         partidoId: evento.partidoId,
       };
     }

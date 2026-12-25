@@ -1327,10 +1327,18 @@ import Observation
     }
 
     /// Les avisa a los jugadores de la zona que falta gente. Una sola vez por partido.
+    /// Reemplazo pago: quien organiza ofrece pagarle a cada jugador que venga (0 lo saca).
+    func ofrecerPago(_ partidoId: String, monto: Int) {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
+        datos.partidos[indice].pagoJugador = max(0, min(1_000_000, monto))
+        guardar(.edicion(datos.partidos[indice]))
+        if monto > 0 { Metricas.evento("pago_jugador", ["monto": "\(monto)"]) }
+    }
+
     func avisarUrgente(_ partidoId: String) {
         guard puedeCambiar(), let partido = partido(partidoId), puedeAvisarUrgente(partido), !yaAvisoUrgente(partido) else { return }
         urgentesPedidos.insert(partidoId)
-        guardar(.urgente(partidoId))
+        guardar(.urgente(partidoId, partido.pagoJugador))
         Metricas.evento("aviso_urgente", ["formato": "\(partido.formato.rawValue)"])
     }
 

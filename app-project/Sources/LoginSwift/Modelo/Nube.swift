@@ -116,7 +116,8 @@ enum Cambio {
     case problema(Problema)
     /// "Falta gente": quien organiza pide que les avisen a los jugadores de la zona (id del partido).
     /// No se guarda nada: el servidor comprueba, avisa una sola vez y lo anota en el partido.
-    case urgente(String)
+    /// El partido y lo que se le paga a cada reemplazo (0 si no paga).
+    case urgente(String, Int)
     /// Quien organiza cambia los lugares guardados: id del partido, todos los guardados y el puesto que se liberó ("" si ninguno).
     case guardados(String, [String: String], String)
     /// Respuesta a alguien que se anotó por el link: con los guardados nuevos si se acepta, nil si no.
@@ -263,7 +264,7 @@ enum Cambio {
         // Partido nuevo: les avisa a mis amigos.
         case .partido(let p): return [["tipo": "partidoNuevo", "partidoId": p.id]]
         case .yaPague(let partidoId): return [["tipo": "yaPague", "partidoId": partidoId]]
-        case .urgente(let partidoId): return [["tipo": "urgente", "partidoId": partidoId]]
+        case .urgente(let partidoId, let pago): return [["tipo": "urgente", "partidoId": partidoId, "pago": "\(pago)"]]
         // Si se liberó un lugar guardado, puede entrar el primero de la lista de espera.
         case .guardados(let partidoId, _, let liberado): return liberado.isEmpty ? [] : [["tipo": "lugarLibre", "partidoId": partidoId, "posicion": liberado]]
         default: return []
@@ -872,6 +873,8 @@ enum Cambio {
             let completo = Fichas.datos(partido)
             var cambios: [String: Any] = [:]
             for clave in ["fecha", "direccion", "cupos", "precio", "nota", "nivel", "tipo", "alias", "esperaAutomatica", "fijo"] { cambios[clave] = completo[clave] }
+            // El pago al reemplazo, igual que gratis: solo se guarda si hay.
+            cambios["pagoJugador"] = partido.pagoJugador > 0 ? (partido.pagoJugador as Any) : (FieldValue.delete() as Any)
             // Gratis se guarda solo en true: si dejó de serlo, se borra.
             cambios["gratis"] = partido.gratis ? (true as Any) : (FieldValue.delete() as Any)
             try await partidos.document(partido.id).updateData(cambios)
@@ -956,7 +959,7 @@ enum Cambio {
             break
         case .problema(let p):
             try await problemas.document(p.id).setData(Fichas.datos(p))
-        case .urgente(_):
+        case .urgente(_, _):
             // No hay nada que guardar: el servidor avisa y lo anota en el partido.
             break
         case .guardados(let partidoId, let guardados, _):
@@ -1156,6 +1159,7 @@ enum Fichas {
         ]
         // Solo se guarda si es gratis: así los partidos de siempre quedan igual.
         if partido.gratis { datos["gratis"] = true }
+        if partido.pagoJugador > 0 { datos["pagoJugador"] = partido.pagoJugador }
         return datos
     }
 
@@ -1192,7 +1196,8 @@ enum Fichas {
             nivel: Nivel(rawValue: texto(datos["nivel"])) ?? .intermedio,
             tipo: TipoPartido(rawValue: texto(datos["tipo"])) ?? .abierto,
             alias: texto(datos["alias"]), gratis: datos["gratis"] as? Bool ?? false, esperaAutomatica: datos["esperaAutomatica"] as? Bool ?? false,
-            fijo: datos["fijo"] as? Bool ?? false, urgente: numero(datos["urgente"]) ?? 0.0
+            fijo: datos["fijo"] as? Bool ?? false, urgente: numero(datos["urgente"]) ?? 0.0,
+            pagoJugador: Int(numero(datos["pagoJugador"]) ?? 0.0)
         )
     }
 
