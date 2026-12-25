@@ -1264,11 +1264,14 @@ enum Fichas {
 
     // Los pedidos y los mensajes siguen la misma idea: uno convierte de ida y otro de vuelta.
     static func datos(_ solicitud: Solicitud) -> [String: Any] {
-        return [
+        var datos: [String: Any] = [
             "partidoId": solicitud.partidoId, "organizadorId": solicitud.organizadorId,
             "jugadorId": solicitud.jugadorId, "jugadorNombre": solicitud.jugadorNombre,
             "posicion": solicitud.posicion.rawValue, "estado": solicitud.estado.rawValue
         ]
+        // Solo se guarda si es alquiler.
+        if solicitud.alquilado { datos["alquilado"] = true }
+        return datos
     }
 
     static func solicitud(_ id: String, _ datos: [String: Any]) -> Solicitud? {
@@ -1277,7 +1280,7 @@ enum Fichas {
               let jugadorId = datos["jugadorId"] as? String,
               let posicion = Posicion(rawValue: texto(datos["posicion"])),
               let estado = EstadoSolicitud(rawValue: texto(datos["estado"])) else { return nil }
-        return Solicitud(id: id, partidoId: partidoId, organizadorId: organizadorId, jugadorId: jugadorId, jugadorNombre: texto(datos["jugadorNombre"]), posicion: posicion, estado: estado)
+        return Solicitud(id: id, partidoId: partidoId, organizadorId: organizadorId, jugadorId: jugadorId, jugadorNombre: texto(datos["jugadorNombre"]), posicion: posicion, estado: estado, alquilado: datos["alquilado"] as? Bool ?? false)
     }
 
     static func datos(_ falta: Falta) -> [String: Any] {

@@ -74,6 +74,7 @@ struct Icono: View {
         case "bubble.left.fill": return "message"
         case "checkmark.seal.fill": return "checkmark.circle.fill"
         case "exclamationmark.bubble.fill": return "exclamationmark.bubble"
+        case "dollarsign.circle.fill": return "star.fill"
         default: return nombre
         }
         #else

@@ -272,7 +272,9 @@ struct Partido: Identifiable, Codable, Hashable {
     /// Gratis: nadie paga nada. Distinto de precio 0, que es "no dice".
     var gratis: Bool = false
     /// Lo que se paga, corto: "$3000 c/u", "Gratis" o "" si no dice.
-    var textoPago: String { pagoJugador > 0 ? "Te pagan $\(pagoJugador)" : (gratis ? "Gratis" : (precio > 0 ? "$\(precio) c/u" : "")) }
+    var textoPago: String { gratis ? "Gratis" : (precio > 0 ? "$\(precio) c/u" : "") }
+    /// Alquiler de jugador, aparte de lo que paga cada uno: "Alquiler $3000" o "".
+    var textoAlquiler: String { pagoJugador > 0 ? "Alquiler $\(pagoJugador)" : "" }
     /// Si alguien se baja, el primero de la lista de espera entra solo (lo hace el servidor de avisos).
     var esperaAutomatica: Bool = false
     /// Partido fijo: cuando termina, el servidor de avisos arma solo el de la semana siguiente,
@@ -338,6 +340,8 @@ struct Solicitud: Identifiable, Codable, Hashable {
     // De qué quiere jugar.
     var posicion: Posicion
     var estado: EstadoSolicitud
+    /// Alquiler: viene a completar y quien organiza le paga lo ofrecido (pagoJugador del partido).
+    var alquilado: Bool = false
 }
 
 // Un mensaje del chat de un partido.

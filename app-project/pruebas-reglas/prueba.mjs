@@ -364,6 +364,12 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('pago al reemplazo con texto', no(updateDoc(doc(ana, 'one_partidos/gratis1'), { pagoJugador: '3000' })));
   await t('sacar el pago al reemplazo', si(updateDoc(doc(ana, 'one_partidos/gratis1'), { pagoJugador: deleteField() })));
   await t('otro no ofrece pago', no(updateDoc(doc(beto, 'one_partidos/connivel'), { pagoJugador: 3000 })));
+  // Alquilar jugador: el pedido marcado solo vale si quien organiza ofrece pagar.
+  await t('volver a ofrecer pago', si(updateDoc(doc(ana, 'one_partidos/gratis1'), { pagoJugador: 3000 })));
+  const posAlquiler = 'ala';
+  await t('pedir como alquilado', si(setDoc(doc(beto, 'one_solicitudes/gratis1_beto'), { partidoId: 'gratis1', organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: posAlquiler, estado: 'pendiente', alquilado: true })));
+  await t('alquilado en false no se guarda', no(setDoc(doc(caro, 'one_solicitudes/gratis1_caro'), { partidoId: 'gratis1', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: posAlquiler, estado: 'pendiente', alquilado: false })));
+  await t('alquilado sin pago ofrecido', no(setDoc(doc(caro, 'one_solicitudes/connivel_caro'), { partidoId: 'connivel', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: posAlquiler, estado: 'pendiente', alquilado: true })));
 
   // Problemas reportados desde Configurar.
   const problema = { autorId: 'beto', texto: 'No carga el mapa', version: 19, plataforma: 'android', sistema: 'Android 14', fecha: ahora };

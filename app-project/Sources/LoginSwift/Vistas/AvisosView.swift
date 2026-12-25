@@ -6,6 +6,11 @@ struct AvisosView: View {
     @Environment(Tienda.self) var tienda
     // 0 es "Avisos", 1 es "Chats" y 2 es "Ideas".
     @State private var solapa: Int = 0
+    // Chats: lo buscado y qué secciones están desplegadas.
+    @State private var busqueda: String = ""
+    @State private var verPartidos: Bool = true
+    @State private var verGrupos: Bool = true
+    @State private var verAmigos: Bool = true
 
     var body: some View {
         ScrollView {
@@ -28,7 +33,7 @@ struct AvisosView: View {
             VStack(spacing: 10) {
                 // Pedidos que tengo que responder, destacados.
                 ForEach(tienda.pedidosPorResponder) { pedido in
-                    fila("\(pedido.jugadorNombre) quiere sumarse", "De \(pedido.posicion.nombre.lowercased()) en \(nombre(pedido.partidoId)). Tocá para ver su perfil.", nuevo: true) {
+                    fila(pedido.alquilado ? "\(pedido.jugadorNombre) viene como alquilado" : "\(pedido.jugadorNombre) quiere sumarse", "De \(pedido.posicion.nombre.lowercased()) en \(nombre(pedido.partidoId)). Tocá para ver su perfil.", nuevo: true) {
                         abrir(.solicitante(pedido.id))
                     }
                 }
@@ -57,33 +62,83 @@ struct AvisosView: View {
         }
     }
 
-    // Todos los chats juntos: partidos, amigos y grupos.
+    // Todos los chats juntos: partidos, grupos y amigos, con buscador y secciones que se pliegan.
     @ViewBuilder private var chats: some View {
         if tienda.conChat.isEmpty && tienda.amigos.isEmpty && tienda.grupos.isEmpty {
             Vacio(titulo: "No hay chats", detalle: "Se abre uno por cada partido que creás o en el que te aceptan, y uno con cada amigo y cada grupo.")
         } else {
+            let partidos = tienda.conChat.filter { coincide($0.direccion + " " + $0.zona + " " + $0.equipo) }
+            let grupos = tienda.grupos.filter { coincide($0.nombre) }
+            let amigos = tienda.amigos.filter { coincide($0.nombre) }
             VStack(alignment: .leading, spacing: 10) {
-                if !tienda.conChat.isEmpty {
-                    Text("Partidos").font(.headline)
-                    ForEach(tienda.conChat) { partido in
-                        let nuevos = tienda.sinLeer(partido.id)
-                        fila(nuevos > 0 ? "\(partido.direccion) (\(nuevos))" : partido.direccion, ultimo(partido.id), nuevo: nuevos > 0) { abrir(.chat(partido.id)) }
+                HStack(spacing: 8) {
+                    Icono(nombre: "magnifyingglass", tamano: 16.0, color: Tema.tenue)
+                    TextField("Buscar chat", text: $busqueda, prompt: Text("Buscar partido, grupo o amigo").foregroundStyle(Tema.tenue))
+                    if !busqueda.isEmpty {
+                        Button("Borrar") { busqueda = "" }.font(.footnote).foregroundStyle(Tema.lima)
                     }
                 }
-                if !tienda.grupos.isEmpty {
-                    Text("Grupos").font(.headline).padding(.top, 6)
-                    ForEach(tienda.grupos, id: \.id) { grupo in
-                        fila(grupo.nombre, vistaPrevia(tienda.mensajesGrupo(grupo.id), "\(grupo.miembros.count) integrantes"), nuevo: false) { abrir(.chatGrupo(grupo.id)) }
+                .padding(12)
+                .background(Tema.panel)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                if partidos.isEmpty && grupos.isEmpty && amigos.isEmpty {
+                    Text("No hay chats con \"\(busqueda)\".").font(.subheadline).foregroundStyle(Tema.tenue)
+                }
+                if !partidos.isEmpty {
+                    let sinLeer = partidos.reduce(0) { $0 + tienda.sinLeer($1.id) }
+                    encabezado("Partidos", cantidad: partidos.count, sinLeer: sinLeer, abierta: verPartidos) { verPartidos.toggle() }
+                    if verPartidos || !busqueda.isEmpty {
+                        ForEach(partidos) { partido in
+                            let nuevos = tienda.sinLeer(partido.id)
+                            let titulo = "\(partido.direccion) · \(Fechas.dia(partido.fecha))"
+                            fila(nuevos > 0 ? "\(titulo) (\(nuevos))" : titulo, ultimo(partido.id), nuevo: nuevos > 0) { abrir(.chat(partido.id)) }
+                        }
                     }
                 }
-                if !tienda.amigos.isEmpty {
-                    Text("Amigos").font(.headline).padding(.top, 6)
-                    ForEach(tienda.amigos) { amigo in
-                        fila(amigo.nombre, vistaPrevia(tienda.mensajesAmigo(amigo.id), "Chat privado"), nuevo: false) { abrir(.chatAmigo(amigo.id)) }
+                if !grupos.isEmpty {
+                    encabezado("Grupos", cantidad: grupos.count, sinLeer: 0, abierta: verGrupos) { verGrupos.toggle() }
+                    if verGrupos || !busqueda.isEmpty {
+                        ForEach(grupos, id: \.id) { grupo in
+                            fila(grupo.nombre, vistaPrevia(tienda.mensajesGrupo(grupo.id), "\(grupo.miembros.count) integrantes"), nuevo: false) { abrir(.chatGrupo(grupo.id)) }
+                        }
+                    }
+                }
+                if !amigos.isEmpty {
+                    encabezado("Amigos", cantidad: amigos.count, sinLeer: 0, abierta: verAmigos) { verAmigos.toggle() }
+                    if verAmigos || !busqueda.isEmpty {
+                        ForEach(amigos) { amigo in
+                            fila(amigo.nombre, vistaPrevia(tienda.mensajesAmigo(amigo.id), "Chat privado"), nuevo: false) { abrir(.chatAmigo(amigo.id)) }
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// El título de cada sección: se toca para plegarla o desplegarla.
+    private func encabezado(_ titulo: String, cantidad: Int, sinLeer: Int, abierta: Bool, accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            HStack(spacing: 8) {
+                Text(titulo).font(.headline).foregroundStyle(Color.white)
+                Text("\(cantidad)").font(.subheadline).foregroundStyle(Tema.tenue)
+                if sinLeer > 0 {
+                    Text("\(sinLeer) sin leer").font(.caption).fontWeight(.bold).foregroundStyle(Tema.barra)
+                        .padding(.horizontal, 8).frame(height: 22).background(Tema.lima).clipShape(Capsule())
+                }
+                Spacer()
+                Image(systemName: abierta ? "chevron.up" : "chevron.down").foregroundStyle(Tema.tenue)
+            }
+            .padding(.top, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Si un texto coincide con lo buscado, sin importar mayúsculas ni tildes.
+    private func coincide(_ texto: String) -> Bool {
+        let buscado = busqueda.trimmingCharacters(in: .whitespacesAndNewlines)
+        if buscado.isEmpty { return true }
+        return Busqueda.normalizar(texto).contains(Busqueda.normalizar(buscado))
     }
 
     // Último mensaje de un chat de amigo o grupo; si todavía no se abrió, un texto fijo.

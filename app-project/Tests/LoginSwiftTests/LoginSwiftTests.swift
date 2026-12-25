@@ -224,8 +224,17 @@ import Foundation
         var partido = try #require(DatosDePrueba.crear().partidos.first)
         #expect(Fichas.datos(partido)["pagoJugador"] == nil)
         partido.pagoJugador = 4000
-        #expect(partido.textoPago == "Te pagan $4000")
+        #expect(partido.textoAlquiler == "Alquiler $4000")
+        #expect(partido.textoPago == "")
         #expect(Fichas.partido(partido.id, Fichas.datos(partido))?.pagoJugador == 4000)
+    }
+
+    @Test func elPedidoDeAlquilerSeGuardaYVaPrimero() throws {
+        var pedido = Solicitud(id: "p1_yo", partidoId: "p1", organizadorId: "o", jugadorId: "yo", jugadorNombre: "Yo", posicion: Posicion.arquero, estado: EstadoSolicitud.pendiente)
+        #expect(Fichas.datos(pedido)["alquilado"] == nil)
+        pedido.alquilado = true
+        #expect(Fichas.solicitud(pedido.id, Fichas.datos(pedido))?.alquilado == true)
+        #expect(Busqueda.normalizar("Martín Ñandú") == "martin nandu")
     }
 
     @Test func elPagoSeDistingue() throws {

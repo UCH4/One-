@@ -257,7 +257,7 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
         tema: temaCerca(p.latitud, p.longitud),
         marcarUrgente: evento.partidoId,
         titulo: pago > 0
-          ? `Pagan $${pago} por jugar cerca`
+          ? `Alquilan jugador cerca: pagan $${pago}`
           : total === 1 ? `Falta 1 ${faltan[0].puesto} cerca` : `Faltan ${total} jugadores cerca`,
         texto: pago > 0
           ? `Fútbol ${p.formato} en ${p.direccion}, ${cuando(p.fecha)}. ${total === 1 ? `Falta 1 ${faltan[0].puesto}` : `Faltan ${total}`}: tocá para pedir tu lugar.`

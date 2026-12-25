@@ -245,6 +245,7 @@ struct FilaPartido: View {
             Spacer()
             // Se paga o es gratis, de un vistazo.
             if !partido.textoPago.isEmpty { EtiquetaPago(texto: partido.textoPago, gratis: partido.gratis) }
+            if !partido.textoAlquiler.isEmpty { EtiquetaAlquiler(texto: partido.textoAlquiler) }
             // Flecha que indica que se puede tocar.
             Image(systemName: "chevron.right").foregroundStyle(Tema.tenue)
         }

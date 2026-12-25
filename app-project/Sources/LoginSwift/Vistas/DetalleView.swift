@@ -70,7 +70,7 @@ struct DetalleView: View {
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                     if partido.gratis { dato("Precio", "Gratis, nadie paga") }
                     if partido.precio > 0 { dato("Precio", "$\(partido.precio) cada uno") }
-                    if partido.pagoJugador > 0 { dato("Te pagan", "$\(partido.pagoJugador) a cada reemplazo") }
+                    if partido.pagoJugador > 0 { dato("Alquiler", "$\(partido.pagoJugador) al que venga a completar") }
                 }
                 // Pronóstico para la hora del partido.
                 if let clima = tienda.climas[partido.id] {
@@ -90,6 +90,8 @@ struct DetalleView: View {
                     Text(partido.nota).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Tema.panel).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 PagoView(partido: partido)
+                // Alquilar jugador: quien organiza ofrece plata en las últimas 24 h; el jugador lo ve en naranja.
+                AlquilerView(partido: partido)
                 // Quien organiza: pedir ayuda a los de la zona y los que se anotaron por el link.
                 UrgenteView(partido: partido)
                 AnotadosWebView(partido: partido)
@@ -377,6 +379,23 @@ struct DetalleView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(tienda.libres(partido, cupo.posicion) > 0 ? "Unirme como \(cupo.posicion.nombre.lowercased())" : "Anotarme de suplente como \(cupo.posicion.nombre.lowercased())")
+                        // Alquiler: ir a completar cobrando lo que ofrece quien organiza.
+                        if partido.pagoJugador > 0 && tienda.libres(partido, cupo.posicion) > 0 {
+                            Button {
+                                tienda.pedirLugar(partidoId, posicion: cupo.posicion, alquilado: true)
+                            } label: {
+                                Text("Alquilado")
+                                    .font(.subheadline)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(Tema.barra)
+                                    .padding(.horizontal, 14)
+                                    .frame(height: 44)
+                                    .background(AlquilerView.naranja)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Ir como alquilado de \(cupo.posicion.nombre.lowercased()), te pagan $\(partido.pagoJugador)")
+                        }
                     }
                 }
                 .frame(minHeight: 48)

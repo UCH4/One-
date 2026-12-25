@@ -39,6 +39,16 @@ struct SolicitanteView: View {
                 }
                 MenuModeracion(usuarioId: solicitud.jugadorId, nombre: solicitud.jugadorNombre, contexto: "partido:\(solicitud.partidoId)", etiqueta: "Agregar de amigo, reportar o bloquear")
             }
+            // Alquiler: si lo acepto, le debo lo que ofrecí.
+            if solicitud.alquilado, let partido = tienda.partido(solicitud.partidoId), partido.pagoJugador > 0 {
+                Text("Viene como alquilado: si lo aceptás, le pagás $\(partido.pagoJugador) por alias después del partido.")
+                    .font(.subheadline).fontWeight(.semibold)
+                    .foregroundStyle(Tema.barra)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AlquilerView.naranja)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
             // Si cumple: bajas tarde y veces que no fue.
             if let reputacion = tienda.reputacion(solicitud.jugadorId) {
                 FichaReputacion(reputacion: reputacion)

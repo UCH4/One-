@@ -479,8 +479,6 @@ struct UrgenteView: View {
     let partido: Partido
     @Environment(Tienda.self) var tienda
     @State private var confirmar: Bool = false
-    /// Reemplazo pago: cuánto le paga a cada uno que venga ("" si no paga).
-    @State private var pago: String = ""
 
     var body: some View {
         if tienda.puedeAvisarUrgente(partido) {
@@ -493,26 +491,12 @@ struct UrgenteView: View {
                     Text("Les llegó a los jugadores cerca de la cancha que tienen prendido el aviso. Se puede una vez por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
-                    if partido.pagoJugador > 0 {
-                        Text("Ofreciste $\(partido.pagoJugador) a cada reemplazo. Pagale por alias después del partido.")
-                            .font(.footnote)
-                            .foregroundStyle(Tema.lima)
-                    }
                 } else {
                     Text("¿Te falta gente?").font(.headline)
                     Text("Avisales a los jugadores que están cerca de la cancha. Les llega a los que lo activaron, una sola vez por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
-                    // Reemplazo pago: para urgencias, le paga a cada uno que venga a completar.
-                    Text("¿Le pagás al que venga? (opcional)").font(.subheadline).fontWeight(.semibold)
-                    TextField("Monto por jugador, ej. 3000", text: $pago)
-                        .padding(10)
-                        .background(Tema.fondo)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                    Text("Se arreglan entre ustedes: le pagás por alias después del partido. One no cobra ni maneja la plata.")
-                        .font(.caption)
-                        .foregroundStyle(Tema.tenue)
-                    BotonSecundario(texto: montoPago > 0 ? "Avisar y ofrecer $\(montoPago)" : "Avisar a los de la zona", fondo: Tema.fondo) { confirmar = true }
+                    BotonSecundario(texto: "Avisar a los de la zona", fondo: Tema.fondo) { confirmar = true }
                 }
             }
             .padding(14)
@@ -520,23 +504,114 @@ struct UrgenteView: View {
             .background(Tema.panel)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .confirmationDialog("¿Avisar a los de la zona?", isPresented: $confirmar, titleVisibility: .visible) {
-                Button("Avisar ahora") {
-                    if montoPago > 0 { tienda.ofrecerPago(partido.id, monto: montoPago) }
-                    tienda.avisarUrgente(partido.id)
+                Button("Avisar ahora") { tienda.avisarUrgente(partido.id) }
+                Button("Volver", role: .cancel) { }
+            } message: {
+                Text("Les llega qué puesto falta, el día y la cancha. Se puede una sola vez por partido.")
+            }
+        }
+    }
+}
+
+/// Alquilar jugador: en las últimas 24 horas, quien organiza ofrece plata al que venga a completar.
+/// Aparte de lo que paga cada uno. One no cobra: se arreglan entre ellos, por alias, después del partido.
+struct AlquilerView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    @State private var monto: String = ""
+    @State private var confirmar: Bool = false
+
+    static let naranja = Color(red: 1.0, green: 0.62, blue: 0.25)
+
+    var body: some View {
+        if tienda.esMio(partido) {
+            organizador
+        } else if partido.pagoJugador > 0 && !partido.cancelado {
+            jugador
+        }
+    }
+
+    @ViewBuilder private var organizador: some View {
+        let deudas = tienda.alquiladosAceptados(partido)
+        if tienda.puedeAlquilar(partido) || partido.pagoJugador > 0 || !deudas.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    Icono(nombre: "dollarsign.circle.fill", tamano: 22.0, color: AlquilerView.naranja)
+                    Text("Alquilar jugador").font(.headline)
+                }
+                if partido.pagoJugador > 0 {
+                    Text("Ofrecés $\(partido.pagoJugador) a cada uno que venga a completar. Sus pedidos te aparecen primero, marcados como alquiler, y los aceptás vos.")
+                        .font(.footnote).foregroundStyle(Tema.tenue)
+                    if tienda.puedeAlquilar(partido) {
+                        Button("Dejar de ofrecer") { tienda.ofrecerPago(partido.id, monto: 0) }
+                            .font(.footnote).foregroundStyle(AlquilerView.naranja)
+                    }
+                } else {
+                    Text("¿Te falta uno de urgencia? Ofrecé plata al que venga. Se avisa a los jugadores de la zona. Los que ya están no cambian: siguen pagando lo suyo.")
+                        .font(.footnote).foregroundStyle(Tema.tenue)
+                    TextField("Monto", text: $monto, prompt: Text("Cuánto le pagás a cada uno, ej. 3000").foregroundStyle(Tema.tenue))
+                        .padding(10).background(Tema.fondo).clipShape(RoundedRectangle(cornerRadius: 10))
+                    BotonSecundario(texto: montoValido > 0 ? "Ofrecer $\(montoValido) por jugador" : "Escribí el monto", fondo: Tema.fondo) {
+                        if montoValido > 0 { confirmar = true }
+                    }
+                }
+                // A quién le debo plata.
+                ForEach(deudas) { deuda in
+                    Text("Pagale $\(partido.pagoJugador) a \(deuda.jugadorNombre). Pedile el alias por el chat.")
+                        .font(.footnote).fontWeight(.semibold).foregroundStyle(AlquilerView.naranja)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .confirmationDialog("¿Ofrecer $\(montoValido) por jugador?", isPresented: $confirmar, titleVisibility: .visible) {
+                Button("Ofrecer y avisar") {
+                    tienda.ofrecerPago(partido.id, monto: montoValido)
+                    if tienda.puedeAvisarUrgente(partido) && !tienda.yaAvisoUrgente(partido) { tienda.avisarUrgente(partido.id) }
                 }
                 Button("Volver", role: .cancel) { }
             } message: {
-                Text(montoPago > 0
-                    ? "Les llega que pagás $\(montoPago) por jugar, el puesto, el día y la cancha. Si viene alguien, le pagás vos. Se puede una sola vez por partido."
-                    : "Les llega qué puesto falta, el día y la cancha. Se puede una sola vez por partido.")
+                Text("A cada jugador que aceptes como alquiler le pagás vos $\(montoValido), por alias, después del partido. One no cobra ni maneja la plata.")
             }
         }
     }
 
-    /// El monto escrito, solo números, hasta $1.000.000.
-    var montoPago: Int {
-        let numeros = pago.filter { $0 >= "0" && $0 <= "9" }
+    private var jugador: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Icono(nombre: "dollarsign.circle.fill", tamano: 22.0, color: AlquilerView.naranja)
+                Text("Alquiler: te pagan $\(partido.pagoJugador)").font(.headline).foregroundStyle(AlquilerView.naranja)
+            }
+            Text("Quien organiza busca un jugador de urgencia y le paga $\(partido.pagoJugador) al que venga. Tocá \"Alquilado\" en el puesto que quieras. Te paga por alias después del partido: pasale el tuyo por el chat.")
+                .font(.footnote).foregroundStyle(Tema.tenue)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var montoValido: Int {
+        let numeros = monto.filter { $0 >= "0" && $0 <= "9" }
         return min(1_000_000, Int(String(numeros.prefix(7))) ?? 0)
+    }
+}
+
+/// Etiqueta naranja de alquiler, aparte de la de pago.
+struct EtiquetaAlquiler: View {
+    let texto: String
+
+    var body: some View {
+        Text(texto)
+            .font(.caption)
+            .fontWeight(.bold)
+            .lineLimit(1)
+            .foregroundStyle(Tema.barra)
+            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .background(AlquilerView.naranja)
+            .clipShape(Capsule())
     }
 }
 

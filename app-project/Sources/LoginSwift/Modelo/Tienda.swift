@@ -399,7 +399,9 @@ import Observation
     // Pedidos que tengo que responder.
     var pedidosPorResponder: [Solicitud] {
         let mios = creados.map { $0.id }
-        return datos.solicitudes.filter { mios.contains($0.partidoId) && $0.estado == .pendiente && !bloqueado($0.jugadorId) }
+        // Los de alquiler, primero: son urgencias.
+        let pendientes = datos.solicitudes.filter { mios.contains($0.partidoId) && $0.estado == .pendiente && !bloqueado($0.jugadorId) }
+        return pendientes.filter { $0.alquilado } + pendientes.filter { !$0.alquilado }
     }
 
     // Respuestas que me dieron a mí.
@@ -709,12 +711,12 @@ import Observation
     }
 
     // Pide un lugar. El guard controla que se pueda.
-    func pedirLugar(_ partidoId: String, posicion: Posicion) {
+    func pedirLugar(_ partidoId: String, posicion: Posicion, alquilado: Bool = false) {
         guard puedeCambiar() else { return }
         // Si el puesto está lleno, el pedido queda de suplente: el organizador lo acepta si alguien se baja.
         guard let partido = partido(partidoId), !esMio(partido), miSolicitud(partidoId) == nil, partido.cupos.contains(where: { $0.posicion == posicion }) else { return }
         // El id junta partido y jugador: así nadie puede pedir dos veces.
-        let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: posicion, estado: .pendiente)
+        let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: posicion, estado: .pendiente, alquilado: alquilado && partido.pagoJugador > 0)
         datos.solicitudes.append(solicitud)
         guardar(.pedido(solicitud))
         Metricas.evento("pidio_lugar", ["suplente": libres(partido, posicion) == 0 ? "si" : "no"])
@@ -1327,7 +1329,18 @@ import Observation
     }
 
     /// Les avisa a los jugadores de la zona que falta gente. Una sola vez por partido.
-    /// Reemplazo pago: quien organiza ofrece pagarle a cada jugador que venga (0 lo saca).
+    /// Alquilar jugador: solo en las últimas 24 horas, en un partido mío al que le falta gente.
+    func puedeAlquilar(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        let horas = partido.horasParaEmpezar(ahora)
+        return !esVisitante && esMio(partido) && !partido.cancelado && horas > 0 && horas < 24 && lugaresLibres(partido) > 0
+    }
+
+    /// Los alquilados que ya acepté en un partido: a cada uno le debo lo ofrecido.
+    func alquiladosAceptados(_ partido: Partido) -> [Solicitud] {
+        datos.solicitudes.filter { $0.partidoId == partido.id && $0.alquilado && $0.estado == .aceptada }
+    }
+
+    /// Alquilar jugador: quien organiza ofrece pagarle a cada jugador que venga (0 lo saca).
     func ofrecerPago(_ partidoId: String, monto: Int) {
         guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
         datos.partidos[indice].pagoJugador = max(0, min(1_000_000, monto))

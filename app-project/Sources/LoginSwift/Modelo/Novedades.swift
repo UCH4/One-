@@ -11,7 +11,8 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
-        LoNuevo(version: 28, icono: "bell.fill", titulo: "Reemplazo pago", texto: "¿Te falta uno de urgencia? Al avisar a los de la zona podés ofrecer plata al que venga. Le pagás por alias después del partido: One no cobra nada."),
+        LoNuevo(version: 29, icono: "bell.fill", titulo: "Alquilar jugador", texto: "¿Te falta uno de urgencia? En las últimas 24 horas podés ofrecer plata al que venga a completar. Se ve en naranja y lo aceptás vos. Le pagás por alias: One no cobra nada."),
+        LoNuevo(version: 29, icono: "magnifyingglass", titulo: "Chats más ordenados", texto: "Buscá cualquier chat y plegá Partidos, Grupos o Amigos para encontrar todo más rápido."),
         LoNuevo(version: 26, icono: "star.fill", titulo: "¿Se paga o es gratis?", texto: "Cada partido dice si cada uno paga su parte o si es gratis, en el mapa y en las listas. El alias se copia con un toque."),
         LoNuevo(version: 26, icono: "info.circle.fill", titulo: "El botón ?", texto: "En el mapa, tocá ? y te explicamos cada cosa: colores, filtros, canchas y alertas."),
         LoNuevo(version: 26, icono: "play.fill", titulo: "Más rápida y una guía nueva", texto: "La app anda más fluida y pesa la mitad. La guía suma cómo leer el mapa, tu carta, los logros y el ranking."),

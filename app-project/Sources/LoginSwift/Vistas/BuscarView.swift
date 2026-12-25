@@ -290,6 +290,7 @@ struct BuscarView: View {
                     Text(tienda.esMio(partido) ? "Tu partido" : tienda.titulo(partido)).font(Tema.titular(28)).lineLimit(1)
                     // Se paga o es gratis, de un vistazo.
                     if !partido.textoPago.isEmpty { EtiquetaPago(texto: partido.textoPago, gratis: partido.gratis) }
+                    if !partido.textoAlquiler.isEmpty { EtiquetaAlquiler(texto: partido.textoAlquiler) }
                     Spacer()
                     Text(Fechas.hora(partido.fecha)).font(Tema.titular(28)).foregroundStyle(Tema.lima)
                 }
