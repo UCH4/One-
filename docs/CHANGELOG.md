@@ -10,6 +10,8 @@
 - Aviso del servidor: "Buscan refuerzo cerca: pagan $X" (falta publicar el servidor).
 - **Equipos parejos** ahora usan las notas de calificación (si el jugador tiene 3 o más) para separar a los mejores;
   los votos de figura quedan como desempate.
+- **Android: barra de abajo** cambia de pestaña directo con un fundido corto (antes pasaba deslizando por todas
+  las páginas del medio, mapa incluido, y se veía trabado). Cada pestaña queda armada al volver.
 
 **Interno**
 - Modo demo (`-demo`, solo Debug en iPhone) con datos inventados y recorrido automático (`-demoGuion`)

@@ -56,6 +56,8 @@ struct RaizView: View {
     @State private var pestana: Pestana = .perfil
     // Pantallas abiertas una encima de otra. Vacío: se ven las pestañas.
     @State private var camino: [Ruta] = []
+    // Android: pestañas que ya se abrieron (se mantienen armadas para volver al toque).
+    @State private var visitadas: Set<Pestana> = [Pestana.perfil]
     @Environment(\.openURL) var openURL
 
     var body: some View {
@@ -164,19 +166,54 @@ struct RaizView: View {
 
     // Las cinco páginas.
     private var paginas: some View {
-        TabView(selection: $pestana) {
+        #if SKIP
+        // Android: las páginas en fila hacían que, al tocar una pestaña lejana, pasara deslizando por todas
+        // las del medio (mapa incluido) y se veía trabado. Acá cambia directo, con un fundido corto.
+        // Cada página se arma la primera vez que se abre y queda guardada, así no pierde lo que tenía.
+        return ZStack {
+            ForEach(Pestana.allCases) { opcion in
+                if visitadas.contains(opcion) || opcion == pestana {
+                    pagina(opcion)
+                        .opacity(opcion == pestana ? 1.0 : 0.0)
+                        .allowsHitTesting(opcion == pestana)
+                        .animation(.easeOut(duration: 0.15), value: pestana)
+                }
+            }
+        }
+        .onChange(of: pestana) { _, nueva in
+            visitadas.insert(nueva)
+            cerrarTeclado()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #else
+        return TabView(selection: $pestana) {
             // tag une cada página con su pestaña.
-            // Sin cuenta solo anda el mapa: las demás pestañas invitan a crearla.
-            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.perfil) } else { PerfilView(abrir: abrir) } }.tag(Pestana.perfil)
-            BuscarView(abrir: abrir).tag(Pestana.mapa)
-            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.crear) } else { CrearView(abrir: abrir) } }.tag(Pestana.crear)
-            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.competir) } else { CompetirView(abrir: abrir) } }.tag(Pestana.competir)
-            Group { if tienda.esVisitante { SinCuentaView(pestana: Pestana.avisos) } else { AvisosView(abrir: abrir) } }.tag(Pestana.avisos)
+            ForEach(Pestana.allCases) { opcion in
+                pagina(opcion).tag(opcion)
+            }
         }
         .deslizable()
         // Al cambiar de pestaña, baja el teclado.
         .onChange(of: pestana) { cerrarTeclado() }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
+    }
+
+    // Qué hay en cada pestaña. Sin cuenta solo anda el mapa: las demás invitan a crearla.
+    @ViewBuilder
+    private func pagina(_ opcion: Pestana) -> some View {
+        switch opcion {
+        case .perfil:
+            if tienda.esVisitante { SinCuentaView(pestana: Pestana.perfil) } else { PerfilView(abrir: abrir) }
+        case .mapa:
+            BuscarView(abrir: abrir)
+        case .crear:
+            if tienda.esVisitante { SinCuentaView(pestana: Pestana.crear) } else { CrearView(abrir: abrir) }
+        case .competir:
+            if tienda.esVisitante { SinCuentaView(pestana: Pestana.competir) } else { CompetirView(abrir: abrir) }
+        case .avisos:
+            if tienda.esVisitante { SinCuentaView(pestana: Pestana.avisos) } else { AvisosView(abrir: abrir) }
+        }
     }
 
     // Arriba de todo mientras se mira sin cuenta.
@@ -231,8 +268,7 @@ struct RaizView: View {
             ForEach(Pestana.allCases) { opcion in
                 Button {
                     #if SKIP
-                    // En Android la animación también movía los botones de la barra: ahí cambia directo
-                    // (la página igual se desliza sola).
+                    // En Android cambia directo: la página hace su propio fundido corto (ver paginas).
                     pestana = opcion
                     #else
                     // withAnimation hace el cambio deslizando.
