@@ -206,11 +206,15 @@ const TT = { lista: 6.2, semis: 10.8, campeon: 19.8 };
 
 export const ReelTorneo: React.FC = () => (
   <AbsoluteFill style={{ background: C.fondo }}>
-    <Sequence durationInFrames={s(2.6)}><GanchoTorneo /></Sequence>
-    <Sequence from={s(2.6)} durationInFrames={s(2.6)}><Celular src="torneo.mp4" desde={TT.lista} inclinar={-1.5} titulo="Armá el torneo" /></Sequence>
-    <Sequence from={s(5.2)} durationInFrames={s(4)}><Celular src="torneo.mp4" desde={TT.semis} inclinar={1.5} titulo="Tabla y semis" /></Sequence>
-    <Sequence from={s(9.2)} durationInFrames={s(4)}><Celular src="torneo.mp4" desde={TT.campeon} inclinar={-1} titulo="¡Y hay campeón!" /></Sequence>
-    <Sequence from={s(13.2)}><Cierre /></Sequence>
-    <Audio src={staticFile("musica.wav")} volume={0.5} />
+    <Sequence durationInFrames={s(3.3)}><GanchoTorneo /></Sequence>
+    <Sequence from={s(3.3)} durationInFrames={s(3.3)}><Celular src="torneo.mp4" desde={TT.lista} inclinar={-1.5} titulo="Armá el torneo" /></Sequence>
+    <Sequence from={s(6.6)} durationInFrames={s(3.6)}><Celular src="torneo.mp4" desde={TT.semis} inclinar={1.5} titulo="Tabla y semis" /></Sequence>
+    <Sequence from={s(10.2)} durationInFrames={s(3.8)}><Celular src="torneo.mp4" desde={TT.campeon} inclinar={-1} titulo="¡Y hay campeón!" /></Sequence>
+    <Sequence from={s(14)}><Cierre /></Sequence>
+    {/* Voz: es-AR-TomasNeural (edge-tts, gratis), una frase por escena. */}
+    {[0.2, 3.4, 6.8, 10.4, 14.3].map((t, i) => (
+      <Sequence key={i} from={s(t)}><Audio src={staticFile(`voz-torneo-${i}.mp3`)} /></Sequence>
+    ))}
+    <Audio src={staticFile("musica.wav")} volume={0.2} />
   </AbsoluteFill>
 );
