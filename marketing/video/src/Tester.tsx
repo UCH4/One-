@@ -82,19 +82,28 @@ const Destino: React.FC<{ titulo: string; sub: string; sitio: string; encabezado
 
 
 // Tramo de la grabación real (navegador con una cuenta de prueba), con zoom suave.
-const Real: React.FC<{ titulo: string; sub: string; desde: number; velocidad?: number; foco?: string; aumento?: number }> = ({ titulo, sub, desde, velocidad = 1, foco = "top center", aumento = 1.6 }) => {
+const Real: React.FC<{ titulo: string; sub: string; desde: number; velocidad?: number; foco?: string; aumento?: number; foto?: string; marcas?: { x: number; y: number; w: number; h: number; desde: number; hasta: number }[] }> = ({ marcas = [], titulo, sub, desde, velocidad = 1, foco = "top center", aumento = 1.6, foto }) => {
   const f = useCurrentFrame();
   const e = useEntrada(0, 120);
   const e2 = useEntrada(8, 170);
-  const zoom = interpolate(f, [0, 300], [aumento, aumento * 1.05]);
+  const zoom = interpolate(f, [0, 300], [aumento, aumento]);
   return (
     <AbsoluteFill style={{ background: C.fondo, alignItems: "center" }}>
       <div style={{ marginTop: 130, textAlign: "center", padding: "0 40px", transform: `scale(${e2})` }}>
         <div style={{ ...titular, fontSize: 84, color: C.blanco, lineHeight: 1 }}>{titulo}</div>
         <div style={{ fontFamily: fuente, fontSize: 44, color: C.lima, marginTop: 18, fontWeight: 700 }}>{sub}</div>
       </div>
-      <div style={{ marginTop: 50, width: 1000, height: 1130, borderRadius: 40, overflow: "hidden", border: `6px solid ${C.lima}`, boxShadow: "0 40px 80px rgba(0,0,0,.45)", transform: `translateY(${(1 - e) * 500}px)` }}>
-        <OffthreadVideo src={staticFile("tester-real.mp4")} startFrom={Math.round(desde * 30)} playbackRate={velocidad} muted style={{ width: 1000, height: 1130, objectFit: "cover", objectPosition: "top", transform: `scale(${zoom})`, transformOrigin: foco }} />
+      <div style={{ marginTop: 50, width: 1000, height: 1130, borderRadius: 40, overflow: "visible", border: `6px solid ${C.lima}`, position: "relative", boxShadow: "0 40px 80px rgba(0,0,0,.45)", transform: `translateY(${(1 - e) * 500}px)` }}>
+        {foto ? <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 34, background: "#fff" }}><Img src={staticFile(foto)} style={{ width: 1000, height: 1130, display: "block" }} /></div> : <div style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: 34 }}><OffthreadVideo src={staticFile("tester-real.mp4")} startFrom={Math.round(desde * 30)} playbackRate={velocidad} muted style={{ width: 1000, height: 1130, objectFit: "contain", background: "#fff", objectPosition: "top", transform: `scale(${zoom})`, transformOrigin: foco }} /></div>}
+        {marcas.filter((m) => f >= m.desde && f < m.hasta).map((m, i) => {
+          const late = 1 + Math.sin((f - m.desde) / 5) * 0.08;
+          return (
+            <div key={i} style={{ position: "absolute", left: m.x - m.w / 2, top: m.y - m.h / 2, width: m.w, height: m.h }}>
+              <div style={{ position: "absolute", inset: -14, border: `8px solid ${C.lima}`, borderRadius: 22, transform: `scale(${late})`, boxShadow: `0 0 40px ${C.lima}` }} />
+              <div style={{ position: "absolute", left: "50%", top: -110, transform: "translateX(-50%)", whiteSpace: "nowrap", background: C.lima, color: C.barra, fontFamily: fuente, fontWeight: 900, fontSize: 44, padding: "8px 24px", borderRadius: 16 }}>Tocá acá 👇</div>
+            </div>
+          );
+        })}
       </div>
     </AbsoluteFill>
   );
@@ -184,13 +193,13 @@ export const ReelTester: React.FC = () => {
     <GanchoTester />,
     <Pagina zona="arriba" titulo="Entrá al link de la bio" sub="uchalabs.pages.dev/probar" marcar={false} />,
     <Pagina zona="paso1" titulo="1 · Unite al grupo" sub="Tocá «Unirme al grupo»" />,
-    <Real titulo="Se abre Grupos de Google" sub="Tocá «Unirse al grupo» y confirmá" desde={5} velocidad={1.4} foco="45% 22%" />,
+    <Real titulo="Se abre Grupos de Google" sub="Tocá «Unirse al grupo» y confirmá" desde={5.5} foco="50% 0%" aumento={1} marcas={[{ x: 293, y: 200, w: 190, h: 50, desde: 10, hasta: 80 }, { x: 645, y: 815, w: 190, h: 50, desde: 110, hasta: 230 }]} />,
     <Consejo icono="⚠️" arriba="Misma cuenta de Google" texto="La del grupo tiene que ser la misma que usás en Google Play. Si no, la app no te aparece" />,
     <Pagina zona="paso2" titulo="2 · Aceptá la prueba" sub="Volvé a la página y tocá" />,
-    <Real titulo="Se abre Google Play" sub="Tocá «Become a tester» (Convertirme en verificador)" desde={20} velocidad={1.2} foco="40% 30%" aumento={1.7} />,
+    <Real titulo="Se abre Google Play" sub="Tocá «Become a tester» (Convertirme en verificador)" desde={19.5} foco="50% 0%" aumento={1} marcas={[{ x: 500, y: 565, w: 220, h: 60, desde: 20, hasta: 150 }]} />,
     <Consejo icono="⏳" arriba="¿Dice que no tenés acceso?" texto="Esperá un minuto y volvé a entrar" />,
     <Pagina zona="paso3" titulo="3 · Bajala de Google Play" sub="Tocá «Abrir en Google Play»" />,
-    <Real titulo="Instalala" sub="Tocá «Instalar», como cualquier app" desde={33.6} foco="30% 20%" aumento={1.8} />,
+    <Real titulo="Instalala" sub="Tocá «Instalar», como cualquier app" desde={0} foto="tester-tienda.png" foco="0% 0%" aumento={1} marcas={[{ x: 143, y: 467, w: 170, h: 55, desde: 15, hasta: 999 }]} aumento={1.8} />,
     <PorQue />,
     <Consejo icono="📲" arriba="Usala estos días" texto="Armá o sumate a un partido: así nos ayudás" />,
     <Cierre />,
