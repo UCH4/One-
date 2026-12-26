@@ -106,7 +106,7 @@ struct EquiposView: View {
             Caja {
                 Text("Equipos").font(.headline)
                 if partido.equipos.isEmpty {
-                    Text("Repartí a los que juegan en dos equipos parejos: un arquero en cada uno y las líneas equilibradas.")
+                    Text("Repartí a los que juegan en dos equipos parejos: un arquero en cada uno, las líneas equilibradas y, si tienen calificaciones, los mejores separados.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
                 } else {
@@ -119,6 +119,8 @@ struct EquiposView: View {
                     BotonSecundario(texto: partido.equipos.isEmpty ? "Armar equipos parejos" : "Volver a armar", fondo: Tema.fondo) { tienda.armarEquipos(partido.id) }
                 }
             }
+            // Quien organiza: trae las notas de los que juegan para que los equipos salgan parejos.
+            .task(id: plantel.count) { if tienda.esMio(partido) { await tienda.cargarNotasDelPlantel(partido.id) } }
         }
     }
 

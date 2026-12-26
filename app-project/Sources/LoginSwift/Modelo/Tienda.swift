@@ -1747,8 +1747,12 @@ import Observation
     func armarEquipos(_ partidoId: String) {
         guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return }
         let partido = datos.partidos[indice]
-        // Los votos de figura de este partido, si hay, ayudan a separar a los mejores.
+        // Cuánto rinde cada uno: su nota de calificaciones (de 10 a 100) si ya tiene 3 o más,
+        // y los votos de figura de este partido como desempate.
         var puntos: [String: Int] = [:]
+        for id in plantel(partido).keys {
+            if let notas = notasPorJugador[id], notas.visible { puntos[id] = Int((notas.general * 10.0).rounded()) }
+        }
         for voto in votosPorPartido[partidoId] ?? [] { puntos[voto.elegido] = (puntos[voto.elegido] ?? 0) + 1 }
         let equipos = EquiposParejos.armar(plantel(partido), puntos: puntos)
         datos.partidos[indice].equipos = equipos
@@ -1822,6 +1826,12 @@ import Observation
         calificadosPorPartido[partidoId] = hechos
         guardar(.calificacion(calificacion))
         Metricas.evento("califico", ["etiquetas": "\(validas.count)"])
+    }
+
+    /// Trae las notas de los que juegan que todavía no tengo (para armar equipos parejos).
+    func cargarNotasDelPlantel(_ partidoId: String) async {
+        guard let partido = partido(partidoId) else { return }
+        for id in plantel(partido).keys where notasPorJugador[id] == nil { await cargarNotas(id) }
     }
 
     func cargarNotas(_ jugadorId: String) async {
