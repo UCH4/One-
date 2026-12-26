@@ -165,6 +165,7 @@ export const ReelTester: React.FC = () => {
     <Pagina zona="arriba" titulo="Entrá al link de la bio" sub="uchalabs.pages.dev/probar" marcar={false} />,
     <Pagina zona="paso1" titulo="1 · Unite al grupo" sub="Tocá «Unirme al grupo»" />,
     <Destino titulo="Se abre Grupos de Google" sub="Con la cuenta de tu celu" sitio="groups.google.com" encabezado="one-testers" texto="Grupo de testers de One. Nadie ve tu mail." boton="Unirse al grupo" listo="Te uniste" colorBoton="#1a73e8" />,
+    <Consejo icono="⚠️" arriba="Misma cuenta de Google" texto="La del grupo tiene que ser la misma que usás en Google Play. Si no, la app no te aparece" />,
     <Pagina zona="paso2" titulo="2 · Aceptá la prueba" sub="Volvé a la página y tocá" />,
     <Destino titulo="Se abre Google Play" sub="Tocá el botón azul" sitio="play.google.com" encabezado="Únete al programa de prueba" texto="Prueba de One. Las versiones de prueba pueden ser inestables." boton="Convertirme en verificador" listo="Ya sos verificador" colorBoton="#1a73e8" />,
     <Consejo icono="⏳" arriba="¿Dice que no tenés acceso?" texto="Esperá un minuto y volvé a entrar" />,

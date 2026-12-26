@@ -1,10 +1,11 @@
-# Reel 11: cómo ser tester. Una línea por escena (12). ElevenLabs v3, voz Tomás.
+# Reel 11: cómo ser tester. Una línea por escena (13). ElevenLabs v3, voz Tomás.
 # Guardar como marketing/video/public/voz.mp3 y correr:
 # node marketing/video/armar-reel.mjs ReelTester marketing/textos/11-reel-testers-voz.txt posts/11-reel-testers.mp4
 [entusiasmado] ¿Querés probar One antes que nadie? Son tres pasos y un minuto.
 Entrá al link de mi bio.
 Paso uno: tocá "Unirme al grupo".
 Se abre Grupos de Google, con la cuenta de tu celu. Tocá "Unirse al grupo"... y listo.
+[serio] Ojo: tiene que ser la misma cuenta de Google que usás en Play Store. Si no, la app no te aparece.
 Paso dos: volvé a la página y tocá "Aceptar la prueba".
 Se abre Google Play: tocá el botón azul, "Convertirme en verificador".
 [tranquilo] Si te dice que no tenés acceso, no pasa nada: esperá un minuto y volvé a entrar.
