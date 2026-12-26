@@ -58,7 +58,10 @@ import Observation
     private(set) var ideas: [Idea] = []
     private(set) var patrocinios: [Patrocinio] = []
     /// Cuándo cambié mi foto: así se ve la nueva y no la guardada. 0 si no la cambié en esta sesión.
-    var versionFoto: Double = 0.0
+    /// Cuándo cambié mi foto por última vez: va en la dirección para no ver una vieja. Queda guardado en el teléfono.
+    var versionFoto: Double = UserDefaults.standard.double(forKey: "one_version_foto") {
+        didSet { UserDefaults.standard.set(versionFoto, forKey: "one_version_foto") }
+    }
     /// El último partido que creé, para ofrecer compartirlo.
     private(set) var ultimoCreado: Partido? = nil
     // Patrocinios ya contados como vistos en esta sesión.

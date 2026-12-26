@@ -3,6 +3,11 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
+## En preparación (versión 38)
+
+- **Administrar → Cuentas y bots**: lista de cuentas con señales de bot (sin zona, sin puestos, sin @usuario, nombre al azar o con números, sin ubicación) y botón para marcarlas (`one_sospechas`). Solo para `one_admins`.
+- **Foto de perfil**: en iPhone ya no se pierde al redibujarse la pantalla (se guarda en memoria y reintenta); la versión de mi foto queda guardada entre aperturas.
+
 ## Versión 37 (26/12/2026, en revisión en Play)
 
 - **Ranking de grupos** (ELO, arranca en 1000): el Worker suma solo cuando los dos organizadores de un vs entre grupos cargan el mismo resultado (`one_ranking`, `one_ranking_partidos` para no contar dos veces). La app no puede escribirlo.

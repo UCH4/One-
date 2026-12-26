@@ -33,6 +33,7 @@
 - Android (Play, prueba cerrada) e iPhone (instalación directa, sin App Store todavía).
 
 ## Herramientas internas
+- Administrar → Cuentas y bots (en Configurar), solo para quien tiene su documento en `one_admins/{uid}` (se crea a mano en la consola de Firebase). Marca cuentas en `one_sospechas`.
 - Modo demo con datos inventados para grabar publicidades: `marketing/grabar-app.sh` (solo Debug).
 - Publicar en Instagram por Make: `marketing/publicar.sh`. Reels con Remotion: `marketing/video`.
 - Subir a Play: `app-project/publicar-play.mjs`.
@@ -49,7 +50,7 @@
 - [ ] Clave del webhook de Make: MAKE_SECRETO en marketing/.env + filtro en Make.
 - [ ] Probar en Android que se inicie sesión con la clave limitada.
 - [x] Torneos: semis, final y campeón con resultados reales (v34).
-- [ ] Foto de perfil que desaparece al actualizar (investigando).
+- [x] Foto de perfil que desaparecía al redibujarse la pantalla en iPhone: ahora se guarda en memoria y se reintenta (v38).
 - [ ] Recortar permisos de la cuenta de servicio de Play a 2.
 - [ ] Cuenta de revisión en "Acceso a la app" de Play.
 - [ ] 12 testers × 14 días → pedir producción en Play.

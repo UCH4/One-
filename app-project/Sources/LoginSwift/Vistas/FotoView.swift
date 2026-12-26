@@ -11,19 +11,46 @@ struct Avatar: View {
     var version: Double = 0.0
     var borde: Color = Tema.lima
 
+    #if !SKIP && canImport(UIKit)
+    // En iPhone, AsyncImage se cancela cuando la pantalla se actualiza y la foto quedaba en las iniciales.
+    // Acá la foto se guarda en memoria y no se vuelve a pedir.
+    @State private var imagen: UIImage? = nil
+    #endif
+
     var body: some View {
-        AsyncImage(url: Fotos.direccion(uid, version: version)) { imagen in
-            imagen.resizable().scaledToFill()
-        } placeholder: {
-            Text(iniciales)
-                .font(Tema.titular(tamano * 0.4))
-                .foregroundStyle(Color.white)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Tema.panel)
-        }
+        contenido
         .frame(width: tamano, height: tamano)
         .clipShape(Circle())
         .overlay(Circle().stroke(borde, lineWidth: 2))
+    }
+
+    @ViewBuilder private var contenido: some View {
+        #if !SKIP && canImport(UIKit)
+        Group {
+            if let imagen = imagen ?? FotosEnMemoria.imagen(Fotos.direccion(uid, version: version)) {
+                Image(uiImage: imagen).resizable().scaledToFill()
+            } else {
+                sinFoto
+            }
+        }
+        .task(id: Fotos.direccion(uid, version: version)) {
+            imagen = await FotosEnMemoria.cargar(Fotos.direccion(uid, version: version))
+        }
+        #else
+        AsyncImage(url: Fotos.direccion(uid, version: version)) { imagen in
+            imagen.resizable().scaledToFill()
+        } placeholder: {
+            sinFoto
+        }
+        #endif
+    }
+
+    private var sinFoto: some View {
+        Text(iniciales)
+            .font(Tema.titular(tamano * 0.4))
+            .foregroundStyle(Color.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Tema.panel)
     }
 
     private var iniciales: String {
@@ -101,3 +128,43 @@ struct ElegirFotoView: View {
         }
     }
 }
+
+#if !SKIP && canImport(UIKit)
+/// Fotos ya bajadas, por dirección. Si una descarga se corta, se reintenta una vez.
+@MainActor enum FotosEnMemoria {
+    private static var guardadas: [URL: UIImage] = [:]
+    /// Las que no tienen foto (404), para no pedirlas a cada rato.
+    private static var sinFoto: [URL: Date] = [:]
+
+    static func imagen(_ url: URL?) -> UIImage? {
+        guard let url else { return nil }
+        return guardadas[url]
+    }
+
+    static func cargar(_ url: URL?) async -> UIImage? {
+        guard let url else { return nil }
+        if let ya = guardadas[url] { return ya }
+        if let cuando = sinFoto[url], Date().timeIntervalSince(cuando) < 120.0 { return nil }
+        for intento in 0..<2 {
+            do {
+                let (datos, respuesta) = try await URLSession.shared.data(from: url)
+                let codigo = (respuesta as? HTTPURLResponse)?.statusCode ?? 0
+                if codigo == 404 {
+                    sinFoto[url] = Date()
+                    return nil
+                }
+                if codigo == 200, let imagen = UIImage(data: datos) {
+                    if guardadas.count > 300 { guardadas.removeAll() }
+                    guardadas[url] = imagen
+                    return imagen
+                }
+            } catch {
+                // Cortada (por ejemplo, porque la pantalla se redibujó): espera un poco y prueba otra vez.
+                if Task.isCancelled { return nil }
+            }
+            if intento == 0 { try? await Task.sleep(nanoseconds: 600_000_000) }
+        }
+        return nil
+    }
+}
+#endif
