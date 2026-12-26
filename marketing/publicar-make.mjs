@@ -12,6 +12,8 @@ const aqui = path.dirname(new URL(import.meta.url).pathname);
 const env = fs.readFileSync(path.join(aqui, ".env"), "utf8");
 const webhook = (env.match(/^MAKE_WEBHOOK_IG=(.+)$/m) || [])[1]?.trim();
 if (!webhook) throw new Error("Falta MAKE_WEBHOOK_IG en marketing/.env");
+// Clave secreta que Make exige (filtro en el escenario). Sin ella, quien tenga la URL no puede publicar.
+const secreto = (env.match(/^MAKE_SECRETO=(.+)$/m) || [])[1]?.trim() ?? "";
 
 const [tipo, archivoTexto, ...urls] = process.argv.slice(2);
 const tipos = ["feed", "carrusel", "reel", "historia"];
@@ -35,7 +37,7 @@ for (const u of urls) {
 
 const r = await fetch(webhook, {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", ...(secreto ? { "x-clave": secreto } : {}) },
   body: JSON.stringify(cuerpo),
 });
 const texto = await r.text();
