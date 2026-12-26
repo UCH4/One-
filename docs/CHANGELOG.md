@@ -3,14 +3,14 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
-## En preparación (versión 36)
+## Versión 36 (26/12/2026, en revisión en Play)
 
 - **Disponible para reemplazos por puesto**: elegís tus puestos y solo te avisan si falta uno de esos (temas `cerca_F_C_puesto`; el Worker manda también a esos).
 - **Llegadas**: recordatorio 10 minutos antes (check-in para jugadores, "¿Llegaron todos?" para quien organiza) y panel con quién falta.
 - **Tu mes en One**: resumen de 30 días (partidos, goles, canchas, organizados, dupla) para compartir como imagen.
 - **Encuestas en los grupos** (`one_grupos/{id}/encuestas`, cada uno vota solo lo suyo).
 - **Deudores**: quien organiza ve quién no pagó y lo recuerda por el chat con el alias. **Lluvia**: con 60% o más, botón para preguntar en el chat si se juega.
-- Reglas nuevas (encuestas) y Worker nuevo (avisos por puesto): **falta publicarlos**.
+- Reglas nuevas (encuestas) y Worker nuevo (avisos por puesto): publicados.
 
 ## Versión 35 (26/12/2026, en revisión en Play)
 **Para quien juega**
