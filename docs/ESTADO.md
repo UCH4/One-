@@ -1,0 +1,57 @@
+# Estado de One: qué hay, qué falta, qué sigue
+
+> Fuente de verdad para no proponer cosas que ya existen. **Leer antes de sugerir features** y
+> actualizar cada vez que algo se termina, se descarta o aparece una idea nueva.
+> Última actualización: 2026-12-26 (versión 31 en Play; la 32 en preparación).
+
+## Ya está en la app (no proponer de nuevo)
+
+**Partidos**
+- Crear partido (formato 5/7/11, lugar, fecha, puestos, nivel, precio o gratis, alias para pagar). Repetir un partido, partido fijo semanal.
+- Buscar en mapa y lista, mapa por horario, filtros (puesto, formato, localidad, "Buscan refuerzo"), canchas de la zona.
+- Pedir lugar por puesto; el organizador acepta. Suplentes. **Lista de espera automática** (entra el primero si alguien se baja).
+- **¿Venís? / Voy – No voy** el día del partido.
+- **Equipos parejos automáticos** (hoy usan votos de figura; ver "Mejoras").
+- Figura del partido (votación 7 días). Resultado del partido cargado y validado.
+- "Falta uno cerca" (aviso urgente a la zona). **Refuerzo pago** (v29 como "Alquilar"; renombrado a Refuerzo en la 32): en las últimas 24 h el organizador ofrece $X, el jugador va "como refuerzo", alias para cobrar, "Disponible para reemplazos".
+- Compartir por WhatsApp, anotarse sin la app (página web), agregar al calendario, los avisos abren el partido.
+- Faltas y reputación ("Siempre cumple"), reportar un problema, moderación, bloquear.
+
+**Gente**
+- Perfil con foto, puestos por formato, zona y radio. Carta / tarjeta de jugador compartible. Logros.
+- **Calificar compañeros** (5 aspectos del 1 al 10, etiquetas, anónimo; nota visible con 3 o más).
+- Amigos (con lugar guardado), partidos de amigos, grupos fijos con chat, invitaciones.
+- Chats de partido, grupo y amigos, con buscador y secciones plegables.
+
+**Competir**
+- Torneos con equipos e inscriptos, ranking, equipo de la semana, desafío entre organizadores.
+
+**App**
+- Entrar con Google o mail, modo visitante (solo mapa), borrar cuenta.
+- Alertas de partidos nuevos, notificaciones (servidor de avisos en Cloudflare).
+- Guía, botón ?, novedades al actualizar, buscar actualización.
+- Android (Play, prueba cerrada) e iPhone (instalación directa, sin App Store todavía).
+
+## Herramientas internas
+- Modo demo con datos inventados para grabar publicidades: `marketing/grabar-app.sh` (solo Debug).
+- Publicar en Instagram por Make: `marketing/publicar.sh`. Reels con Remotion: `marketing/video`.
+- Subir a Play: `app-project/publicar-play.mjs`.
+
+## En curso / pendiente
+- [ ] Versión 32: Refuerzo (texto nuevo), equipos parejos con notas, transiciones de Android.
+- [ ] Publicar el servidor de avisos con "Buscan refuerzo cerca".
+- [ ] Recortar permisos de la cuenta de servicio de Play a 2.
+- [ ] Cuenta de revisión en "Acceso a la app" de Play.
+- [ ] 12 testers × 14 días → pedir producción en Play.
+- [ ] Apple: cuenta de desarrollador y dominio (falta permiso de la tarjeta).
+
+## Mejoras detectadas (no son features nuevas)
+- Equipos parejos: usar el promedio de las calificaciones en vez de los votos de figura del mismo partido.
+- Android: transiciones entre pestañas y al abrir pantallas.
+- Carta de jugador: mostrar las notas de calificación.
+- Error al crear un partido al llegar al límite.
+
+## Ideas sin hacer (para charlar)
+- Cancha patrocinada → poner Anuncios en "Sí" en Play cuando exista.
+- Goleadores e historial de resultados por grupo.
+- Pago dentro de la app: descartado por ahora (One no maneja plata).
