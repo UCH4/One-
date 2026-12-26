@@ -238,6 +238,44 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: calificaciones a los compañeros. Una por compañero y partido, hasta 48 h después,
+    // solo entre los que jugaron. Son anónimas: solo las lee quien las puso. Los promedios
+    // (one_notas) los arma el servidor de avisos y los lee cualquiera con cuenta.
+    // ==========================================================
+    match /one_calificaciones/{calificacionId} {
+      function juegaAca(p, persona) {
+        return (p.organizadorId == persona && p.get('puestoOrganizador', '') != '') || persona in p.aceptados;
+      }
+      function nota(d, clave) {
+        return d[clave] is int && d[clave] >= 2 && d[clave] <= 20;
+      }
+      function calificacionValida(d) {
+        let p = get(/databases/$(database)/documents/one_partidos/$(d.partidoId)).data;
+        return d.keys().hasOnly(['partidoId', 'votante', 'elegido', 'fecha', 'ataque', 'defensa', 'pase', 'fisico', 'actitud', 'etiquetas'])
+          && d.partidoId is string && d.elegido is string
+          && calificacionId == d.partidoId + '_' + currentUID() + '_' + d.elegido
+          && d.votante == currentUID()
+          && d.elegido != currentUID()
+          && d.fecha is number && d.fecha > request.time.toMillis() / 1000 - 600 && d.fecha < request.time.toMillis() / 1000 + 600
+          && nota(d, 'ataque') && nota(d, 'defensa') && nota(d, 'pase') && nota(d, 'fisico') && nota(d, 'actitud')
+          && (!('etiquetas' in d) || (d.etiquetas is list && d.etiquetas.size() >= 1 && d.etiquetas.size() <= 3
+              && d.etiquetas.hasOnly(['Re buena onda', 'Siempre puntual', 'Crack', 'Buen arquero', 'Líder', 'Juega para el equipo', 'Le pone garra'])))
+          && p.cancelado == false
+          && horasPara(p) < 0 && horasPara(p) > -48
+          && juegaAca(p, currentUID())
+          && juegaAca(p, d.elegido);
+      }
+      allow read: if isAuthenticated() && resource.data.votante == currentUID();
+      allow create: if isAuthenticated() && calificacionValida(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.votante == currentUID() && sinPerfil();
+    }
+    match /one_notas/{uid} {
+      allow read: if isAuthenticated();
+      // Solo al borrar la cuenta, ya sin perfil.
+      allow delete: if isAuthenticated() && uid == currentUID() && sinPerfil();
+    }
+
+    // ==========================================================
     // ONE: tokens de notificaciones de cada teléfono. Solo su dueño;
     // el servidor de avisos los lee con su propia cuenta, sin pasar por estas reglas.
     // ==========================================================

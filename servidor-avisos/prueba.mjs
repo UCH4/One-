@@ -1,6 +1,7 @@
 // Pruebas de qué se avisa y a quién, con una Firestore de mentira. Uso: node prueba.mjs
 import assert from 'node:assert/strict';
 import { armarAviso, cuando } from './src/avisos.js';
+import { promediar } from './src/notas.js';
 import { valor, campos } from './src/index.js';
 
 const ahora = 1_800_000_000;
@@ -410,6 +411,17 @@ await t('la página /probar: con el grupo da los tres pasos; sin el grupo, avisa
   // Un enlace que no es de Google Groups no se usa.
   const otro = await paginaProbar({ GRUPO_TESTERS: 'https://malo.com/x' }).text();
   assert.ok(!otro.includes('malo.com'));
+});
+
+
+await t('promedio de calificaciones, sin la más alta ni la más baja', () => {
+  const n = (ataque, etiquetas = []) => ({ ataque, defensa: 12, pase: 12, fisico: 12, actitud: 20, etiquetas });
+  const r = promediar([n(2, ['Crack']), n(14, ['Crack']), n(14), n(16, ['Re buena onda']), n(20)]);
+  assert.equal(r.cantidad, 5);
+  assert.equal(r.ataque, 7.3);
+  assert.equal(r.actitud, 10);
+  assert.equal(r.etiquetas.Crack, 2);
+  assert.equal(promediar([n(15)]).ataque, 7.5);
 });
 
 console.log(process.exitCode ? 'Hay pruebas que fallan' : `${bien} de ${bien} bien`);

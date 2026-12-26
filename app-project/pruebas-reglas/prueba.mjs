@@ -280,6 +280,24 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('no voto antes del partido', no(voto('beto', 'ana', 'futuro')));
   await t('no voto después de 7 días', no(voto('beto', 'ana', 'viejo')));
   await t('no voto sin haber jugado', no(voto('dani', 'beto')));
+
+  // Calificaciones: entre los que jugaron, una vez, hasta 48 h, anónimas.
+  const notas = { ataque: 14, defensa: 12, pase: 16, fisico: 11, actitud: 20 };
+  const califico = (quien, a, extra = {}, partidoId = 'jugado') => setDoc(doc(db(quien), `one_calificaciones/${partidoId}_${quien}_${a}`), { partidoId, votante: quien, elegido: a, fecha: Date.now() / 1000, ...notas, ...extra });
+  await t('califico a un compañero', si(califico('beto', 'caro', { etiquetas: ['Crack', 'Re buena onda'] })));
+  await t('no califico dos veces', no(califico('beto', 'caro')));
+  await t('no me califico a mí', no(califico('caro', 'caro')));
+  await t('nota fuera de rango', no(califico('caro', 'beto', { ataque: 21 })));
+  await t('nota con decimales', no(califico('caro', 'beto', { ataque: 7.5 })));
+  await t('etiqueta inventada', no(califico('caro', 'beto', { etiquetas: ['Malo'] })));
+  await t('no califico a quien no jugó', no(califico('caro', 'dani')));
+  await t('no califico sin haber jugado', no(califico('dani', 'beto')));
+  await t('no califico antes del partido', no(califico('beto', 'ana', {}, 'futuro')));
+  await t('no califico pasado el plazo', no(califico('beto', 'ana', {}, 'viejo')));
+  await t('leo lo que puse', si(getDoc(doc(db('beto'), 'one_calificaciones/jugado_beto_caro'))));
+  await t('el calificado no ve quién lo calificó', no(getDoc(doc(db('caro'), 'one_calificaciones/jugado_beto_caro'))));
+  await t('leer promedios', si(getDoc(doc(db('ana'), 'one_notas/caro'))));
+  await t('nadie escribe promedios', no(setDoc(doc(db('caro'), 'one_notas/caro'), { cantidad: 99 })));
 }
 
 // --- Lugar guardado, desafío vs y resultado validado.

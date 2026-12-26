@@ -17,9 +17,10 @@ HUELLAS_ANDROID = "8C:D4:64:82:2D:59:CB:B4:25:3B:D1:EE:D9:E1:8A:15:08:BF:0E:52:E
 [ai]
 binding = "AI"
 
-# Cada hora (a los 17 minutos): arma la semana siguiente de los partidos fijos que ya se jugaron (src/fijo.js).
+# Cada hora: a los 17 arma la semana siguiente de los partidos fijos que ya se jugaron (src/fijo.js)
+# y a los 47 recalcula los promedios de las calificaciones (src/notas.js).
 [triggers]
-crons = ["17 * * * *"]
+crons = ["17 * * * *", "47 * * * *"]
 
 # El secreto CUENTA_SERVICIO (la clave de la cuenta de servicio de Firebase) se carga con:
 #   wrangler secret put CUENTA_SERVICIO < ~/Downloads/archivo.json

@@ -12,6 +12,7 @@ import { paginaPartido, paginaAnotado, calendarioPartido } from './partido.js';
 import { avanzarEspera } from './espera.js';
 import { anotarDesdeLink } from './web.js';
 import { siguienteFijo, avisosDelFijo } from './fijo.js';
+import { promediar, camposNotas } from './notas.js';
 import { valor, campos } from './valores.js';
 import { paginaLegal } from './legal.js';
 import { paginaEstudio, imagenEstudio, paginaProbar } from './estudio.js';
@@ -138,7 +139,12 @@ export default {
   },
 
   // Cada hora (ver wrangler.toml): arma la semana siguiente de los partidos fijos que ya se jugaron.
-  async scheduled(_evento, entorno, contexto) {
+  // A los 47: los promedios de las calificaciones. Van en otra corrida por el límite de pedidos de cada una.
+  async scheduled(evento, entorno, contexto) {
+    if (evento.cron === '47 * * * *') {
+      contexto.waitUntil(actualizarNotas(entorno).catch((error) => console.error('Fallaron los promedios', error)));
+      return;
+    }
     contexto.waitUntil(armarFijos(entorno).catch((error) => console.error('Fallaron los partidos fijos', error)));
   },
 };
@@ -255,6 +261,66 @@ async function armarFijos(entorno) {
 }
 
 // Partidos fijos que ya terminaron (dos horas después de empezar), los más viejos primero.
+// Recalcula los promedios de quienes recibieron calificaciones nuevas desde la última corrida.
+// La marca de hasta dónde se contó queda en one_sistema/notas.
+async function actualizarNotas(entorno) {
+  const proyecto = entorno.PROYECTO;
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const raiz = `projects/${proyecto}/databases/(default)/documents`;
+  const marca = await leerDocumento(proyecto, acceso, 'one_sistema/notas');
+  const desde = typeof marca?.hasta === 'number' ? marca.hasta : 0;
+  const nuevas = await consultar(proyecto, acceso, {
+    from: [{ collectionId: 'one_calificaciones' }],
+    where: { fieldFilter: { field: { fieldPath: 'fecha' }, op: 'GREATER_THAN', value: { doubleValue: desde } } },
+    orderBy: [{ field: { fieldPath: 'fecha' }, direction: 'ASCENDING' }],
+    limit: 100,
+  });
+  if (nuevas.length === 0) return;
+  // Hasta 20 jugadores por corrida (dos pedidos cada uno); los demás, en la próxima.
+  const elegidos = [];
+  let hasta = desde;
+  for (const c of nuevas) {
+    if (!elegidos.includes(c.elegido)) {
+      if (elegidos.length >= 20) break;
+      elegidos.push(c.elegido);
+    }
+    hasta = Math.max(hasta, c.fecha);
+  }
+  for (const uid of elegidos) {
+    if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) continue;
+    const todas = await consultar(proyecto, acceso, {
+      from: [{ collectionId: 'one_calificaciones' }],
+      where: { fieldFilter: { field: { fieldPath: 'elegido' }, op: 'EQUAL', value: { stringValue: uid } } },
+      limit: 500,
+    });
+    const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}/one_notas/${uid}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: camposNotas(promediar(todas)) }),
+    });
+    if (!r.ok) console.error('No se pudieron guardar los promedios', uid, r.status, await r.text());
+  }
+  await fetch(`https://firestore.googleapis.com/v1/${raiz}/one_sistema/notas`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { hasta: { doubleValue: hasta } } }),
+  });
+}
+
+// Una consulta a Firestore; devuelve los documentos como JavaScript común.
+async function consultar(proyecto, acceso, structuredQuery) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery }),
+  });
+  if (!r.ok) {
+    console.error('Falló una consulta', r.status, await r.text());
+    return [];
+  }
+  return (await r.json()).filter((x) => x.document).map((x) => campos(x.document.fields));
+}
+
 async function partidosFijosTerminados(proyecto, acceso, ahora) {
   const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents:runQuery`, {
     method: 'POST',

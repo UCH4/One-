@@ -23,6 +23,7 @@ struct JugadorView: View {
                 MenuModeracion(usuarioId: jugadorId, nombre: nombre, contexto: "perfil:\(jugadorId)", etiqueta: "Agregar de amigo, reportar o bloquear", conVerPerfil: false)
                 if let jugador, !jugador.presentacion.isEmpty { Text(jugador.presentacion) }
                 if let reputacion = tienda.reputacion(jugadorId) { FichaReputacion(reputacion: reputacion) }
+                NotasView(jugadorId: jugadorId)
                 if let e = tienda.estadisticasDe(jugadorId) {
                     contenido(e, nombre: nombre, jugador: jugador)
                 } else {

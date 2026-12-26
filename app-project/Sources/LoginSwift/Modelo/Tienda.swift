@@ -38,6 +38,9 @@ import Observation
     private(set) var votosPorPartido: [String: [Voto]] = [:]
     // Cuántas veces me votaron figura (nil hasta que se carga).
     private(set) var misVotosFigura: Int? = nil
+    // Calificaciones: a quiénes ya califiqué en cada partido, y los promedios de cada jugador.
+    private(set) var calificadosPorPartido: [String: Set<String>] = [:]
+    private(set) var notasPorJugador: [String: Notas] = [:]
     // Resultados cargados de los partidos jugados.
     private(set) var resultados: [String: ResultadoCargado] = [:]
     // Código de amigo que llegó por un enlace de invitación, para agregarlo al entrar.
@@ -1781,6 +1784,47 @@ import Observation
             }
         }
         return mejor
+    }
+
+    // MARK: Calificar a los compañeros
+
+    /// Se califica hasta 48 horas después del partido, si jugué.
+    func puedoCalificar(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        guard !esVisitante, !partido.cancelado, partido.fecha < ahora, ahora.timeIntervalSince(partido.fecha) < Calificacion.horas * 3600.0 else { return false }
+        return plantel(partido)[perfil.id] != nil
+    }
+
+    /// Los compañeros que todavía no califiqué.
+    func porCalificar(_ partido: Partido) -> [Persona] {
+        let hechos = calificadosPorPartido[partido.id] ?? Set<String>()
+        return jugadoresDe(partido).filter { $0.id != perfil.id && !hechos.contains($0.id) && plantel(partido)[$0.id] != nil }
+    }
+
+    func cargarMisCalificaciones(_ partidoId: String) async {
+        guard let nube, !esVisitante else { return }
+        if let lista = try? await nube.traerMisCalificaciones(partidoId, yo: perfil.id) {
+            calificadosPorPartido[partidoId] = Set<String>(lista)
+        }
+    }
+
+    /// medios: aspecto -> nota en medios puntos (2 a 20). Una sola vez por compañero y partido.
+    func calificar(_ partidoId: String, _ elegido: String, medios: [String: Int], etiquetas: [String]) {
+        guard puedeCambiar(), let partido = partido(partidoId), puedoCalificar(partido), elegido != perfil.id, plantel(partido)[elegido] != nil,
+              !(calificadosPorPartido[partidoId]?.contains(elegido) ?? false) else { return }
+        var limpias: [String: Int] = [:]
+        for aspecto in Aspecto.allCases { limpias[aspecto.rawValue] = max(2, min(20, medios[aspecto.rawValue] ?? 12)) }
+        let validas = etiquetas.filter { Calificacion.etiquetasPosibles.contains($0) }
+        let calificacion = Calificacion(partidoId: partidoId, votante: perfil.id, elegido: elegido, medios: limpias, etiquetas: Array(validas.prefix(3)), fecha: Date())
+        var hechos = calificadosPorPartido[partidoId] ?? Set<String>()
+        hechos.insert(elegido)
+        calificadosPorPartido[partidoId] = hechos
+        guardar(.calificacion(calificacion))
+        Metricas.evento("califico", ["etiquetas": "\(validas.count)"])
+    }
+
+    func cargarNotas(_ jugadorId: String) async {
+        guard let nube else { return }
+        if let notas = try? await nube.traerNotas(jugadorId) { notasPorJugador[jugadorId] = notas }
     }
 
     func votarFigura(_ partidoId: String, _ elegido: String) {

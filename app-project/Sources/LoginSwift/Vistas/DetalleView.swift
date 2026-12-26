@@ -117,6 +117,7 @@ struct DetalleView: View {
                     ReservadosView(partido: partido)
                     EquiposView(partido: partido)
                     FiguraView(partido: partido)
+                    CalificarCompanerosView(partido: partido)
                     ResultadoPartidoView(partido: partido)
                     DesafioView(partido: partido, abrir: abrir)
                 }

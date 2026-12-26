@@ -99,6 +99,8 @@ enum Cambio {
     case mensajeGrupo(String, Mensaje)
     // Mi voto a la figura de un partido.
     case figura(Voto)
+    /// Lo que le puse a un compañero al terminar el partido.
+    case calificacion(Calificacion)
     // Un amigo reservado o invitado se suma solo: su pedido ya aceptado y su lugar, juntos.
     case meSumo(Solicitud)
     // Vincular mi partido con el de otro organizador para jugar "vs" (id del mío, id del rival, nombre de mi equipo).
@@ -179,6 +181,9 @@ enum Cambio {
     // Grupos fijos y votos a la figura.
     private var grupos: CollectionReference { base.collection("one_grupos") }
     private var votos: CollectionReference { base.collection("one_votos") }
+    private var calificaciones: CollectionReference { base.collection("one_calificaciones") }
+    /// Los promedios de cada jugador: los arma el servidor de avisos.
+    private var notas: CollectionReference { base.collection("one_notas") }
     // Resultados de los partidos jugados, con las validaciones de los que fueron.
     private var resultados: CollectionReference { base.collection("one_resultados") }
     // Problemas reportados desde la app: se leen solo desde la consola de Firebase.
@@ -452,6 +457,19 @@ enum Cambio {
     func traerVotos(_ partidoId: String) async throws -> [Voto] {
         let lista = try await votos.whereField("partidoId", isEqualTo: partidoId).getDocuments()
         return lista.documents.compactMap { Fichas.voto($0.data()) }
+    }
+
+    /// Los promedios que le pusieron a un jugador (nil si todavía no tiene).
+    func traerNotas(_ jugadorId: String) async throws -> Notas? {
+        let documento = try await notas.document(jugadorId).getDocument()
+        guard let datos = documento.data() else { return nil }
+        return Fichas.notas(datos)
+    }
+
+    /// A quiénes ya califiqué en un partido.
+    func traerMisCalificaciones(_ partidoId: String, yo: String) async throws -> [String] {
+        let lista = try await calificaciones.whereField("votante", isEqualTo: yo).whereField("partidoId", isEqualTo: partidoId).getDocuments()
+        return lista.documents.compactMap { $0.data()["elegido"] as? String }
     }
 
     /// Cuántas veces votaron a alguien como figura.
@@ -812,6 +830,10 @@ enum Cambio {
         // Sus faltas también se borran.
         let misFaltas = try await faltas.whereField("jugadorId", isEqualTo: uid).getDocuments(source: .server)
         for documento in misFaltas.documents { try await documento.reference.delete() }
+        // Las notas que puso y sus promedios.
+        let puestas = try await calificaciones.whereField("votante", isEqualTo: uid).getDocuments(source: .server)
+        for documento in puestas.documents { try await documento.reference.delete() }
+        try await notas.document(uid).delete()
     }
 
     // Guarda un cambio. Si Firestore lo rechaza, muestra un aviso.
@@ -937,6 +959,8 @@ enum Cambio {
             try await grupos.document(grupoId).collection("mensajes").document(mensaje.id).setData(Fichas.datos(mensaje))
         case .figura(let voto):
             try await votos.document(voto.id).setData(Fichas.datos(voto))
+        case .calificacion(let calificacion):
+            try await calificaciones.document(calificacion.id).setData(Fichas.datos(calificacion))
         case .meSumo(let solicitud):
             let lote = base.batch()
             lote.setData(Fichas.datos(solicitud), forDocument: solicitudes.document(solicitud.id))
@@ -1252,6 +1276,28 @@ enum Fichas {
 
     /// Lee un número desde fuera de Fichas.
     static func numeroPublico(_ valor: Any?) -> Double? { numero(valor) }
+
+    static func datos(_ calificacion: Calificacion) -> [String: Any] {
+        var datos: [String: Any] = [
+            "partidoId": calificacion.partidoId, "votante": calificacion.votante, "elegido": calificacion.elegido,
+            "fecha": calificacion.fecha.timeIntervalSince1970
+        ]
+        for aspecto in Aspecto.allCases { datos[aspecto.rawValue] = calificacion.medios[aspecto.rawValue] ?? 10 }
+        if !calificacion.etiquetas.isEmpty { datos["etiquetas"] = calificacion.etiquetas }
+        return datos
+    }
+
+    static func notas(_ datos: [String: Any]) -> Notas {
+        var promedios: [String: Double] = [:]
+        for aspecto in Aspecto.allCases {
+            if let valor = numero(datos[aspecto.rawValue]) { promedios[aspecto.rawValue] = valor }
+        }
+        var etiquetas: [String: Int] = [:]
+        if let crudas = datos["etiquetas"] as? [String: Any] {
+            for (clave, valor) in crudas { etiquetas[clave] = Int(numero(valor) ?? 0.0) }
+        }
+        return Notas(promedios: promedios, cantidad: Int(numero(datos["cantidad"]) ?? 0.0), etiquetas: etiquetas)
+    }
 
     static func datos(_ voto: Voto) -> [String: Any] {
         return ["partidoId": voto.partidoId, "votante": voto.votante, "elegido": voto.elegido]
