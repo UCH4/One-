@@ -1317,6 +1317,7 @@ enum Fichas {
         ]
         // Solo se guarda si es alquiler.
         if solicitud.alquilado { datos["alquilado"] = true }
+        if solicitud.alquilado && !solicitud.aliasCobro.isEmpty { datos["aliasCobro"] = solicitud.aliasCobro }
         return datos
     }
 
@@ -1326,7 +1327,7 @@ enum Fichas {
               let jugadorId = datos["jugadorId"] as? String,
               let posicion = Posicion(rawValue: texto(datos["posicion"])),
               let estado = EstadoSolicitud(rawValue: texto(datos["estado"])) else { return nil }
-        return Solicitud(id: id, partidoId: partidoId, organizadorId: organizadorId, jugadorId: jugadorId, jugadorNombre: texto(datos["jugadorNombre"]), posicion: posicion, estado: estado, alquilado: datos["alquilado"] as? Bool ?? false)
+        return Solicitud(id: id, partidoId: partidoId, organizadorId: organizadorId, jugadorId: jugadorId, jugadorNombre: texto(datos["jugadorNombre"]), posicion: posicion, estado: estado, alquilado: datos["alquilado"] as? Bool ?? false, aliasCobro: texto(datos["aliasCobro"]))
     }
 
     static func datos(_ falta: Falta) -> [String: Any] {

@@ -557,8 +557,16 @@ struct AlquilerView: View {
                 }
                 // A quién le debo plata.
                 ForEach(deudas) { deuda in
-                    Text("Pagale $\(partido.pagoJugador) a \(deuda.jugadorNombre). Pedile el alias por el chat.")
-                        .font(.footnote).fontWeight(.semibold).foregroundStyle(AlquilerView.naranja)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Pagale $\(partido.pagoJugador) a \(deuda.jugadorNombre).")
+                            .font(.footnote).fontWeight(.semibold).foregroundStyle(AlquilerView.naranja)
+                        if deuda.aliasCobro.isEmpty {
+                            Text("No cargó alias: pedíselo por el chat.").font(.caption).foregroundStyle(Tema.tenue)
+                        } else {
+                            Button("Copiar su alias: \(deuda.aliasCobro)") { Portapapeles.copiar(deuda.aliasCobro) }
+                                .font(.caption).foregroundStyle(Tema.lima)
+                        }
+                    }
                 }
             }
             .padding(14)
@@ -583,7 +591,7 @@ struct AlquilerView: View {
                 Icono(nombre: "dollarsign.circle.fill", tamano: 22.0, color: AlquilerView.naranja)
                 Text("Alquiler: te pagan $\(partido.pagoJugador)").font(.headline).foregroundStyle(AlquilerView.naranja)
             }
-            Text("Quien organiza busca un jugador de urgencia y le paga $\(partido.pagoJugador) al que venga. Tocá \"Alquilado\" en el puesto que quieras. Te paga por alias después del partido: pasale el tuyo por el chat.")
+            Text("Quien organiza busca un jugador de urgencia y le paga $\(partido.pagoJugador) al que venga. Tocá \"Alquilado\" en el puesto que quieras. Te paga por alias después del partido: cargá el tuyo en Configurar → Cobrar alquileres y se lo mandamos con tu pedido.")
                 .font(.footnote).foregroundStyle(Tema.tenue)
         }
         .padding(14)

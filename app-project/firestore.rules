@@ -643,7 +643,10 @@ service cloud.firestore {
       allow read: if isAuthenticated()
         && (resource.data.jugadorId == currentUID() || resource.data.organizadorId == currentUID());
       allow create: if isAuthenticated()
-        && request.resource.data.keys().hasOnly(['partidoId', 'organizadorId', 'jugadorId', 'jugadorNombre', 'posicion', 'estado', 'alquilado'])
+        && request.resource.data.keys().hasOnly(['partidoId', 'organizadorId', 'jugadorId', 'jugadorNombre', 'posicion', 'estado', 'alquilado', 'aliasCobro'])
+        // Alias para cobrar el alquiler: solo en un pedido de alquiler.
+        && (!('aliasCobro' in request.resource.data)
+            || (request.resource.data.get('alquilado', false) == true && textoEntre(request.resource.data.aliasCobro, 1, 60)))
         // Alquiler: solo se guarda en true, y solo si quien organiza ofrece pagar.
         && request.resource.data.get('alquilado', true) == true
         && (request.resource.data.get('alquilado', false) == false

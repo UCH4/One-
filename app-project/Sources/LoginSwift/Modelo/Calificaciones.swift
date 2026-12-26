@@ -1,5 +1,14 @@
 import Foundation
 
+/// El alias para cobrar alquileres. Vive solo en el teléfono: se manda junto con el pedido de alquiler,
+/// que lo ven únicamente el jugador y quien organiza.
+enum AliasCobro {
+    static var guardado: String {
+        get { UserDefaults.standard.string(forKey: "one_alias_cobro") ?? "" }
+        set { UserDefaults.standard.set(String(newValue.replacingOccurrences(of: " ", with: "").prefix(60)), forKey: "one_alias_cobro") }
+    }
+}
+
 /// Lo que se califica de cada compañero al terminar el partido.
 enum Aspecto: String, CaseIterable, Identifiable {
     case ataque, defensa, pase, fisico, actitud

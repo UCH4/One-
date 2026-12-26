@@ -387,6 +387,8 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   const posAlquiler = 'ala';
   await t('pedir como alquilado', si(setDoc(doc(beto, 'one_solicitudes/gratis1_beto'), { partidoId: 'gratis1', organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: posAlquiler, estado: 'pendiente', alquilado: true })));
   await t('alquilado en false no se guarda', no(setDoc(doc(caro, 'one_solicitudes/gratis1_caro'), { partidoId: 'gratis1', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: posAlquiler, estado: 'pendiente', alquilado: false })));
+  await t('alias para cobrar en pedido de alquiler', si(setDoc(doc(caro, 'one_solicitudes/gratis1_caro'), { partidoId: 'gratis1', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: posAlquiler, estado: 'pendiente', alquilado: true, aliasCobro: 'caro.mp' })));
+  await t('alias sin ser alquiler', no(setDoc(doc(daniDb, 'one_solicitudes/gratis1_dani'), { partidoId: 'gratis1', organizadorId: 'ana', jugadorId: 'dani', jugadorNombre: 'Dani', posicion: posAlquiler, estado: 'pendiente', aliasCobro: 'dani.mp' })));
   await t('alquilado sin pago ofrecido', no(setDoc(doc(caro, 'one_solicitudes/connivel_caro'), { partidoId: 'connivel', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: posAlquiler, estado: 'pendiente', alquilado: true })));
 
   // Problemas reportados desde Configurar.

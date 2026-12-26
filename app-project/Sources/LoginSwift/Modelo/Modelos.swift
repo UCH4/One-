@@ -342,6 +342,8 @@ struct Solicitud: Identifiable, Codable, Hashable {
     var estado: EstadoSolicitud
     /// Alquiler: viene a completar y quien organiza le paga lo ofrecido (pagoJugador del partido).
     var alquilado: Bool = false
+    /// Alias del jugador para que quien organiza le pague el alquiler ("" si no lo cargó).
+    var aliasCobro: String = ""
 }
 
 // Un mensaje del chat de un partido.
@@ -520,6 +522,8 @@ struct Filtros: Hashable {
     var tipo: TipoPartido? = nil
     /// Solo partidos que arma un amigo, o donde ya juega alguno.
     var amigos: FiltroAmigos? = nil
+    /// Solo partidos que pagan por jugar (alquiler de jugador).
+    var alquiler: Bool = false
 }
 
 /// Una cancha que paga por aparecer primera en su zona. Se cargan a mano desde la consola de Firebase.

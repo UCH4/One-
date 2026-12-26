@@ -170,6 +170,14 @@ struct BuscarView: View {
                     .buttonStyle(.plain)
                     .seleccionado(tienda.filtros.paraMi)
                 }
+                // Alquiler: partidos que pagan por jugar.
+                Button {
+                    tienda.filtros.alquiler = !tienda.filtros.alquiler
+                } label: {
+                    chip("Pagan por jugar", activo: tienda.filtros.alquiler)
+                }
+                .buttonStyle(.plain)
+                .seleccionado(tienda.filtros.alquiler)
                 // Menu despliega opciones.
                 Menu {
                     // nil saca el filtro.

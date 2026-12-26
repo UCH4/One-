@@ -149,6 +149,7 @@ struct AjustesView: View {
     @State private var elegirZona: Bool = false
     @State private var recordatorios: Bool = Recordatorios.activados
     @State private var cerca: Bool = Cerca.activado
+    @State private var aliasCobro: String = AliasCobro.guardado
     @State private var verAlertas: Bool = false
     // Ventana para borrar la cuenta abierta.
     @State private var borrarCuenta: Bool = false
@@ -217,6 +218,16 @@ struct AjustesView: View {
                 Stepper("Cerca es hasta \(perfil.radioKm) km", onIncrement: { cambiarRadio(1) }, onDecrement: { cambiarRadio(-1) })
             }
             .listRowBackground(Tema.panel)
+            Section("Cobrar alquileres") {
+                TextField("Tu alias, CBU o CVU", text: Binding(get: { aliasCobro }, set: {
+                    aliasCobro = $0
+                    AliasCobro.guardado = $0
+                }))
+                Text("Cuando vas como alquilado, se lo mandamos solo a quien organiza para que te pague. Queda guardado en tu teléfono.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+            }
+            .listRowBackground(Tema.panel)
             Section("Avisos") {
                 // Recordatorios que agenda el teléfono antes de cada partido.
                 Toggle("Recordatorios de partidos", isOn: Binding(get: { recordatorios }, set: {
@@ -227,14 +238,14 @@ struct AjustesView: View {
                 .tint(Tema.lima)
                 // Avisos push de la zona: por ahora solo en Android.
                 if Cerca.disponible {
-                    Toggle("Avisarme si falta uno cerca", isOn: Binding(get: { cerca }, set: {
+                    Toggle("Disponible para reemplazos", isOn: Binding(get: { cerca }, set: {
                         cerca = $0
                         Cerca.activado = $0
                         Cerca.preguntado = true
                         tienda.actualizarCerca()
                     }))
                     .tint(Tema.lima)
-                    Text("Te llega cuando a alguien de tu zona le falta un jugador. Como mucho, un aviso por partido.")
+                    Text("Te avisamos cuando a alguien de tu zona le falta un jugador de urgencia, y cuando alquilan: pagan por ir a completar. Como mucho, un aviso por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
                     Button(tienda.alertas.isEmpty ? "Crear una alerta de partido" : "Mis alertas (\(tienda.alertas.count))") { verAlertas = true }

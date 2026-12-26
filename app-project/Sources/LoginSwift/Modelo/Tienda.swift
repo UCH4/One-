@@ -534,6 +534,7 @@ import Observation
         if !participo(partido) {
             if let posicion = filtros.posicion, libres(partido, posicion) == 0 { return false }
             if filtros.paraMi && !faltaMiPuesto(partido) { return false }
+            if filtros.alquiler && partido.pagoJugador == 0 { return false }
         }
         return pasaDia(partido.fecha, ahora: ahora) && pasaFranja(partido.fecha)
     }
@@ -719,7 +720,8 @@ import Observation
         // Si el puesto está lleno, el pedido queda de suplente: el organizador lo acepta si alguien se baja.
         guard let partido = partido(partidoId), !esMio(partido), miSolicitud(partidoId) == nil, partido.cupos.contains(where: { $0.posicion == posicion }) else { return }
         // El id junta partido y jugador: así nadie puede pedir dos veces.
-        let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: posicion, estado: .pendiente, alquilado: alquilado && partido.pagoJugador > 0)
+        let solicitud = Solicitud(id: "\(partidoId)_\(perfil.id)", partidoId: partidoId, organizadorId: partido.organizadorId, jugadorId: perfil.id, jugadorNombre: perfil.nombre, posicion: posicion, estado: .pendiente, alquilado: alquilado && partido.pagoJugador > 0,
+                                  aliasCobro: alquilado && partido.pagoJugador > 0 ? AliasCobro.guardado : "")
         datos.solicitudes.append(solicitud)
         guardar(.pedido(solicitud))
         Metricas.evento("pidio_lugar", ["suplente": libres(partido, posicion) == 0 ? "si" : "no"])
