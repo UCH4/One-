@@ -3,7 +3,7 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
-## En preparación (versión 37)
+## Versión 37 (26/12/2026, en revisión en Play)
 
 - **Ranking de grupos** (ELO, arranca en 1000): el Worker suma solo cuando los dos organizadores de un vs entre grupos cargan el mismo resultado (`one_ranking`, `one_ranking_partidos` para no contar dos veces). La app no puede escribirlo.
 - **Racha** de semanas jugando, logro "En racha" (4 semanas) y aviso el jueves a las 18 si está por perderse.

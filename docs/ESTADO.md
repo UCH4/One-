@@ -41,7 +41,8 @@
 - [x] Versión 32 subida a Play (Refuerzo, equipos con notas, barra de Android). Servidor publicado.
 - [x] Versión 33 aprobada en Play (26/12).
 - [x] Versión 34: fase final de torneos y App Check.
-- [x] Versión 36 subida a Play (26/12, en revisión): avisos por puesto, llegadas, Tu mes en One, encuestas de grupo, deudores y lluvia. Reglas y Worker publicados.
+- [x] Versión 37 subida a Play (26/12, en revisión): ranking de grupos (Worker), racha, revancha. Reglas y Worker publicados.
+- [x] Versión 36 subida a Play (26/12): avisos por puesto, llegadas, Tu mes en One, encuestas de grupo, deudores y lluvia. Reglas y Worker publicados.
 - [x] Versión 35 subida a Play (26/12): check-in, torneos femeninos/mixtos, resultados de capitanes, goleadores de grupo, carta con notas, compartir campeón, logros Puntual y Embajador. Reglas publicadas. Servidor e índices publicados.
 - [x] Seguridad: reglas nuevas publicadas (26/12) y claves de Firebase limitadas a la app y a 5 APIs.
 - [ ] App Check (antibots): código en Android listo (v34, Play Integrity). Falta registrar la app en Firebase → App Check y, cuando la mayoría tenga la 34, exigirlo. iOS cuando haya cuenta de Apple.
@@ -61,5 +62,4 @@
 - Pago dentro de la app: descartado por ahora (One no maneja plata).
 
 ## Ideas pendientes
-- Ranking de grupos por puntos (necesita validación de los dos lados, como los capitanes en torneos).
 - Canchas con teléfono y precio (necesita datos reales).
