@@ -8,7 +8,7 @@ export function paginaInvitacion(codigoCrudo, descargaAndroid) {
   const codigo = (codigoCrudo || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   const abrir = `onefutbol://amigo/${codigo}`;
   const descarga = descargaAndroid
-    ? `<a class="boton secundario" href="${escapar(descargaAndroid)}">Bajar One para Android (beta)</a><p class="nota">Es la versión de prueba: te anotás con tu mail y te llega para instalarla. En iPhone sale pronto.</p>`
+    ? `<a class="boton secundario" href="${escapar(descargaAndroid)}">Bajar One de Google Play (Android)</a><p class="nota">En 3 toques: te unís a la prueba y la bajás de Play. En iPhone sale pronto.</p>`
     : '<p class="nota">La descarga para Android abre pronto.</p>';
   const html = `<!DOCTYPE html>
 <html lang="es">

@@ -41,7 +41,7 @@ export function paginaPartido(id, p, descargaAndroid, ahora = Date.now() / 1000)
     : '';
   const agendar = visible && p.fecha > ahora ? `<a class="boton secundario" href="/p/${encodeURIComponent(id)}.ics">Agregar al calendario</a>` : '';
   const descarga = descargaAndroid
-    ? `<a class="boton secundario" href="${escapar(descargaAndroid)}">Bajar One para Android (beta)</a><p class="nota">Te anotás con tu mail y te llega para instalarla. Después volvé a este link. En iPhone sale pronto.</p>`
+    ? `<a class="boton secundario" href="${escapar(descargaAndroid)}">Bajar One de Google Play (Android)</a><p class="nota">En 3 toques: te unís a la prueba y la bajás de Play. Después volvé a este link. En iPhone sale pronto.</p>`
     : '';
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -98,7 +98,7 @@ export function paginaAnotado(id, resultado, descargaAndroid) {
     ? `<h1>Listo, <span class="lima">${escapar(resultado.nombre)}</span></h1>
        <p>Le avisamos a ${escapar(resultado.partido.organizadorNombre)}. Si te acepta, tu nombre queda en el partido de ${escapar(resultado.partido.direccion)}, ${escapar(cuando(resultado.partido.fecha))}.</p>
        <a class="boton principal" href="${volver}.ics">Agregar al calendario</a>
-       ${descargaAndroid ? `<a class="boton secundario" href="${escapar(descargaAndroid)}">Bajar One para Android (beta)</a><p class="nota">Con la app ves quién juega, chateás con el equipo y te avisamos de partidos cerca.</p>` : ''}`
+       ${descargaAndroid ? `<a class="boton secundario" href="${escapar(descargaAndroid)}">Bajar One de Google Play (Android)</a><p class="nota">Con la app ves quién juega, chateás con el equipo y te avisamos de partidos cerca.</p>` : ''}`
     : `<h1>No pudimos <span class="lima">anotarte</span></h1>
        <p>${escapar(resultado?.error ?? 'Algo falló. Probá de nuevo en un rato.')}</p>
        <a class="boton principal" href="${volver}">Volver al partido</a>`;

@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 [vars]
 PROYECTO = "onemore-5539e"
 # Enlace público para anotarse como tester de Android (Firebase App Distribution).
-DESCARGA_ANDROID = "https://appdistribution.firebase.dev/i/ec6f16507beafc74"
+DESCARGA_ANDROID = "https://uchalabs.pages.dev/probar"
 # Grupo de Google de los testers de la prueba cerrada de Play: el que se une, queda como tester (página /probar).
 GRUPO_TESTERS = "https://groups.google.com/g/one-testers"
 # Huella (SHA-256) del certificado con que se firma la app de Android, para los App Links.

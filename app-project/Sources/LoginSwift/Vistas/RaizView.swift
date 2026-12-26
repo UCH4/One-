@@ -56,12 +56,17 @@ struct RaizView: View {
     @State private var pestana: Pestana = .perfil
     // Pantallas abiertas una encima de otra. Vacío: se ven las pestañas.
     @State private var camino: [Ruta] = []
+    @Environment(\.openURL) var openURL
 
     var body: some View {
         // NavigationStack maneja el avanzar y el volver.
         NavigationStack(path: $camino) {
             VStack(spacing: 0) {
                 if tienda.esVisitante { franjaVisitante }
+                #if SKIP
+                // La beta vieja (APK): ahora One se baja de Google Play.
+                if hayBuscadorDeVersion() { franjaPasarseAPlay }
+                #endif
                 paginas
                 if tienda.sinConexion { franjaSinConexion }
                 barra
@@ -167,6 +172,22 @@ struct RaizView: View {
     }
 
     // Se ve mientras no hay internet.
+    private var franjaPasarseAPlay: some View {
+        Button {
+            if let url = URL(string: "https://uchalabs.pages.dev/probar") { openURL(url) }
+        } label: {
+            Text("One ya está en Google Play. Tocá acá, desinstalá esta versión y bajala de Play: tu cuenta y tus partidos quedan.")
+                .font(.footnote)
+                .fontWeight(.semibold)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Tema.barra)
+                .frame(maxWidth: .infinity)
+                .padding(10)
+                .background(Tema.lima)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var franjaSinConexion: some View {
         Text("Sin conexión. Ves lo último que se cargó.")
             .font(.footnote)
