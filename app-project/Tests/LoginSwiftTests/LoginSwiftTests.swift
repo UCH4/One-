@@ -1140,4 +1140,16 @@ import Foundation
         #expect(e.cuantos(0) == 2)
     }
 
+
+    @Test func rachaDeSemanas() throws {
+        let ahora = Date()
+        let hoy = Estadisticas.semana(ahora)
+        let r = Estadisticas.rachas(Set([hoy - 1, hoy - 2, hoy - 3, hoy - 6, hoy - 7]), ahora: ahora)
+        #expect(r.actual == 3)
+        #expect(r.mejor == 3)
+        let corta = Estadisticas.rachas(Set([hoy - 2, hoy - 3]), ahora: ahora)
+        #expect(corta.actual == 0)
+        #expect(corta.mejor == 2)
+    }
+
 }

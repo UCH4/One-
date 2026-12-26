@@ -199,6 +199,15 @@ service cloud.firestore {
     // ONE: grupos fijos ("Los del martes"). Los ven y usan solo sus integrantes.
     // miembros es id -> nombre, e ids la misma lista, para poder buscar "mis grupos".
     // ==========================================================
+    // Ranking de grupos: lo escribe solo el servidor (cuando los dos lados de un vs cargan lo mismo).
+    match /one_ranking/{grupoId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+    match /one_ranking_partidos/{clave} {
+      allow read, write: if false;
+    }
+
     match /one_grupos/{grupoId} {
       // miembros/ids: los que están. invitados/invitadosIds: los invitados que todavía no aceptaron.
       // Nadie entra sin aceptar: quien lo creó solo invita; cada invitado se suma solo y con su nombre.

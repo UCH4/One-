@@ -455,4 +455,60 @@ await t('promedio de calificaciones, sin la más alta ni la más baja', () => {
   assert.equal(promediar([n(15)]).ataque, 7.5);
 });
 
+// ---------- Ranking de grupos ----------
+{
+  const { armarRanking, elo } = await import('./src/ranking.js');
+  const base = (extra = {}) => ({
+    'one_partidos/pa': { organizadorId: 'ana', vsId: 'pb', grupoId: 'ga', fecha: ahora - 3600, zona: 'Palermo', cancelado: false },
+    'one_partidos/pb': { organizadorId: 'beto', vsId: 'pa', grupoId: 'gb', fecha: ahora - 3600, zona: 'Palermo', cancelado: false },
+    'one_resultados/pa': { golesA: 3, golesB: 1 },
+    'one_resultados/pb': { golesA: 1, golesB: 3 },
+    'one_grupos/ga': { nombre: 'Los Pibes' },
+    'one_grupos/gb': { nombre: 'Atlético Martes' },
+    ...extra,
+  });
+  const correr = (docs, uid = 'ana', id = 'pa') => armarRanking({ partidoId: id }, uid, async (c) => docs[c] ?? null, ahora);
+  await t('ranking: ganar a uno igual suma 16', async () => {
+    const r = await correr(base());
+    assert.equal(r.clave, 'pa_pb');
+    assert.equal(r.filas.ga.puntos, 1016);
+    assert.equal(r.filas.gb.puntos, 984);
+    assert.equal(r.filas.ga.ganados, 1);
+    assert.equal(r.filas.gb.perdidos, 1);
+    assert.equal(r.filas.ga.nombre, 'Los Pibes');
+  });
+  await t('ranking: ganarle a uno mejor suma más', async () => {
+    assert.ok(elo(1000, 1200, 1) > elo(1000, 1000, 1));
+    assert.equal(elo(1000, 1000, 0.5), 0);
+  });
+  await t('ranking: si no coinciden los resultados no cuenta', async () => {
+    assert.equal(await correr(base({ 'one_resultados/pb': { golesA: 2, golesB: 2 } })), null);
+  });
+  await t('ranking: falta el resultado del rival', async () => {
+    const d = base(); delete d['one_resultados/pb'];
+    assert.equal(await correr(d), null);
+  });
+  await t('ranking: solo quien organiza lo pide', async () => {
+    assert.equal(await correr(base(), 'caro'), null);
+  });
+  await t('ranking: no se cuenta dos veces', async () => {
+    assert.equal(await correr(base({ 'one_ranking_partidos/pa_pb': { fecha: 1 } })), null);
+  });
+  await t('ranking: sin grupo de los dos lados no cuenta', async () => {
+    assert.equal(await correr(base({ 'one_partidos/pb': { organizadorId: 'beto', vsId: 'pa', grupoId: '', fecha: ahora - 3600 } })), null);
+  });
+  await t('ranking: contra el mismo grupo no cuenta', async () => {
+    assert.equal(await correr(base({ 'one_partidos/pb': { organizadorId: 'beto', vsId: 'pa', grupoId: 'ga', fecha: ahora - 3600 } })), null);
+  });
+  await t('ranking: partido que no se jugó todavía', async () => {
+    assert.equal(await correr(base({ 'one_partidos/pa': { organizadorId: 'ana', vsId: 'pb', grupoId: 'ga', fecha: ahora + 3600 } })), null);
+  });
+  await t('ranking: suma a lo que ya tenía', async () => {
+    const r = await correr(base({ 'one_ranking/ga': { puntos: 1100, jugados: 4, ganados: 3 } }));
+    assert.equal(r.filas.ga.jugados, 5);
+    assert.equal(r.filas.ga.ganados, 4);
+    assert.ok(r.filas.ga.puntos > 1100 && r.filas.ga.puntos < 1116);
+  });
+}
+
 console.log(process.exitCode ? 'Hay pruebas que fallan' : `${bien} de ${bien} bien`);

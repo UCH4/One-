@@ -82,6 +82,19 @@ enum Recordatorios {
         return Array(ordenados.prefix(maximo))
     }
 
+    /// Si viene en racha y esta semana todavía no tiene partido: un aviso el jueves a las 18 para no perderla.
+    static func racha(_ e: Estadisticas, partidos: [Partido], yo: String, ahora: Date = Date()) -> Recordatorio? {
+        guard e.racha >= 2, !e.jugoEstaSemana else { return nil }
+        let semana = Estadisticas.semana(ahora)
+        let tiene = partidos.contains { !$0.cancelado && $0.fecha > ahora && Estadisticas.semana($0.fecha) == semana && ($0.aceptados[yo] != nil || $0.organizadorId == yo) }
+        guard !tiene else { return nil }
+        // Lunes de esta semana a las 0 (Argentina) + 3 días y 18 horas = jueves 18 h.
+        let lunes = Double(semana) * 7.0 * 86400.0 - 3.0 * 86400.0 + 3.0 * 3600.0
+        let jueves = Date(timeIntervalSince1970: lunes + 3.0 * 86400.0 + 18.0 * 3600.0)
+        guard jueves > ahora else { return nil }
+        return Recordatorio(id: "racha-\(semana)", titulo: "🔥 \(e.racha) semanas seguidas", texto: "Esta semana todavía no jugaste. Buscá un partido y no pierdas la racha.", fecha: jueves)
+    }
+
     /// La persona los puede apagar en Configurar perfil. Arrancan prendidos.
     static var activados: Bool {
         get { !UserDefaults.standard.bool(forKey: "one_sin_recordatorios") }

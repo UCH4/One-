@@ -12,6 +12,18 @@ struct GruposView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Grupos").font(Tema.titular(36))
                 Text("Los de siempre: un chat para todos, y partidos que solo ven ustedes.").foregroundStyle(Tema.tenue)
+                NavigationLink { RankingGruposView() } label: {
+                    HStack {
+                        Icono(nombre: Icono.trofeo, tamano: 20.0, color: Tema.lima)
+                        Text("Ranking de grupos").fontWeight(.semibold)
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(Tema.tenue)
+                    }
+                    .padding(14)
+                    .background(Tema.panel)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
                 ForEach(tienda.gruposInvitado, id: \.id) { grupo in
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Te invitaron a \(grupo.nombre)").font(.headline)
@@ -378,6 +390,53 @@ struct NuevaEncuestaView: View {
                     .disabled(!Encuesta.valida(pregunta: pregunta, opciones: opciones))
                 }
             }
+        }
+    }
+}
+
+/// Ranking de grupos: suma cuando un grupo le juega un vs a otro y los dos organizadores cargan el mismo resultado.
+struct RankingGruposView: View {
+    @Environment(Tienda.self) var tienda
+    @State private var cargando: Bool = true
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Ranking de grupos").font(Tema.titular(32))
+                Text("Armá un partido para tu grupo y desafiá al partido de otro grupo. Cuando los dos organizadores cargan el mismo resultado, se suman los puntos: ganarle a uno de más arriba suma más.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+                if cargando {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if tienda.rankingGrupos.isEmpty {
+                    Vacio(titulo: "Todavía no hay grupos", detalle: "El primero que gane un vs aparece acá.")
+                }
+                let mios = Set(tienda.grupos.map { $0.id })
+                ForEach(Array(tienda.rankingGrupos.enumerated()), id: \.element.id) { indice, fila in
+                    HStack(spacing: 12) {
+                        Text("\(indice + 1)").font(.headline).foregroundStyle(indice < 3 ? Tema.lima : Tema.tenue).frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(fila.nombre).fontWeight(mios.contains(fila.id) ? .bold : .semibold)
+                            Text("\(fila.ganados)G \(fila.empatados)E \(fila.perdidos)P\(fila.zona.isEmpty ? "" : " · " + fila.zona)").font(.caption).foregroundStyle(Tema.tenue)
+                        }
+                        Spacer()
+                        Text("\(fila.puntos)").font(.headline).foregroundStyle(Tema.lima)
+                    }
+                    .padding(12)
+                    .background(mios.contains(fila.id) ? Tema.fondo : Tema.panel)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(mios.contains(fila.id) ? Tema.lima : Color.clear, lineWidth: 1))
+                }
+            }
+            .foregroundStyle(Color.white)
+            .padding(20)
+        }
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        .navigationTitle("Ranking")
+        .tituloChico()
+        .task {
+            await tienda.cargarRankingGrupos()
+            cargando = false
         }
     }
 }

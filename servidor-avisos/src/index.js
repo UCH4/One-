@@ -6,6 +6,7 @@
 // 3. manda la notificación por Firebase Cloud Messaging a quienes corresponde.
 // Nadie puede usarlo para mandar avisos inventados: el texto lo arma el servidor con lo que hay en Firestore.
 
+import { armarRanking, guardarRanking } from './ranking.js';
 import { armarAviso, condiciones } from './avisos.js';
 import { paginaInvitacion } from './invitar.js';
 import { paginaPartido, paginaAnotado, calendarioPartido } from './partido.js';
@@ -128,6 +129,13 @@ async function atender(pedido, entorno) {
       const acceso = await tokenDeGoogle(cuenta);
       const leer = (camino) => leerDocumento(entorno.PROYECTO, acceso, camino);
       const listar = (camino) => listarDocumentos(entorno.PROYECTO, acceso, camino);
+      // Resultado de un vs entre grupos: si los dos lados coinciden, suma al ranking.
+      if (evento?.tipo === 'resultadoVs') {
+        const cambios = await armarRanking(evento, uid, leer, Date.now() / 1000);
+        if (!cambios) return new Response('No cuenta todavía', { status: 200 });
+        const ok = await guardarRanking(entorno.PROYECTO, acceso, cambios);
+        return new Response(ok ? 'Ranking actualizado' : 'No se pudo', { status: ok ? 200 : 500 });
+      }
       // Se liberó un lugar: el único caso en que el servidor escribe (hace entrar al primero de la lista de espera).
       const resultado = evento?.tipo === 'lugarLibre'
         ? await avanzarEspera(evento, {

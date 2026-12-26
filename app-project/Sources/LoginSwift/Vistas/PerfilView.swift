@@ -507,6 +507,11 @@ struct ResumenMesView: View {
             let cartel = CartelMes(nombre: tienda.perfil.nombre, numeros: ResumenMesView.renglones(r), companero: r.companero.isEmpty ? "" : "Mi dupla: \(tienda.nombreDe(r.companero)) (\(r.vecesCompanero) partidos)")
             VStack(alignment: .leading, spacing: 10) {
                 Text("Tu mes en One").font(.headline)
+                let e = tienda.estadisticas
+                if e.racha >= 2 {
+                    Text(e.jugoEstaSemana ? "🔥 \(e.racha) semanas seguidas jugando" : "🔥 \(e.racha) semanas seguidas: jugá esta semana para no perderla")
+                        .font(.subheadline).fontWeight(.semibold)
+                }
                 Text(ResumenMesView.renglones(r).joined(separator: " · ")).foregroundStyle(Tema.lima).fontWeight(.semibold)
                 if !cartel.companero.isEmpty { Text(cartel.companero).font(.footnote).foregroundStyle(Tema.tenue) }
                 #if SKIP

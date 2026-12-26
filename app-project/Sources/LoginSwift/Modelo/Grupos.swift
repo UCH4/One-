@@ -49,12 +49,44 @@ struct Estadisticas: Hashable {
     var nocturnos: Int = 0
     // Partidos donde hizo check-in en la cancha.
     var llegadas: Int = 0
+    /// Semanas seguidas jugando, contando esta (o la pasada, si esta todavía no jugó).
+    var racha: Int = 0
+    /// La racha más larga que tuvo.
+    var mejorRacha: Int = 0
+    /// Ya jugó esta semana (si no, la racha está en juego).
+    var jugoEstaSemana: Bool = false
+
+    /// Número de semana, de lunes a domingo, en hora de Argentina (UTC−3).
+    static func semana(_ fecha: Date) -> Int {
+        Int(floor((fecha.timeIntervalSince1970 - 3.0 * 3600.0 + 3.0 * 86400.0) / (7.0 * 86400.0)))
+    }
+
+    /// Racha actual y la mejor, según las semanas en que jugó.
+    static func rachas(_ semanas: Set<Int>, ahora: Date) -> (actual: Int, mejor: Int) {
+        let hoy = semana(ahora)
+        var actual = 0
+        var s = semanas.contains(hoy) ? hoy : hoy - 1
+        while semanas.contains(s) {
+            actual += 1
+            s -= 1
+        }
+        var mejor = 0
+        var seguidas = 0
+        var anterior = Int.min
+        for x in semanas.sorted() {
+            seguidas = (x == anterior + 1) ? seguidas + 1 : 1
+            anterior = x
+            mejor = max(mejor, seguidas)
+        }
+        return (actual, mejor)
+    }
 
     /// Cuenta los partidos ya jugados donde estuvo, como jugador o como organizador.
     static func calcular(_ partidos: [Partido], yo: String, ahora: Date = Date()) -> Estadisticas {
         var resultado = Estadisticas()
         var porPuesto: [Posicion: Int] = [:]
         var formatos: Set<Int> = []
+        var semanas: Set<Int> = []
         for partido in partidos where !partido.cancelado && partido.fecha < ahora {
             var jugo: Posicion? = nil
             if partido.organizadorId == yo {
@@ -69,8 +101,13 @@ struct Estadisticas: Hashable {
                 formatos.insert(partido.formato.rawValue)
                 if Calendar.current.component(.hour, from: partido.fecha) >= 22 { resultado.nocturnos += 1 }
                 if partido.llegaron[yo] == true { resultado.llegadas += 1 }
+                semanas.insert(Estadisticas.semana(partido.fecha))
             }
         }
+        let r = Estadisticas.rachas(semanas, ahora: ahora)
+        resultado.racha = r.actual
+        resultado.mejorRacha = r.mejor
+        resultado.jugoEstaSemana = semanas.contains(Estadisticas.semana(ahora))
         resultado.puestosDistintos = porPuesto.count
         resultado.formatosDistintos = formatos.count
         // El más jugado; si empatan, el primero en la lista de puestos, para que no cambie solo.
@@ -274,4 +311,16 @@ struct Encuesta: Identifiable, Hashable {
         let o = opciones.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         return !p.isEmpty && p.count <= 120 && o.count >= 2 && o.count <= 4 && !o.contains(where: { $0.count > 40 }) && Set(o.map { $0.lowercased() }).count == o.count
     }
+}
+
+/// Una fila del ranking de grupos. La escribe solo el servidor, cuando los dos grupos cargan el mismo resultado de un vs.
+struct FilaRanking: Identifiable, Hashable {
+    var id: String
+    var nombre: String
+    var zona: String
+    var puntos: Int
+    var jugados: Int = 0
+    var ganados: Int = 0
+    var empatados: Int = 0
+    var perdidos: Int = 0
 }

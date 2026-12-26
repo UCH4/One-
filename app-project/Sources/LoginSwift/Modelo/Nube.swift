@@ -216,6 +216,12 @@ enum Cambio {
     private var anotadosWeb: CollectionReference { base.collection("one_anotados_web") }
 
     /// El resultado de un partido y sus validaciones (nil si todavía no se cargó).
+    /// Los 50 grupos con más puntos.
+    func traerRankingGrupos() async throws -> [FilaRanking] {
+        let lista = try await base.collection("one_ranking").order(by: "puntos", descending: true).limit(to: 50).getDocuments()
+        return lista.documents.compactMap { Fichas.filaRanking($0.documentID, $0.data()) }
+    }
+
     func traerResultado(_ partidoId: String) async throws -> ResultadoCargado? {
         let documento = try await resultados.document(partidoId).getDocument()
         guard let datos = documento.data(), let resultado = Fichas.resultado(partidoId, datos) else { return nil }
@@ -285,6 +291,8 @@ enum Cambio {
         case .mensaje(let m): return [["tipo": "mensaje", "partidoId": m.partidoId, "mensajeId": m.id]]
         case .edicion(let p): return [["tipo": "edicion", "partidoId": p.id]]
         case .cancelacion(let id): return [["tipo": "cancelacion", "partidoId": id]]
+        // Si es un vs entre grupos y el rival cargó lo mismo, el servidor suma al ranking.
+        case .resultado(let r): return [["tipo": "resultadoVs", "partidoId": r.partidoId]]
         case .invitacion(let i): return [["tipo": "invitacion", "torneoId": i.torneoId, "invitacionId": i.id]]
         case .mensajeTorneo(let torneoId, let m): return [["tipo": "mensajeTorneo", "torneoId": torneoId, "mensajeId": m.id]]
         case .mensajeAmigo(let amigoId, let m): return [["tipo": "mensajeAmigo", "charlaId": Nube.charla(uid, amigoId), "mensajeId": m.id]]
@@ -1536,6 +1544,16 @@ enum Fichas {
             "autorId": mensaje.autorId, "autorNombre": mensaje.autorNombre,
             "texto": mensaje.texto, "fecha": mensaje.fecha.timeIntervalSince1970
         ]
+    }
+
+    static func filaRanking(_ id: String, _ datos: [String: Any]) -> FilaRanking? {
+        guard let puntos = numero(datos["puntos"]) else { return nil }
+        var f = FilaRanking(id: id, nombre: texto(datos["nombre"]), zona: texto(datos["zona"]), puntos: Int(puntos))
+        f.jugados = Int(numero(datos["jugados"]) ?? 0.0)
+        f.ganados = Int(numero(datos["ganados"]) ?? 0.0)
+        f.empatados = Int(numero(datos["empatados"]) ?? 0.0)
+        f.perdidos = Int(numero(datos["perdidos"]) ?? 0.0)
+        return f
     }
 
     static func encuesta(_ id: String, grupoId: String, _ datos: [String: Any]) -> Encuesta? {

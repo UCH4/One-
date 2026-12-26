@@ -1751,7 +1751,8 @@ import Observation
 
     /// Vuelve a agendar los recordatorios si cambiaron mis partidos.
     func agendarRecordatorios(forzar: Bool = false) {
-        let nuevos = Recordatorios.para(datos.partidos, yo: perfil.id)
+        var nuevos = Recordatorios.para(datos.partidos, yo: perfil.id)
+        if let racha = Recordatorios.racha(estadisticas, partidos: datos.partidos, yo: perfil.id) { nuevos.append(racha) }
         guard forzar || nuevos != agendados else { return }
         agendados = nuevos
         Task { @MainActor in await Recordatorios.programar(nuevos) }
@@ -2346,6 +2347,15 @@ import Observation
 
     func mensajesGrupo(_ grupoId: String) -> [Mensaje] {
         (mensajesPorGrupo[grupoId] ?? []).filter { !bloqueado($0.autorId) }.sorted { $0.fecha < $1.fecha }
+    }
+
+    // MARK: Ranking de grupos
+
+    private(set) var rankingGrupos: [FilaRanking] = []
+
+    func cargarRankingGrupos() async {
+        guard let nube, let lista = try? await nube.traerRankingGrupos() else { return }
+        rankingGrupos = lista
     }
 
     // MARK: Encuestas del grupo
