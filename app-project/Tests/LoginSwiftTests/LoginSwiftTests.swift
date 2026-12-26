@@ -994,4 +994,41 @@ import Foundation
         let inicio = Date(timeIntervalSince1970: 0)
         #expect(Fixture.diaDeFecha(3, inicio: inicio).timeIntervalSince1970 == 14.0 * 86400.0)
     }
+
+    @Test func faseFinalDeTorneo() throws {
+        let equipos = ["a", "b", "c", "d"].map { Equipo(id: $0, torneoId: "t", nombre: $0.uppercased()) }
+        var partidos = Fixture.armar(equipos.map { $0.id })
+        // Gana siempre el de letra menor: tabla A, B, C, D.
+        for i in partidos.indices {
+            let localGana = partidos[i].local < partidos[i].visitante
+            partidos[i].golesLocal = localGana ? 2 : 0
+            partidos[i].golesVisitante = localGana ? 0 : 2
+        }
+        let tabla = Fixture.tabla(equipos, partidos)
+        let semis = Fixture.faseFinal(tabla)
+        #expect(semis.count == 2)
+        #expect(semis[0].local == "a")
+        #expect(semis[0].visitante == "d")
+        #expect(semis[1].local == "b")
+        #expect(semis[1].visitante == "c")
+        partidos += semis
+        #expect(Fixture.finalPendiente(partidos) == nil)
+        partidos[partidos.count - 2].golesLocal = 1
+        partidos[partidos.count - 2].golesVisitante = 3
+        partidos[partidos.count - 1].golesLocal = 2
+        partidos[partidos.count - 1].golesVisitante = 1
+        let final = try #require(Fixture.finalPendiente(partidos))
+        #expect(final.local == "d")
+        #expect(final.visitante == "b")
+        // La fase final no cambia la tabla.
+        #expect(Fixture.tabla(equipos, partidos).first?.id == "a")
+        partidos.append(final)
+        #expect(Fixture.campeon(partidos) == nil)
+        partidos[partidos.count - 1].golesLocal = 4
+        partidos[partidos.count - 1].golesVisitante = 2
+        #expect(Fixture.campeon(partidos) == "d")
+        #expect(Fixture.nombreRonda(Fixture.rondaFinal) == "Final")
+        // Con 3 equipos va directo a la final.
+        #expect(Fixture.faseFinal(Array(tabla.prefix(3))).first?.ronda == Fixture.rondaFinal)
+    }
 }

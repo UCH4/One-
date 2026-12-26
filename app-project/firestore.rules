@@ -803,8 +803,8 @@ service cloud.firestore {
           && textoEntre(d.organizadorNombre, 1, 40)
           && d.maxEquipos is int && d.maxEquipos >= 3 && d.maxEquipos <= 8
           && d.estado in ['inscripcion', 'jugando', 'terminado', 'cancelado']
-          // Con 8 equipos hay 28 partidos.
-          && d.partidos is map && d.partidos.size() <= 28;
+          // Con 8 equipos hay 28 partidos de liga, más 2 semis y la final.
+          && d.partidos is map && d.partidos.size() <= 31;
       }
 
       allow read: if isAuthenticated();

@@ -211,6 +211,7 @@ const torneo = { nombre: 'Copa', formato: 5, zona: 'Palermo', latitud: -34.58, l
 await t('crear torneo', si(setDoc(doc(ana, 'one_torneos/t'), torneo)));
 await t('torneo a nombre de otro', no(setDoc(doc(beto, 'one_torneos/x'), torneo)));
 await t('torneo jugando de entrada', no(setDoc(doc(ana, 'one_torneos/x'), { ...torneo, estado: 'jugando' })));
+await t('torneo con 32 partidos', no(setDoc(doc(ana, 'one_torneos/x'), { ...torneo, partidos: Object.fromEntries([...Array(32)].map((_, i) => ['p' + i, { ronda: 1, local: 'a', visitante: 'b' }])) })));
 await t('torneo de 20 equipos', no(setDoc(doc(ana, 'one_torneos/x'), { ...torneo, maxEquipos: 20 })));
 await t('torneo viejo', no(setDoc(doc(ana, 'one_torneos/x'), { ...torneo, fecha: 1 })));
 await t('leer torneo sin cuenta', no(getDoc(doc(nadie, 'one_torneos/t'))));

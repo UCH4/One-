@@ -33,6 +33,13 @@ struct PartidoTorneo: Identifiable, Codable, Hashable {
     var golesVisitante: Int? = nil
 
     var jugado: Bool { golesLocal != nil && golesVisitante != nil }
+    // Semis y final van después de la liga, con ronda 100 y 101.
+    var esFaseFinal: Bool { ronda >= Fixture.rondaSemi }
+    // Quién pasó (solo en fase final, donde no hay empate).
+    var ganador: String? {
+        guard let gl = golesLocal, let gv = golesVisitante, gl != gv else { return nil }
+        return gl > gv ? local : visitante
+    }
 }
 
 /// Liga todos contra todos. El fixture y los resultados los carga el organizador.
@@ -130,11 +137,52 @@ enum Fixture {
         return []
     }
 
+    static let rondaSemi = 100
+    static let rondaFinal = 101
+
+    /// Nombre de cada fecha para mostrar.
+    static func nombreRonda(_ ronda: Int) -> String {
+        if ronda == rondaSemi { return "Semifinales" }
+        if ronda == rondaFinal { return "Final" }
+        return "Fecha \(ronda)"
+    }
+
+    /// Día estimado también para semis y final: una semana después de la última fecha.
+    static func dia(_ ronda: Int, partidos: [PartidoTorneo], inicio: Date) -> Date {
+        guard ronda >= rondaSemi else { return diaDeFecha(ronda, inicio: inicio) }
+        let ultima = partidos.filter { !$0.esFaseFinal }.map { $0.ronda }.max() ?? 0
+        return diaDeFecha(ultima + 1 + (ronda - rondaSemi), inicio: inicio)
+    }
+
+    /// Partidos de la fase final con la tabla de la liga: semis, o final directa con 2 o 3 equipos.
+    static func faseFinal(_ tabla: [FilaTabla]) -> [PartidoTorneo] {
+        let cruces = llave(tabla)
+        if cruces.count == 2 {
+            return [PartidoTorneo(id: "s1", ronda: rondaSemi, local: cruces[0][0], visitante: cruces[0][1]),
+                    PartidoTorneo(id: "s2", ronda: rondaSemi, local: cruces[1][0], visitante: cruces[1][1])]
+        }
+        if cruces.count == 1 { return [PartidoTorneo(id: "final", ronda: rondaFinal, local: cruces[0][0], visitante: cruces[0][1])] }
+        return []
+    }
+
+    /// Si ya se jugaron las dos semis y falta la final, la devuelve.
+    static func finalPendiente(_ partidos: [PartidoTorneo]) -> PartidoTorneo? {
+        guard !partidos.contains(where: { $0.ronda == rondaFinal }),
+              let s1 = partidos.first(where: { $0.id == "s1" })?.ganador,
+              let s2 = partidos.first(where: { $0.id == "s2" })?.ganador else { return nil }
+        return PartidoTorneo(id: "final", ronda: rondaFinal, local: s1, visitante: s2)
+    }
+
+    /// Campeón: el ganador de la final.
+    static func campeon(_ partidos: [PartidoTorneo]) -> String? {
+        partidos.first(where: { $0.ronda == rondaFinal })?.ganador
+    }
+
     /// Ordena por puntos, después diferencia de gol, goles a favor y nombre.
     static func tabla(_ equipos: [Equipo], _ partidos: [PartidoTorneo]) -> [FilaTabla] {
         var filas: [String: FilaTabla] = [:]
         for equipo in equipos { filas[equipo.id] = FilaTabla(id: equipo.id, nombre: equipo.nombre) }
-        for partido in partidos {
+        for partido in partidos where !partido.esFaseFinal {
             guard let gl = partido.golesLocal, let gv = partido.golesVisitante,
                   var local = filas[partido.local], var visitante = filas[partido.visitante] else { continue }
             local.jugados += 1

@@ -1170,6 +1170,17 @@ import Observation
               let indice = torneo.partidos.firstIndex(where: { $0.id == partidoId }) else { return }
         torneo.partidos[indice].golesLocal = min(99, max(0, local))
         torneo.partidos[indice].golesVisitante = min(99, max(0, visitante))
+        // Con las dos semis jugadas, se arma la final.
+        if let final = Fixture.finalPendiente(torneo.partidos) { torneo.partidos.append(final) }
+        cambiarTorneo(torneo)
+    }
+
+    /// Cuando terminó la liga, arma semis (o la final) con la tabla.
+    func armarFaseFinal(_ torneoId: String) {
+        guard puedeCambiar(), var torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado == .jugando,
+              !torneo.partidos.contains(where: { $0.esFaseFinal }),
+              torneo.partidos.filter({ !$0.jugado }).isEmpty else { return }
+        torneo.partidos += Fixture.faseFinal(tabla(torneo))
         cambiarTorneo(torneo)
     }
 

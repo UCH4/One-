@@ -372,6 +372,20 @@ struct TorneoView: View {
         let organizo = tienda.esOrganizador(torneo) && torneo.estado == .jugando
         let tabla = tienda.tabla(torneo)
         let miEquipo = tienda.miInscripcion(torneo.id)?.equipo ?? ""
+        if let campeon = Fixture.campeon(torneo.partidos) {
+            HStack(spacing: 10) {
+                Image(systemName: "trophy.fill").font(.title2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Campeón").font(.caption).fontWeight(.semibold)
+                    Text(tienda.nombreEquipo(torneo.id, campeon) + (campeon == miEquipo ? " · ¡son ustedes!" : "")).font(.headline)
+                }
+                Spacer()
+            }
+            .foregroundStyle(Tema.barra)
+            .padding(14)
+            .background(Tema.lima)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
         // Dónde está mi equipo, bien a la vista.
         if let puesto = tabla.firstIndex(where: { $0.id == miEquipo }) {
             let fila = tabla[puesto]
@@ -381,7 +395,7 @@ struct TorneoView: View {
                     .font(.subheadline).fontWeight(.semibold).foregroundStyle(Tema.barra)
                 if let proximo = torneo.partidos.filter({ !$0.jugado && ($0.local == miEquipo || $0.visitante == miEquipo) }).min(by: { $0.ronda < $1.ronda }) {
                     let rival = proximo.local == miEquipo ? proximo.visitante : proximo.local
-                    Text("Próximo: vs \(tienda.nombreEquipo(torneo.id, rival)), fecha \(proximo.ronda) (\(Fechas.dia(Fixture.diaDeFecha(proximo.ronda, inicio: torneo.fecha))))")
+                    Text("Próximo: vs \(tienda.nombreEquipo(torneo.id, rival)), \(Fixture.nombreRonda(proximo.ronda).lowercased()) (\(Fechas.dia(Fixture.dia(proximo.ronda, partidos: torneo.partidos, inicio: torneo.fecha))))")
                         .font(.footnote).foregroundStyle(Tema.barra)
                 }
             }
@@ -402,7 +416,7 @@ struct TorneoView: View {
             }
             // Agrupa los partidos por fecha.
             ForEach(rondas(torneo), id: \.self) { ronda in
-                Text("Fecha \(ronda) · \(Fechas.dia(Fixture.diaDeFecha(ronda, inicio: torneo.fecha))) · \(torneo.zona)")
+                Text("\(Fixture.nombreRonda(ronda)) · \(Fechas.dia(Fixture.dia(ronda, partidos: torneo.partidos, inicio: torneo.fecha))) · \(torneo.zona)")
                     .font(.subheadline).fontWeight(.semibold).foregroundStyle(Tema.tenue).padding(.top, 4)
                 ForEach(torneo.partidos.filter { $0.ronda == ronda }) { partido in
                     Button {
@@ -416,7 +430,16 @@ struct TorneoView: View {
             }
         }
         if organizo {
-            BotonPrincipal(texto: "Terminar torneo", activo: torneo.partidos.allSatisfy { $0.jugado }) { tienda.terminarTorneo(torneo.id) }
+            let todoJugado = torneo.partidos.filter({ !$0.jugado }).isEmpty
+            let hayFaseFinal = torneo.partidos.contains(where: { $0.esFaseFinal })
+            if todoJugado && !hayFaseFinal && tabla.count >= 2 {
+                BotonPrincipal(texto: "Armar fase final") { tienda.armarFaseFinal(torneo.id) }
+                Text("Terminó la liga: se arman \(tabla.count >= 4 ? "las semis (1° vs 4° y 2° vs 3°)" : "la final (1° vs 2°)") con la tabla.")
+                    .font(.footnote).foregroundStyle(Tema.tenue)
+                BotonSecundario(texto: "Terminar sin fase final") { tienda.terminarTorneo(torneo.id) }
+            } else {
+                BotonPrincipal(texto: "Terminar torneo", activo: todoJugado) { tienda.terminarTorneo(torneo.id) }
+            }
             BotonSecundario(texto: "Cancelar torneo", color: Tema.aviso) { confirmarCancelar = true }
         }
     }
@@ -492,7 +515,11 @@ struct ResultadoView: View {
             Text("Resultado").font(Tema.titular(30))
             Stepper("\(tienda.nombreEquipo(torneoId, partido.local)): \(local)", onIncrement: { local = min(99, local + 1) }, onDecrement: { local = max(0, local - 1) })
             Stepper("\(tienda.nombreEquipo(torneoId, partido.visitante)): \(visitante)", onIncrement: { visitante = min(99, visitante + 1) }, onDecrement: { visitante = max(0, visitante - 1) })
-            BotonPrincipal(texto: "Guardar resultado", activo: !tienda.sinConexion) {
+            if partido.esFaseFinal {
+                Text(local == visitante ? "En la fase final tiene que haber un ganador: sumá los penales al resultado." : "Si hubo penales, sumalos al resultado.")
+                    .font(.footnote).foregroundStyle(local == visitante ? Tema.aviso : Tema.tenue)
+            }
+            BotonPrincipal(texto: "Guardar resultado", activo: !tienda.sinConexion && !(partido.esFaseFinal && local == visitante)) {
                 tienda.cargarResultado(torneoId, partidoId: partido.id, local: local, visitante: visitante)
                 dismiss()
             }
@@ -649,18 +676,21 @@ struct LlaveView: View {
     @Environment(Tienda.self) var tienda
 
     var body: some View {
-        let cruces = Fixture.llave(tabla)
+        let reales = torneo.partidos.filter { $0.esFaseFinal }
+        let semis = reales.filter { $0.ronda == Fixture.rondaSemi }
+        let final = reales.first(where: { $0.ronda == Fixture.rondaFinal })
+        let cruces = reales.isEmpty ? Fixture.llave(tabla) : (semis.isEmpty ? [[final?.local ?? "", final?.visitante ?? ""]] : semis.map { [$0.local, $0.visitante] })
         if !cruces.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                Text(torneo.estado == .terminado ? "Fase final" : "Fase final si terminara hoy").font(.headline)
+                Text(reales.isEmpty ? "Fase final si terminara hoy" : "Fase final").font(.headline)
                 HStack(alignment: .center, spacing: 10) {
                     // Semis (o directamente la final con 2 o 3 equipos).
                     VStack(spacing: 14) {
                         ForEach(Array(cruces.enumerated()), id: \.offset) { indice, cruce in
                             VStack(spacing: 0) {
-                                caja(cruce[0], puesto: posicion(cruce[0]))
+                                caja(cruce[0], puesto: posicion(cruce[0]), goles: goles(reales, cruce[0], semis.isEmpty ? Fixture.rondaFinal : Fixture.rondaSemi))
                                 Rectangle().fill(Tema.linea).frame(height: 1)
-                                caja(cruce[1], puesto: posicion(cruce[1]))
+                                caja(cruce[1], puesto: posicion(cruce[1]), goles: goles(reales, cruce[1], semis.isEmpty ? Fixture.rondaFinal : Fixture.rondaSemi))
                             }
                             .background(Tema.panel)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -673,7 +703,7 @@ struct LlaveView: View {
                         Rectangle().fill(Tema.linea).frame(width: 16, height: 2)
                         VStack(spacing: 4) {
                             Text("Final").font(.caption2).foregroundStyle(Tema.tenue)
-                            Text("Ganador semi 1\nvs\nGanador semi 2")
+                            Text(textoFinal(final))
                                 .font(.footnote)
                                 .multilineTextAlignment(.center)
                                 .padding(10)
@@ -691,13 +721,28 @@ struct LlaveView: View {
 
     private func posicion(_ id: String) -> Int { (tabla.firstIndex(where: { $0.id == id }) ?? 0) + 1 }
 
-    private func caja(_ id: String, puesto: Int) -> some View {
+    /// Goles de un equipo en su cruce de esa ronda, si ya se jugó.
+    private func goles(_ reales: [PartidoTorneo], _ id: String, _ ronda: Int) -> Int? {
+        guard let p = reales.first(where: { $0.ronda == ronda && ($0.local == id || $0.visitante == id) }) else { return nil }
+        return p.local == id ? p.golesLocal : p.golesVisitante
+    }
+
+    private func textoFinal(_ final: PartidoTorneo?) -> String {
+        guard let final else { return "Ganador semi 1\nvs\nGanador semi 2" }
+        let a = tienda.nombreEquipo(torneo.id, final.local)
+        let b = tienda.nombreEquipo(torneo.id, final.visitante)
+        if final.jugado { return "\(a) \(final.golesLocal ?? 0)\n\(b) \(final.golesVisitante ?? 0)" }
+        return "\(a)\nvs\n\(b)"
+    }
+
+    private func caja(_ id: String, puesto: Int, goles: Int? = nil) -> some View {
         HStack {
             Text("\(puesto)°").font(.caption).foregroundStyle(Tema.tenue).frame(width: 26)
             Text(tienda.nombreEquipo(torneo.id, id)).font(.footnote).fontWeight(id == miEquipo ? .bold : .regular)
                 .foregroundStyle(id == miEquipo ? Tema.lima : Color.white)
                 .lineLimit(1)
             Spacer()
+            if let goles { Text("\(goles)").font(.footnote).fontWeight(.bold).foregroundStyle(Tema.lima) }
         }
         .padding(.horizontal, 10)
         .frame(height: 40)
