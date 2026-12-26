@@ -18,6 +18,8 @@ struct TarjetaJugador: View {
     var version: Double = 0.0
     /// La foto ya bajada: hace falta para la imagen que se comparte en iPhone (ImageRenderer no espera a AsyncImage).
     var foto: Data? = nil
+    /// Lo que le pusieron sus compañeros: "NOTA 7,5 · Crack". Vacío si todavía no tiene.
+    var nota: String = ""
 
     /// Color del nivel: más brillante cuanto más alto.
     private var acento: Color {
@@ -72,6 +74,15 @@ struct TarjetaJugador: View {
                     dato("\(carta.rep)", "REP")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !nota.isEmpty {
+                Text(nota)
+                    .font(.caption)
+                    .fontWeight(.bold)
+                    .foregroundStyle(acento)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .padding(.top, 12)
             }
             Spacer(minLength: 8)
             Text("One · @ucha.lab").font(.caption2).foregroundStyle(Tema.tenue)
@@ -160,6 +171,7 @@ struct MiTarjetaView: View {
         }
         .task {
             await tienda.cargarEstadisticas()
+            await tienda.cargarNotas(tienda.perfil.id)
             foto = await Fotos.bajar(tienda.perfil.id, version: tienda.versionFoto)
             fotoLista = true
             #if !SKIP && canImport(UIKit)
@@ -181,14 +193,15 @@ struct MiTarjetaView: View {
             tester: tienda.perfil.tester == true,
             uid: tienda.perfil.id,
             version: tienda.versionFoto,
-            foto: foto
+            foto: foto,
+            nota: tienda.notasPorJugador[tienda.perfil.id]?.textoCarta ?? ""
         )
     }
 
     @ViewBuilder private func botonCompartir(_ tarjeta: TarjetaJugador) -> some View {
         #if SKIP
         BotonPrincipal(texto: fotoLista ? "Compartir" : "Preparando…", activo: fotoLista) {
-            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, media: tarjeta.carta.media, nivel: tarjeta.carta.nivel.rawValue, rep: tarjeta.carta.rep, tester: tarjeta.tester, foto: Fotos.archivoTemporal(foto))
+            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, media: tarjeta.carta.media, nivel: tarjeta.carta.nivel.rawValue, rep: tarjeta.carta.rep, tester: tarjeta.tester, foto: Fotos.archivoTemporal(foto), nota: tarjeta.nota)
         }
         #elseif canImport(UIKit)
         if let imagen {

@@ -1070,4 +1070,15 @@ import Foundation
         #expect(r.1 == 1)
     }
 
+
+    @Test func limitesAlCrear() throws {
+        let ahora = Date()
+        let cupos = [Cupo(posicion: Posicion.ala, cantidad: 1)]
+        #expect(Tienda.problemaAlCrear(fecha: ahora.addingTimeInterval(3600), cupos: cupos, reservados: 0, invitados: 0, semanas: 1, fijo: false, ahora: ahora) == nil)
+        #expect(Tienda.problemaAlCrear(fecha: ahora.addingTimeInterval(-3600), cupos: cupos, reservados: 0, invitados: 0, semanas: 1, fijo: false, ahora: ahora) != nil)
+        #expect(Tienda.problemaAlCrear(fecha: ahora.addingTimeInterval(360 * 86400), cupos: cupos, reservados: 0, invitados: 0, semanas: 4, fijo: false, ahora: ahora) != nil)
+        #expect(Tienda.problemaAlCrear(fecha: ahora.addingTimeInterval(3600), cupos: [], reservados: 0, invitados: 0, semanas: 1, fijo: false, ahora: ahora) != nil)
+        #expect(Tienda.problemaAlCrear(fecha: ahora.addingTimeInterval(3600), cupos: cupos, reservados: 23, invitados: 0, semanas: 1, fijo: false, ahora: ahora) != nil)
+    }
+
 }

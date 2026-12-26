@@ -16,7 +16,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 /// Dibuja la tarjeta de jugador (la misma de TarjetaView) y abre "Compartir" de Android con la imagen.
-internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, media: Int, nivel: String, rep: Int, tester: Boolean, foto: String) {
+internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, media: Int, nivel: String, rep: Int, tester: Boolean, foto: String, nota: String = "") {
     val actividad = PermisoAvisos.actividadActual?.get() ?: return
     val ancho = 1080
     val alto = 1600
@@ -119,6 +119,8 @@ internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: In
         texto(n, columna, fila, 120f, acento)
         texto(t, columna + pn.measureText(n) + 28f, fila, 44f, tenue)
     }
+    // Lo que le pusieron sus compañeros.
+    if (nota.isNotEmpty()) texto(nota, ancho / 2f, 1430f, 46f, acento, centro = true, maximo = 860f)
     texto("One · @ucha.lab", ancho / 2f, alto - 110f, 38f, tenue, negrita = false, centro = true)
 
     val carpeta = File(actividad.cacheDir, "tarjetas")

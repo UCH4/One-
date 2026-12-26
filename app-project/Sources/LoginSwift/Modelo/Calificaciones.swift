@@ -80,6 +80,12 @@ struct Notas: Hashable {
         return Array(ordenadas.prefix(3))
     }
 
+    /// Para la carta: "NOTA 7,5 · Crack · Líder". Vacío si todavía no tiene 3 calificaciones.
+    var textoCarta: String {
+        guard visible else { return "" }
+        return (["NOTA \(Notas.texto(general))"] + mejoresEtiquetas.prefix(2)).joined(separator: " · ")
+    }
+
     /// 7.5 -> "7,5"; 8.0 -> "8".
     static func texto(_ nota: Double) -> String {
         let medios = Int((nota * 2.0).rounded())

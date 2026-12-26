@@ -656,8 +656,23 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
+    /// Lo mismo que revisa el servidor al crear un partido, pero con un mensaje claro. nil si está todo bien.
+    static func problemaAlCrear(fecha: Date, cupos: [Cupo], reservados: Int, invitados: Int, semanas: Int, fijo: Bool, ahora: Date = Date()) -> String? {
+        if fecha < ahora.addingTimeInterval(-240) { return "Esa hora ya pasó. Elegí una fecha y hora que vengan." }
+        let repeticiones = fijo ? 1 : max(1, min(4, semanas))
+        let ultima = fecha.addingTimeInterval(Double(repeticiones - 1) * 7.0 * 86400.0)
+        if ultima > ahora.addingTimeInterval(365.0 * 86400.0) { return "Se puede armar hasta un año para adelante." }
+        if cupos.filter({ $0.cantidad > 0 }).isEmpty { return "Elegí al menos un puesto que falte." }
+        if reservados > 22 || invitados > 22 { return "Podés guardar o invitar hasta 22 amigos por partido." }
+        return nil
+    }
+
     @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, gratis: Bool = false, esperaAutomatica: Bool, fijo: Bool, cadaDias: Int = 7, vecesFijo: Int = 0) -> Bool {
         guard puedeCambiar() else { return false }
+        if let problema = Tienda.problemaAlCrear(fecha: fecha, cupos: cupos, reservados: reservados.count, invitados: invitados.count, semanas: semanas, fijo: fijo) {
+            aviso = problema
+            return false
+        }
         // El alias se copia tal cual para pagar: sin espacios.
         let aliasLimpio = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
         // Partido vs: dos nombres de equipo. Vacío: partido común.

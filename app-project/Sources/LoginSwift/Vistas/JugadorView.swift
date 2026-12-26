@@ -37,7 +37,10 @@ struct JugadorView: View {
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
         .navigationTitle("Perfil")
         .tituloChico()
-        .task { await tienda.cargarFichaJugador(jugadorId) }
+        .task {
+            await tienda.cargarFichaJugador(jugadorId)
+            await tienda.cargarNotas(jugadorId)
+        }
     }
 
     @ViewBuilder private func contenido(_ e: Estadisticas, nombre: String, jugador: Jugador?) -> some View {
@@ -53,7 +56,8 @@ struct JugadorView: View {
                 figura: e.votosFigura,
                 carta: Carta.calcular(e, puntosFaltas: puntos),
                 tester: jugador?.tester == true,
-                uid: jugadorId
+                uid: jugadorId,
+                nota: tienda.notasPorJugador[jugadorId]?.textoCarta ?? ""
             )
             Spacer()
         }
