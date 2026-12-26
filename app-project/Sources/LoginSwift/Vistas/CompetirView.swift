@@ -202,6 +202,8 @@ struct TorneoView: View {
     // Partido del fixture al que se le carga el resultado.
     @State private var resultado: PartidoTorneo? = nil
     @State private var confirmarCancelar: Bool = false
+    // Imagen del campeón ya armada, para compartir en iPhone.
+    @State private var cartel: URL? = nil
 
     var body: some View {
         ScrollView {
@@ -407,6 +409,7 @@ struct TorneoView: View {
             .padding(14)
             .background(Tema.lima)
             .clipShape(RoundedRectangle(cornerRadius: 10))
+            botonCompartirCampeon(torneo, campeon: campeon)
         }
         // Dónde está mi equipo, bien a la vista.
         if let puesto = tabla.firstIndex(where: { $0.id == miEquipo }) {
@@ -470,6 +473,34 @@ struct TorneoView: View {
             }
             BotonSecundario(texto: "Cancelar torneo", color: Tema.aviso) { confirmarCancelar = true }
         }
+    }
+
+    private func cartelDe(_ torneo: Torneo, campeon: String) -> CartelCampeon {
+        let final = torneo.partidos.first(where: { $0.ronda == Fixture.rondaFinal })
+        var texto = ""
+        if let final, let gl = final.golesLocal, let gv = final.golesVisitante {
+            texto = "Final: \(tienda.nombreEquipo(torneo.id, final.local)) \(gl) - \(gv) \(tienda.nombreEquipo(torneo.id, final.visitante))"
+        }
+        return CartelCampeon(torneo: torneo.nombre, campeon: tienda.nombreEquipo(torneo.id, campeon), final: texto, detalle: "\(torneo.formatoYTipo) en \(torneo.zona)")
+    }
+
+    /// Compartir el campeón como imagen para historias.
+    @ViewBuilder private func botonCompartirCampeon(_ torneo: Torneo, campeon: String) -> some View {
+        let c = cartelDe(torneo, campeon: campeon)
+        #if SKIP
+        BotonSecundario(texto: "Compartir el campeón") { compartirCampeonAndroid(torneo: c.torneo, campeon: c.campeon, final: c.final, detalle: c.detalle) }
+        #elseif canImport(UIKit)
+        Group {
+            if let cartel {
+                ShareLink(item: cartel) {
+                    Text("Compartir el campeón").fontWeight(.semibold).foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity).frame(height: Tema.altoCampo)
+                        .background(Tema.panel).clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+        .task(id: campeon) { cartel = CartelCampeon.guardar(c) }
+        #endif
     }
 
     /// Qué cargaron los capitanes de un partido que todavía no está en la tabla.
@@ -796,3 +827,41 @@ struct LlaveView: View {
     }
 }
 
+
+/// Cartel del campeón para compartir en historias. En Android se dibuja igual en CampeonAndroid.kt.
+struct CartelCampeon: View {
+    let torneo: String
+    let campeon: String
+    let final: String
+    let detalle: String
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Spacer()
+            Icono(nombre: Icono.trofeo, tamano: 72.0, color: Tema.lima)
+            Text("CAMPEÓN").font(.caption).fontWeight(.bold).foregroundStyle(Tema.tenue).padding(.top, 8)
+            Text(campeon.uppercased()).font(Tema.titular(40)).foregroundStyle(Tema.lima).lineLimit(1).minimumScaleFactor(0.5)
+            Text(torneo).font(.headline).foregroundStyle(Color.white)
+            if !final.isEmpty { Text(final).font(.subheadline).foregroundStyle(Color.white) }
+            if !detalle.isEmpty { Text(detalle).font(.footnote).foregroundStyle(Tema.tenue) }
+            Spacer()
+            Text("Armá tu torneo en One · @ucha.lab").font(.caption2).foregroundStyle(Tema.tenue)
+        }
+        .padding(24)
+        .frame(width: 320, height: 400)
+        .background(LinearGradient(colors: [Tema.panel, Tema.fondo, Tema.barra], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(Tema.lima, lineWidth: 3))
+    }
+
+    #if !SKIP && canImport(UIKit)
+    @MainActor static func guardar(_ cartel: CartelCampeon) -> URL? {
+        let renderer = ImageRenderer(content: cartel.padding(30).background(Tema.barra))
+        renderer.scale = 3.0
+        guard let datos = renderer.uiImage?.pngData() else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("campeon-one.png")
+        try? datos.write(to: url)
+        return url
+    }
+    #endif
+}

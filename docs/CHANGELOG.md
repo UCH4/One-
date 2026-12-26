@@ -9,6 +9,10 @@
 - **Torneos femeninos y mixtos**.
 - **Resultado de torneo por los capitanes**: cada uno carga su partido; si coinciden, el organizador lo pasa solo a la tabla. Si no, decide él.
 - **Logros Puntual y Embajador** (amigos nuevos que entran con tu link).
+- **Carta con las notas** de los compañeros (nota general y las 2 etiquetas más puestas), también en la imagen de Android.
+- **Grupos: goleadores y últimos resultados.**
+- **Compartir el campeón** como imagen para historias (iPhone y Android).
+- Crear partido: mensajes claros si la hora ya pasó, más de un año, sin puestos o más de 22 amigos.
 
 **Interno**
 - Reglas: `llegaron` en partidos (ventana de tiempo), `tipo` en torneos, `resultados/` de capitanes, `one_referidos`. 335/335. **Falta publicarlas antes de subir la 35.**

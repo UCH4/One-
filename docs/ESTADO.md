@@ -53,10 +53,7 @@
 - [ ] Apple: cuenta de desarrollador y dominio (falta permiso de la tarjeta).
 
 ## Mejoras detectadas (no son features nuevas)
-- Carta de jugador: mostrar las notas de calificación.
-- Error al crear un partido al llegar al límite.
 
 ## Ideas sin hacer (para charlar)
 - Cancha patrocinada → poner Anuncios en "Sí" en Play cuando exista.
-- Goleadores e historial de resultados por grupo.
 - Pago dentro de la app: descartado por ahora (One no maneja plata).
