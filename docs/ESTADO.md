@@ -40,7 +40,8 @@
 ## En curso / pendiente
 - [x] Versión 32 subida a Play (Refuerzo, equipos con notas, barra de Android). Servidor publicado.
 - [x] Versión 33 aprobada en Play (26/12).
-- [x] Versión 34 subida a Play (26/12, en revisión): fase final de torneos y App Check. Servidor e índices publicados.
+- [x] Versión 34: fase final de torneos y App Check.
+- [x] Versión 35 subida a Play (26/12, en revisión): check-in, torneos femeninos/mixtos, resultados de capitanes, goleadores de grupo, carta con notas, compartir campeón, logros Puntual y Embajador. Reglas publicadas. Servidor e índices publicados.
 - [x] Seguridad: reglas nuevas publicadas (26/12) y claves de Firebase limitadas a la app y a 5 APIs.
 - [ ] App Check (antibots): código en Android listo (v34, Play Integrity). Falta registrar la app en Firebase → App Check y, cuando la mayoría tenga la 34, exigirlo. iOS cuando haya cuenta de Apple.
 - [ ] Clave del webhook de Make: MAKE_SECRETO en marketing/.env + filtro en Make.

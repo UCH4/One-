@@ -3,7 +3,7 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
-## En preparación (versión 35)
+## Versión 35 (26/12/2026, en revisión en Play)
 **Para quien juega**
 - **Check-in en la cancha**: desde 45 min antes hasta 1 h después, con la ubicación (a menos de 500 m). En la lista se ve quién llegó.
 - **Torneos femeninos y mixtos**.
@@ -15,7 +15,7 @@
 - Crear partido: mensajes claros si la hora ya pasó, más de un año, sin puestos o más de 22 amigos.
 
 **Interno**
-- Reglas: `llegaron` en partidos (ventana de tiempo), `tipo` en torneos, `resultados/` de capitanes, `one_referidos`. 335/335. **Falta publicarlas antes de subir la 35.**
+- Reglas: `llegaron` en partidos (ventana de tiempo), `tipo` en torneos, `resultados/` de capitanes, `one_referidos`. 335/335. Publicadas.
 - Reel de torneos con app real + `armar-reel.mjs` (voz de ElevenLabs sincronizada por pausas).
 
 ## Versión 34 (26/12/2026, en revisión en Play)
