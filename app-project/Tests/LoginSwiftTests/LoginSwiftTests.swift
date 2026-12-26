@@ -1111,4 +1111,22 @@ import Foundation
         #expect(suyos.contains(where: { $0.id == "x-llegada" && $0.titulo == "¿Ya llegaste a la cancha?" }))
     }
 
+
+    @Test func resumenDelMes() throws {
+        let ahora = Date()
+        var a = Partido(id: "a", formato: Formato.cinco, direccion: "Cancha 1", zona: "", lugar: Coordenada(latitud: 0.0, longitud: 0.0), fecha: ahora.addingTimeInterval(-86400.0), organizadorId: "org", organizadorNombre: "Org", cupos: [], aceptados: [:], cancelado: false)
+        a.aceptados = ["yo": "ala", "juan": "pivot"]
+        var b = a
+        b.id = "b"
+        b.direccion = "Cancha 2"
+        var viejo = a
+        viejo.id = "viejo"
+        viejo.fecha = ahora.addingTimeInterval(-40.0 * 86400.0)
+        let r = ResumenMes.calcular([a, b, viejo], goles: ["a": ["yo": 2], "b": ["yo": 1]], yo: "yo", ahora: ahora)
+        #expect(r.jugados == 2)
+        #expect(r.goles == 3)
+        #expect(r.canchas == 2)
+        #expect(r.companero == "juan")
+    }
+
 }

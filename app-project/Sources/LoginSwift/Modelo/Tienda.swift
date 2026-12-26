@@ -2062,6 +2062,27 @@ import Observation
         return numeros
     }
 
+    /// Mis últimos 30 días.
+    var resumenMes: ResumenMes {
+        var goles: [String: [String: Int]] = [:]
+        for (id, cargado) in resultados { goles[id] = cargado.resultado.goles }
+        return ResumenMes.calcular(datos.partidos, goles: goles, yo: perfil.id)
+    }
+
+    /// Trae los resultados de mis partidos del último mes, para contar goles.
+    func cargarResultadosDelMes() async {
+        let desde = Date().addingTimeInterval(-ResumenMes.dias * 86400.0)
+        let mios = datos.partidos.filter { !$0.cancelado && $0.fecha < Date() && $0.fecha > desde && (juego($0) || (esMio($0) && !$0.puestoOrganizador.isEmpty)) }
+        for p in mios.prefix(20) where resultados[p.id] == nil { await cargarResultado(p.id) }
+    }
+
+    /// Nombre de alguien con quien jugué, buscándolo en los partidos.
+    func nombreDe(_ id: String) -> String {
+        if let n = jugador(id)?.nombre { return n }
+        if let p = datos.partidos.first(where: { $0.organizadorId == id }) { return p.organizadorNombre }
+        return datos.solicitudes.first(where: { $0.jugadorId == id })?.jugadorNombre ?? "un compañero"
+    }
+
     /// Números de otros jugadores, para su perfil (id -> estadísticas).
     var fichasJugador: [String: Estadisticas] = [:]
     /// Perfil de jugador que se pidió abrir desde cualquier pantalla (RaizView lo abre y lo vacía).

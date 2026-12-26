@@ -57,6 +57,8 @@ struct PerfilView: View {
                 EstadisticasView()
                 BotonSecundario(texto: "Ver mi tarjeta de jugador") { viendoTarjeta = true }
                 ResumenLogros()
+                ResumenMesView()
+                    .task { await tienda.cargarResultadosDelMes() }
                 // Lo que me pusieron mis compañeros.
                 NotasView(jugadorId: tienda.perfil.id)
                 // La cancha para elegir puesto. Se guarda al tocar.
@@ -492,4 +494,83 @@ struct PuestosDisponible: View {
             }
         }
     }
+}
+
+/// "Mi mes en One": lo de los últimos 30 días, con botón para compartirlo en historias.
+struct ResumenMesView: View {
+    @Environment(Tienda.self) var tienda
+    @State private var imagen: URL? = nil
+
+    var body: some View {
+        let r = tienda.resumenMes
+        if r.jugados > 0 {
+            let cartel = CartelMes(nombre: tienda.perfil.nombre, numeros: ResumenMesView.renglones(r), companero: r.companero.isEmpty ? "" : "Mi dupla: \(tienda.nombreDe(r.companero)) (\(r.vecesCompanero) partidos)")
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Tu mes en One").font(.headline)
+                Text(ResumenMesView.renglones(r).joined(separator: " · ")).foregroundStyle(Tema.lima).fontWeight(.semibold)
+                if !cartel.companero.isEmpty { Text(cartel.companero).font(.footnote).foregroundStyle(Tema.tenue) }
+                #if SKIP
+                BotonSecundario(texto: "Compartir mi mes") { compartirMesAndroid(nombre: cartel.nombre, numeros: cartel.numeros.joined(separator: "\n"), companero: cartel.companero) }
+                #elseif canImport(UIKit)
+                if let imagen {
+                    ShareLink(item: imagen) {
+                        Text("Compartir mi mes").fontWeight(.semibold).foregroundStyle(Color.white)
+                            .frame(maxWidth: .infinity).frame(height: Tema.altoCampo)
+                            .background(Tema.fondo).clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+                #endif
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            #if !SKIP && canImport(UIKit)
+            .task(id: cartel.numeros) { imagen = CartelMes.guardar(cartel) }
+            #endif
+        }
+    }
+
+    static func renglones(_ r: ResumenMes) -> [String] {
+        var lista = [r.jugados == 1 ? "1 partido" : "\(r.jugados) partidos"]
+        if r.goles > 0 { lista.append(r.goles == 1 ? "1 gol" : "\(r.goles) goles") }
+        if r.canchas > 1 { lista.append("\(r.canchas) canchas") }
+        if r.organizados > 0 { lista.append(r.organizados == 1 ? "1 organizado" : "\(r.organizados) organizados") }
+        return lista
+    }
+}
+
+/// El cartel de "Mi mes en One". En Android se dibuja igual en CampeonAndroid.kt.
+struct CartelMes: View {
+    let nombre: String
+    let numeros: [String]
+    let companero: String
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("MI MES EN ONE").font(.caption).fontWeight(.bold).foregroundStyle(Tema.tenue).padding(.top, 30)
+            Text(nombre.uppercased()).font(Tema.titular(32)).foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.5)
+            Spacer()
+            ForEach(numeros, id: \.self) { Text($0).font(Tema.titular(30)).foregroundStyle(Tema.lima) }
+            if !companero.isEmpty { Text(companero).font(.subheadline).foregroundStyle(Color.white).padding(.top, 8) }
+            Spacer()
+            Text("Sumate en One · @ucha.lab").font(.caption2).foregroundStyle(Tema.tenue)
+        }
+        .padding(24)
+        .frame(width: 320, height: 400)
+        .background(LinearGradient(colors: [Tema.panel, Tema.fondo, Tema.barra], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(Tema.lima, lineWidth: 3))
+    }
+
+    #if !SKIP && canImport(UIKit)
+    @MainActor static func guardar(_ cartel: CartelMes) -> URL? {
+        let renderer = ImageRenderer(content: cartel.padding(30).background(Tema.barra))
+        renderer.scale = 3.0
+        guard let datos = renderer.uiImage?.pngData() else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mes-one.png")
+        try? datos.write(to: url)
+        return url
+    }
+    #endif
 }

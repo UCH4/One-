@@ -66,3 +66,61 @@ internal fun compartirCampeonAndroid(torneo: String, campeon: String, final: Str
     }
     actividad.startActivity(Intent.createChooser(compartir, "Compartir el campeón"))
 }
+
+/// "Tu mes en One": el mismo cartel de ResumenMesView, dibujado para compartir en Android.
+internal fun compartirMesAndroid(nombre: String, numeros: String, companero: String) {
+    val actividad = PermisoAvisos.actividadActual?.get() ?: return
+    val ancho = 1080
+    val alto = 1350
+    val imagen = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+    val lienzo = Canvas(imagen)
+    val fondo = Color.rgb(14, 59, 42)
+    val panel = Color.rgb(21, 80, 58)
+    val barra = Color.rgb(10, 44, 31)
+    val lima = Color.rgb(216, 243, 78)
+    val tenue = Color.rgb(201, 222, 211)
+    lienzo.drawColor(barra)
+    val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
+    val carta = RectF(60f, 60f, ancho - 60f, alto - 60f)
+    pincel.shader = LinearGradient(carta.left, carta.top, carta.right, carta.bottom, intArrayOf(panel, fondo, barra), null, Shader.TileMode.CLAMP)
+    lienzo.drawRoundRect(carta, 84f, 84f, pincel)
+    pincel.shader = null
+    pincel.style = Paint.Style.STROKE
+    pincel.strokeWidth = 10f
+    pincel.color = lima
+    lienzo.drawRoundRect(carta, 84f, 84f, pincel)
+
+    fun texto(t: String, y: Float, tamano: Float, color: Int, negrita: Boolean = true) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = color
+        p.textSize = tamano
+        p.typeface = Typeface.create(Typeface.SANS_SERIF, if (negrita) Typeface.BOLD else Typeface.NORMAL)
+        p.textAlign = Paint.Align.CENTER
+        val medida = p.measureText(t)
+        if (medida > 860f) p.textSize = tamano * 860f / medida
+        lienzo.drawText(t, ancho / 2f, y, p)
+    }
+    texto("MI MES EN ONE", 260f, 64f, tenue)
+    texto(nombre.uppercase(), 380f, 96f, Color.WHITE)
+    // Cada número en su renglón: "12 partidos", "5 goles"...
+    var y = 560f
+    for (renglon in numeros.split("\n")) {
+        if (renglon.isEmpty()) continue
+        texto(renglon, y, 84f, lima)
+        y += 130f
+    }
+    if (companero.isNotEmpty()) texto(companero, y + 40f, 48f, Color.WHITE, negrita = false)
+    texto("Sumate en One · @ucha.lab", alto - 120f, 40f, tenue, negrita = false)
+
+    val carpeta = File(actividad.cacheDir, "tarjetas")
+    carpeta.mkdirs()
+    val archivo = File(carpeta, "mes-one.png")
+    archivo.outputStream().use { imagen.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val uri = FileProvider.getUriForFile(actividad, actividad.packageName + ".tarjetas", archivo)
+    val compartir = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    actividad.startActivity(Intent.createChooser(compartir, "Compartir mi mes"))
+}

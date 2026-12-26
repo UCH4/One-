@@ -212,3 +212,41 @@ enum Goleadores {
         return suma.map { (id: $0.key, goles: $0.value) }.sorted { $0.goles != $1.goles ? $0.goles > $1.goles : $0.id < $1.id }
     }
 }
+
+/// "Tu mes en One": lo que jugaste en los últimos 30 días, para compartir.
+struct ResumenMes: Hashable {
+    var jugados: Int = 0
+    var organizados: Int = 0
+    var goles: Int = 0
+    var canchas: Int = 0
+    /// Con quién más jugaste (id), si repetiste con alguien.
+    var companero: String = ""
+    var vecesCompanero: Int = 0
+
+    static let dias: Double = 30.0
+
+    static func calcular(_ partidos: [Partido], goles: [String: [String: Int]], yo: String, ahora: Date = Date()) -> ResumenMes {
+        var r = ResumenMes()
+        var lugares: Set<String> = []
+        var con: [String: Int] = [:]
+        let desde = ahora.addingTimeInterval(-dias * 86400.0)
+        for p in partidos where !p.cancelado && p.fecha < ahora && p.fecha > desde {
+            let organizo = p.organizadorId == yo
+            let jugo = p.aceptados[yo] != nil || (organizo && !p.puestoOrganizador.isEmpty)
+            if organizo { r.organizados += 1 }
+            guard jugo else { continue }
+            r.jugados += 1
+            lugares.insert(p.direccion.lowercased())
+            r.goles += goles[p.id]?[yo] ?? 0
+            var otros = Array(p.aceptados.keys)
+            if !p.puestoOrganizador.isEmpty { otros.append(p.organizadorId) }
+            for id in otros where id != yo { con[id] = (con[id] ?? 0) + 1 }
+        }
+        r.canchas = lugares.count
+        if let mejor = con.sorted(by: { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }).first, mejor.value >= 2 {
+            r.companero = mejor.key
+            r.vecesCompanero = mejor.value
+        }
+        return r
+    }
+}
