@@ -41,7 +41,7 @@ export const Cubo: React.FC<{ x: number; y: number; z: number; color: string; s?
 // salto: cuánto se eleva; brazos arriba al festejar.
 const PIEL = ["#e8b98a", "#c98d5e", "#f1cba5", "#8d5a3b"];
 const PELO = ["#2b1d12", "#5a3a1e", "#111111", "#c9a24a"];
-const Jugador: React.FC<{ x: number; y: number; camiseta: string; short?: string; salto?: number; festeja?: boolean; n?: number }> = ({ x, y, camiseta, short = "#1b1b1b", salto = 0, festeja = false, n = 0 }) => {
+export const Jugador: React.FC<{ x: number; y: number; camiseta: string; short?: string; salto?: number; festeja?: boolean; n?: number }> = ({ x, y, camiseta, short = "#1b1b1b", salto = 0, festeja = false, n = 0 }) => {
   const z = salto;
   const piel = PIEL[n % PIEL.length];
   const pelo = PELO[(n * 3) % PELO.length];
@@ -69,7 +69,7 @@ const Jugador: React.FC<{ x: number; y: number; camiseta: string; short?: string
 
 // La cancha: 16 x 10 cubos, con franjas, líneas y arcos.
 const ANCHO = 16, LARGO = 10;
-const Cancha: React.FC<{ giro: number; inclinacion?: number; zoom?: number; children?: React.ReactNode }> = ({ giro, inclinacion = 58, zoom = 1, children }) => (
+export const Cancha: React.FC<{ giro: number; inclinacion?: number; zoom?: number; children?: React.ReactNode }> = ({ giro, inclinacion = 58, zoom = 1, children }) => (
   <AbsoluteFill style={{ perspective: 2400, alignItems: "center", justifyContent: "center" }}>
     <div style={{
       position: "relative", width: ANCHO * U, height: LARGO * U, transformStyle: "preserve-3d",
@@ -111,7 +111,7 @@ const Marcador: React.FC<{ texto: string; color: string; e: number }> = ({ texto
   }}>{texto}</div>
 );
 
-const Fondo: React.FC = () => (
+export const Fondo: React.FC = () => (
   <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 45%, ${C.panel} 0%, ${C.barra} 75%)` }} />
 );
 
