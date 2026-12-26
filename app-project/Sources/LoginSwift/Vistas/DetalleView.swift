@@ -166,11 +166,11 @@ struct DetalleView: View {
                     CalendarioBoton(partido: partido)
                 }
                 // El mismo partido otra semana, con lugar guardado para los que jugaron. El fijo lo hace solo.
-                if tienda.esMio(partido) && !partido.esVs && !partido.fijo && !tienda.esVisitante {
+                if tienda.esMio(partido) && !partido.fijo && !tienda.esVisitante {
                     Button {
                         repitiendo = true
                     } label: {
-                        Label("Repetir otra semana", systemImage: "arrow.clockwise.circle")
+                        Label(partido.esVs ? "Armar la revancha" : "Repetir otra semana", systemImage: "arrow.clockwise.circle")
                             .fontWeight(.semibold)
                             .foregroundStyle(Tema.lima)
                             .frame(maxWidth: .infinity)
@@ -231,7 +231,9 @@ struct DetalleView: View {
             }
             Button("Volver", role: .cancel) { }
         } message: {
-            Text("Misma cancha, hora y puestos. Los que jugaron quedan con su lugar guardado hasta que confirman, y les avisamos.")
+            Text(tienda.partido(partidoId)?.esVs == true
+                 ? "Misma cancha, hora y equipo, con lugar guardado para los que jugaron. Después tocá \"Desafiar a otro partido\" y elegí el del rival cuando lo arme."
+                 : "Misma cancha, hora y puestos. Los que jugaron quedan con su lugar guardado hasta que confirman, y les avisamos.")
         }
     }
 

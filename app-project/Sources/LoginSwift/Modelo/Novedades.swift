@@ -11,6 +11,9 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
+        LoNuevo(version: 37, icono: "trophy.fill", titulo: "Ranking de grupos", texto: "Desafiá con tu grupo al partido de otro grupo. Si los dos organizadores cargan el mismo resultado, suman puntos: ganarle a uno de arriba suma más."),
+        LoNuevo(version: 37, icono: "calendar", titulo: "Racha", texto: "Cuántas semanas seguidas venís jugando. Si esta semana todavía no jugaste, te avisamos el jueves."),
+        LoNuevo(version: 37, icono: "play.fill", titulo: "Revancha", texto: "En un partido vs, \"Armar la revancha\" crea el mismo partido para otra semana con tu equipo."),
         LoNuevo(version: 36, icono: "bell.fill", titulo: "Avisos solo de tu puesto", texto: "En Configurar, con \"Disponible para reemplazos\" prendido, elegí tus puestos: te avisamos solo si falta uno de esos."),
         LoNuevo(version: 36, icono: "location.fill", titulo: "¿Llegaron todos?", texto: "10 minutos antes te avisamos para hacer check-in. Si organizás, ves quién falta y les escribís."),
         LoNuevo(version: 36, icono: "calendar", titulo: "Tu mes en One", texto: "En tu perfil: partidos, goles, canchas y tu dupla del mes, listo para compartir en historias."),

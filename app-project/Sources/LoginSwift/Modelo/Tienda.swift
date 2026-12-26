@@ -1476,7 +1476,8 @@ import Observation
 
     /// Arma el mismo partido otra semana, con lugar guardado para los que jugaron. Devuelve el id del nuevo.
     @discardableResult func repetir(_ partidoId: String) -> String? {
-        guard puedeCambiar(), let viejo = partido(partidoId), esMio(viejo), !viejo.esVs else { return nil }
+        // En un vs es la revancha: se arma mi lado con el mismo nombre de equipo, y después se desafía al rival.
+        guard puedeCambiar(), let viejo = partido(partidoId), esMio(viejo) else { return nil }
         let nuevo = Partido(
             id: UUID().uuidString, formato: viejo.formato, direccion: viejo.direccion, zona: viejo.zona, lugar: viejo.lugar,
             fecha: proximaSemana(viejo), organizadorId: perfil.id, organizadorNombre: perfil.nombre,
@@ -1485,8 +1486,14 @@ import Observation
             reservados: Tienda.guardadosParaRepetir(viejo), invitados: [:],
             nivel: viejo.nivel, tipo: viejo.tipo, alias: viejo.alias, gratis: viejo.gratis, esperaAutomatica: viejo.esperaAutomatica
         )
-        datos.partidos.append(nuevo)
-        guardar(.partido(nuevo))
+        var armado = nuevo
+        armado.equipo = viejo.equipo
+        datos.partidos.append(armado)
+        guardar(.partido(armado))
+        if viejo.esVs, let rival = partido(viejo.vsId) {
+            // Aviso en el chat del partido viejo: lo ven los que jugaron de mi lado.
+            enviar("🔁 \(viejo.equipo.isEmpty ? perfil.nombre : viejo.equipo) quiere la revancha contra \(rival.equipo.isEmpty ? rival.organizadorNombre : rival.equipo): \(Fechas.dia(armado.fecha)) a las \(Fechas.hora(armado.fecha)).", a: viejo.id)
+        }
         Metricas.evento("partido_repetido", ["formato": "\(viejo.formato.rawValue)"])
         return nuevo.id
     }

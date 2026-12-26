@@ -323,6 +323,10 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('el dueño no le cambia el nombre a otro', no(updateDoc(doc(ana, 'one_grupos/g1'), { 'miembros.ana': 'Ana', 'invitados.beto': 'Tonto' }).then(() => updateDoc(doc(ana, 'one_grupos/g1'), { 'miembros.beto': 'X', ids: ['ana', 'beto'] }))));
   await t('entro con otro nombre', no(updateDoc(doc(beto, 'one_grupos/g1'), { 'miembros.beto': 'Soporte', ids: ['ana', 'beto'], 'invitados.beto': deleteField(), invitadosIds: ['caro'] })));
   await t('acepto la invitación', si(updateDoc(doc(beto, 'one_grupos/g1'), { 'miembros.beto': 'Beto', ids: ['ana', 'beto'], 'invitados.beto': deleteField(), invitadosIds: ['caro'] })));
+  // Ranking de grupos: se lee, pero lo escribe solo el servidor.
+  await t('ranking: cualquiera lo lee', si(getDoc(doc(caro, 'one_ranking/g1'))));
+  await t('ranking: nadie lo escribe desde la app', no(setDoc(doc(ana, 'one_ranking/g1'), { nombre: 'Los Pibes', puntos: 5000 })));
+  await t('ranking: partidos contados ocultos', no(getDoc(doc(ana, 'one_ranking_partidos/a_b'))));
   // Encuestas del grupo.
   const encuesta = { autorId: 'ana', autorNombre: 'Ana', pregunta: '¿Quién va el jueves?', opciones: ['Voy', 'No puedo'], votos: {}, fecha: Math.floor(Date.now() / 1000) };
   await t('encuesta: la arma un integrante', si(setDoc(doc(ana, 'one_grupos/g1/encuestas/e1'), encuesta)));
