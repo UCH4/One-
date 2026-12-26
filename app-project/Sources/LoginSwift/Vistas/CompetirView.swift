@@ -53,7 +53,7 @@ struct FilaTorneo: View {
             Icono(nombre: Icono.trofeo, tamano: 24.0, color: Tema.lima).frame(width: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(torneo.nombre).font(.headline)
-                Text("\(torneo.formato.nombre) en \(torneo.zona), desde \(Fechas.dia(torneo.fecha))")
+                Text("\(torneo.formatoYTipo) en \(torneo.zona), desde \(Fechas.dia(torneo.fecha))")
                     .font(.subheadline)
                     .foregroundStyle(Tema.tenue)
                 Text(torneo.estado.nombre).font(.footnote).fontWeight(.semibold).foregroundStyle(torneo.estado == .cancelado ? Tema.aviso : Tema.lima)
@@ -75,6 +75,7 @@ struct CrearTorneoView: View {
     @Environment(\.dismiss) var dismiss
     @State private var nombre: String = ""
     @State private var formato: Formato = .cinco
+    @State private var tipo: TipoPartido = .abierto
     @State private var maxEquipos: Int = 6
     // Arranca en una semana.
     @State private var fecha: Date = Date().addingTimeInterval(7.0 * 86400.0)
@@ -129,6 +130,27 @@ struct CrearTorneoView: View {
                         }
                     }
                 }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Quiénes juegan").font(.headline)
+                    HStack(spacing: 8) {
+                        ForEach(TipoPartido.allCases) { opcion in
+                            Button {
+                                tipo = opcion
+                            } label: {
+                                Text(opcion.nombre)
+                                    .font(.subheadline)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(tipo == opcion ? Tema.barra : Color.white)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 46)
+                                    .background(tipo == opcion ? Tema.lima : Tema.panel)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                            .seleccionado(tipo == opcion)
+                        }
+                    }
+                }
                 Stepper("Hasta \(maxEquipos) equipos", onIncrement: { maxEquipos = min(8, maxEquipos + 1) }, onDecrement: { maxEquipos = max(3, maxEquipos - 1) })
                 Button {
                     elegirZona = true
@@ -150,7 +172,7 @@ struct CrearTorneoView: View {
                     Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
                 }
                 BotonPrincipal(texto: "Abrir inscripción", activo: pendiente == nil) {
-                    if tienda.crearTorneo(nombre: nombre, formato: formato, maxEquipos: maxEquipos, zona: zona, lugar: lugar?.punto ?? tienda.perfil.punto, fecha: fecha) {
+                    if tienda.crearTorneo(nombre: nombre, formato: formato, tipo: tipo, maxEquipos: maxEquipos, zona: zona, lugar: lugar?.punto ?? tienda.perfil.punto, fecha: fecha) {
                         dismiss()
                     }
                 }
@@ -208,7 +230,7 @@ struct TorneoView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(torneo.nombre).font(Tema.titular(34))
-                Text("\(torneo.formato.nombre) en \(torneo.zona)").foregroundStyle(Tema.tenue)
+                Text("\(torneo.formatoYTipo) en \(torneo.zona)").foregroundStyle(Tema.tenue)
                 Text("Desde \(Fechas.dia(torneo.fecha)) \(Fechas.hora(torneo.fecha)). Organiza \(tienda.esOrganizador(torneo) ? "vos" : torneo.organizadorNombre).")
                     .foregroundStyle(Tema.tenue)
                 Text(torneo.estado.nombre).fontWeight(.semibold).foregroundStyle(torneo.estado == .cancelado ? Tema.aviso : Tema.lima)
@@ -412,20 +434,26 @@ struct TorneoView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Fixture").font(.headline)
             if organizo {
-                Text("Tocá un partido para cargar el resultado.").font(.footnote).foregroundStyle(Tema.tenue)
+                Text("Tocá un partido para cargar el resultado. Si los dos capitanes cargan lo mismo, se carga solo.").font(.footnote).foregroundStyle(Tema.tenue)
+            } else if torneo.estado == .jugando && tienda.equipos(torneo.id).contains(where: { $0.id == tienda.perfil.id }) {
+                Text("Sos capitán: tocá tu partido para cargar cómo salió. Si el otro capitán carga lo mismo, queda en la tabla.").font(.footnote).foregroundStyle(Tema.tenue)
             }
             // Agrupa los partidos por fecha.
             ForEach(rondas(torneo), id: \.self) { ronda in
                 Text("\(Fixture.nombreRonda(ronda)) · \(Fechas.dia(Fixture.dia(ronda, partidos: torneo.partidos, inicio: torneo.fecha))) · \(torneo.zona)")
                     .font(.subheadline).fontWeight(.semibold).foregroundStyle(Tema.tenue).padding(.top, 4)
                 ForEach(torneo.partidos.filter { $0.ronda == ronda }) { partido in
+                    let capitan = torneo.estado == .jugando && !partido.jugado && tienda.miEquipoComoCapitan(partido, torneoId: torneo.id) != nil
                     Button {
-                        if organizo { resultado = partido }
+                        if organizo || capitan { resultado = partido }
                     } label: {
-                        filaPartido(torneo, partido)
+                        VStack(spacing: 2) {
+                            filaPartido(torneo, partido)
+                            estadoCargas(torneo, partido)
+                        }
                     }
                     .buttonStyle(.plain)
-                    .disabled(!organizo)
+                    .disabled(!organizo && !capitan)
                 }
             }
         }
@@ -441,6 +469,17 @@ struct TorneoView: View {
                 BotonPrincipal(texto: "Terminar torneo", activo: todoJugado) { tienda.terminarTorneo(torneo.id) }
             }
             BotonSecundario(texto: "Cancelar torneo", color: Tema.aviso) { confirmarCancelar = true }
+        }
+    }
+
+    /// Qué cargaron los capitanes de un partido que todavía no está en la tabla.
+    @ViewBuilder private func estadoCargas(_ torneo: Torneo, _ partido: PartidoTorneo) -> some View {
+        let cargas = tienda.resultados(torneo.id, partido.id)
+        if !partido.jugado && !cargas.isEmpty {
+            let texto: String = cargas.count == 1
+                ? "\(tienda.nombreEquipo(torneo.id, cargas[0].equipo)) cargó \(cargas[0].golesLocal)-\(cargas[0].golesVisitante). Falta el otro capitán."
+                : (Fixture.coinciden(partido, cargas) != nil ? "Los dos capitanes coinciden: lo confirma el organizador." : "Los capitanes no coinciden: decide el organizador.")
+            Text(texto).font(.caption).foregroundStyle(Fixture.coinciden(partido, cargas) == nil && cargas.count > 1 ? Tema.aviso : Tema.tenue)
         }
     }
 
@@ -519,8 +558,16 @@ struct ResultadoView: View {
                 Text(local == visitante ? "En la fase final tiene que haber un ganador: sumá los penales al resultado." : "Si hubo penales, sumalos al resultado.")
                     .font(.footnote).foregroundStyle(local == visitante ? Tema.aviso : Tema.tenue)
             }
+            let organizo = tienda.torneo(torneoId).map { tienda.esOrganizador($0) } ?? false
+            if !organizo {
+                Text("Si el otro capitán carga lo mismo, queda en la tabla. Si no, decide el organizador.").font(.footnote).foregroundStyle(Tema.tenue)
+            }
             BotonPrincipal(texto: "Guardar resultado", activo: !tienda.sinConexion && !(partido.esFaseFinal && local == visitante)) {
-                tienda.cargarResultado(torneoId, partidoId: partido.id, local: local, visitante: visitante)
+                if organizo {
+                    tienda.cargarResultado(torneoId, partidoId: partido.id, local: local, visitante: visitante)
+                } else {
+                    tienda.proponerResultado(torneoId, partido: partido, local: local, visitante: visitante)
+                }
                 dismiss()
             }
             BotonSecundario(texto: "Volver") { dismiss() }

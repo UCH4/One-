@@ -27,6 +27,8 @@ import Observation
     // Invitaciones a equipos por torneo: las que recibí y las que mandé.
     private(set) var invitacionesRecibidas: [String: [Invitacion]] = [:]
     private(set) var invitacionesEnviadas: [String: [Invitacion]] = [:]
+    // Resultados que cargaron los capitanes: id del torneo -> lista.
+    private(set) var resultadosPorTorneo: [String: [ResultadoCapitan]] = [:]
     // Chats de torneo: id del torneo -> mensajes.
     private(set) var mensajesPorTorneo: [String: [Mensaje]] = [:]
     // Chats privados: id del amigo -> mensajes.
@@ -214,6 +216,9 @@ import Observation
             meAgregaron(personas)
         case .invitaciones(let torneoId, let recibidas, let lista):
             if recibidas { invitacionesRecibidas[torneoId] = lista } else { invitacionesEnviadas[torneoId] = lista }
+        case .resultadosCapitanes(let torneoId, let lista):
+            resultadosPorTorneo[torneoId] = lista
+            aplicarResultadosCoincidentes(torneoId)
         case .mensajesTorneo(let torneoId, let mensajes):
             mensajesPorTorneo[torneoId] = mensajes
         case .mensajesAmigo(let amigoId, let mensajes):
@@ -1141,7 +1146,7 @@ import Observation
     func abrirTorneo(_ id: String) { nube?.seguirTorneo(id) }
     func cerrarTorneo(_ id: String) { nube?.dejarTorneo(id) }
 
-    @discardableResult func crearTorneo(nombre: String, formato: Formato, maxEquipos: Int, zona: String, lugar: Coordenada, fecha: Date) -> Bool {
+    @discardableResult func crearTorneo(nombre: String, formato: Formato, tipo: TipoPartido = .abierto, maxEquipos: Int, zona: String, lugar: Coordenada, fecha: Date) -> Bool {
         guard puedeCambiar() else { return false }
         let limpio = String(nombre.trimmingCharacters(in: .whitespaces).prefix(40))
         guard !limpio.isEmpty else { return false }
@@ -1149,7 +1154,8 @@ import Observation
             aviso = Moderacion.aviso
             return false
         }
-        let torneo = Torneo(id: UUID().uuidString, nombre: limpio, formato: formato, zona: String(zona.prefix(60)), lugar: lugar, fecha: fecha, organizadorId: perfil.id, organizadorNombre: perfil.nombre, maxEquipos: min(8, max(3, maxEquipos)))
+        var torneo = Torneo(id: UUID().uuidString, nombre: limpio, formato: formato, zona: String(zona.prefix(60)), lugar: lugar, fecha: fecha, organizadorId: perfil.id, organizadorNombre: perfil.nombre, maxEquipos: min(8, max(3, maxEquipos)))
+        torneo.tipo = tipo
         torneos.append(torneo)
         guardar(.torneo(torneo))
         return true
@@ -1230,6 +1236,38 @@ import Observation
         // Con las dos semis jugadas, se arma la final.
         if let final = Fixture.finalPendiente(torneo.partidos) { torneo.partidos.append(final) }
         cambiarTorneo(torneo)
+    }
+
+    /// Equipo que capitaneo en este partido, si juego en él como capitán.
+    func miEquipoComoCapitan(_ partido: PartidoTorneo, torneoId: String) -> String? {
+        guard equiposPorTorneo[torneoId]?.contains(where: { $0.id == perfil.id }) == true,
+              partido.local == perfil.id || partido.visitante == perfil.id else { return nil }
+        return perfil.id
+    }
+
+    func resultados(_ torneoId: String, _ partidoId: String) -> [ResultadoCapitan] {
+        (resultadosPorTorneo[torneoId] ?? []).filter { $0.partidoId == partidoId }
+    }
+
+    /// El capitán carga cómo salió su partido. Si el otro capitán carga lo mismo, queda.
+    func proponerResultado(_ torneoId: String, partido: PartidoTorneo, local: Int, visitante: Int) {
+        guard puedeCambiar(), let torneo = torneo(torneoId), torneo.estado == .jugando,
+              let equipo = miEquipoComoCapitan(partido, torneoId: torneoId) else { return }
+        let r = ResultadoCapitan(torneoId: torneoId, partidoId: partido.id, equipo: equipo, golesLocal: min(99, max(0, local)), golesVisitante: min(99, max(0, visitante)))
+        resultadosPorTorneo[torneoId] = (resultadosPorTorneo[torneoId] ?? []).filter { $0.id != r.id } + [r]
+        guardar(.resultadoCapitan(r))
+        aplicarResultadosCoincidentes(torneoId)
+    }
+
+    /// Quien organiza pasa a la tabla los partidos donde los dos capitanes cargaron lo mismo.
+    private func aplicarResultadosCoincidentes(_ torneoId: String) {
+        guard let torneo = torneo(torneoId), esOrganizador(torneo), torneo.estado == .jugando else { return }
+        let lista = resultadosPorTorneo[torneoId] ?? []
+        for partido in torneo.partidos where !partido.jugado {
+            if let (gl, gv) = Fixture.coinciden(partido, lista), !(partido.esFaseFinal && gl == gv) {
+                cargarResultado(torneoId, partidoId: partido.id, local: gl, visitante: gv)
+            }
+        }
     }
 
     /// Cuando terminó la liga, arma semis (o la final) con la tabla.

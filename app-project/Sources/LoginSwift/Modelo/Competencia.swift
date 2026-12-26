@@ -57,6 +57,11 @@ struct Torneo: Identifiable, Codable, Hashable {
     var maxEquipos: Int
     var estado: EstadoTorneo = .inscripcion
     var partidos: [PartidoTorneo] = []
+    // Abierto, femenino o mixto.
+    var tipo: TipoPartido = .abierto
+
+    /// "Fútbol 5 · Femenino" (abierto no se aclara).
+    var formatoYTipo: String { tipo == .abierto ? formato.nombre : "\(formato.nombre) · \(tipo.nombre)" }
 }
 
 /// Un equipo anotado. Su id es el de su capitán: así cada uno puede anotar uno solo.
@@ -171,6 +176,14 @@ enum Fixture {
               let s1 = partidos.first(where: { $0.id == "s1" })?.ganador,
               let s2 = partidos.first(where: { $0.id == "s2" })?.ganador else { return nil }
         return PartidoTorneo(id: "final", ronda: rondaFinal, local: s1, visitante: s2)
+    }
+
+    /// Si los capitanes de los dos equipos cargaron lo mismo, ese resultado.
+    static func coinciden(_ partido: PartidoTorneo, _ cargados: [ResultadoCapitan]) -> (Int, Int)? {
+        guard let a = cargados.first(where: { $0.partidoId == partido.id && $0.equipo == partido.local }),
+              let b = cargados.first(where: { $0.partidoId == partido.id && $0.equipo == partido.visitante }),
+              a.golesLocal == b.golesLocal, a.golesVisitante == b.golesVisitante else { return nil }
+        return (a.golesLocal, a.golesVisitante)
     }
 
     /// Campeón: el ganador de la final.
@@ -293,6 +306,18 @@ enum Ranking {
 }
 
 /// Un capitán invita a alguien que se anotó sin equipo. El id junta equipo y jugador: una sola por par.
+/// Lo que carga el capitán de un equipo sobre su partido. Si los dos capitanes coinciden, queda.
+struct ResultadoCapitan: Identifiable, Hashable {
+    var torneoId: String
+    var partidoId: String
+    // Id del equipo, que es el de su capitán.
+    var equipo: String
+    var golesLocal: Int
+    var golesVisitante: Int
+
+    var id: String { partidoId + "_" + equipo }
+}
+
 struct Invitacion: Identifiable, Hashable {
     var torneoId: String
     // Id del equipo, que es el de su capitán.

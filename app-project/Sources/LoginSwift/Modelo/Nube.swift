@@ -31,6 +31,8 @@ enum Novedad {
     case meAgregaron([Persona])
     // Invitaciones a equipos de torneo: id del torneo, true si son las que recibí, y la lista.
     case invitaciones(String, Bool, [Invitacion])
+    // Resultados que cargaron los capitanes de un torneo.
+    case resultadosCapitanes(String, [ResultadoCapitan])
     // Mensajes del chat de un torneo.
     case mensajesTorneo(String, [Mensaje])
     // Chat privado con un amigo: id del amigo y mensajes.
@@ -85,6 +87,8 @@ enum Cambio {
     case amistadVista(String)
     // Invitación de un capitán a un jugador sin equipo, y su respuesta (se borra).
     case invitacion(Invitacion)
+    // Un capitán carga el resultado de su partido de torneo.
+    case resultadoCapitan(ResultadoCapitan)
     case bajaInvitacion(Invitacion)
     case mensajeTorneo(String, Mensaje)
     // Mensaje privado a un amigo: id del amigo.
@@ -474,7 +478,9 @@ enum Cambio {
             registrar(inscriptos(id), conConexion: false, { .inscriptos(id, $0.compactMap { Fichas.inscripto($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla),
             // Invitaciones que recibí y que mandé como capitán.
             registrar(invitaciones(id).whereField("jugador", isEqualTo: uid), conConexion: false, { .invitaciones(id, true, $0.compactMap { Fichas.invitacion($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla),
-            registrar(invitaciones(id).whereField("equipo", isEqualTo: uid), conConexion: false, { .invitaciones(id, false, $0.compactMap { Fichas.invitacion($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla)
+            registrar(invitaciones(id).whereField("equipo", isEqualTo: uid), conConexion: false, { .invitaciones(id, false, $0.compactMap { Fichas.invitacion($0.id, torneoId: id, $0.datos) }) }, alCortarse: falla),
+            // Resultados que cargaron los capitanes. Si se corta, no es grave: el organizador puede cargar igual.
+            registrar(torneos.document(id).collection("resultados"), conConexion: false, { .resultadosCapitanes(id, $0.compactMap { Fichas.resultadoCapitan(torneoId: id, $0.datos) }) }, alCortarse: { })
         ]
     }
 
@@ -1008,6 +1014,8 @@ enum Cambio {
             try await amistades.document(de + "_" + uid).delete()
         case .invitacion(let invitacion):
             try await invitaciones(invitacion.torneoId).document(invitacion.id).setData(Fichas.datos(invitacion))
+        case .resultadoCapitan(let r):
+            try await torneos.document(r.torneoId).collection("resultados").document(r.id).setData(Fichas.datos(r))
         case .bajaInvitacion(let invitacion):
             try await invitaciones(invitacion.torneoId).document(invitacion.id).delete()
         case .mensajeTorneo(let torneoId, let mensaje):
@@ -1200,13 +1208,16 @@ enum Fichas {
             }
             fixture[partido.id] = datos
         }
-        return [
+        let base: [String: Any] = [
             "nombre": torneo.nombre, "formato": torneo.formato.rawValue, "zona": torneo.zona,
             "latitud": torneo.lugar.aproximada.latitud, "longitud": torneo.lugar.aproximada.longitud,
             "fecha": torneo.fecha.timeIntervalSince1970,
             "organizadorId": torneo.organizadorId, "organizadorNombre": torneo.organizadorNombre,
             "maxEquipos": torneo.maxEquipos, "estado": torneo.estado.rawValue, "partidos": fixture
         ]
+        var datos = base
+        if torneo.tipo != .abierto { datos["tipo"] = torneo.tipo.rawValue }
+        return datos
     }
 
     static func torneo(_ id: String, _ datos: [String: Any]) -> Torneo? {
@@ -1228,12 +1239,14 @@ enum Fichas {
         }
         // Ordena por fecha y después por id.
         partidos.sort { a, b in a.ronda != b.ronda ? a.ronda < b.ronda : a.id < b.id }
-        return Torneo(
+        var torneo = Torneo(
             id: id, nombre: texto(datos["nombre"]), formato: formato, zona: texto(datos["zona"]),
             lugar: Coordenada(latitud: numero(datos["latitud"]) ?? Coordenada.inicial.latitud, longitud: numero(datos["longitud"]) ?? Coordenada.inicial.longitud),
             fecha: Date(timeIntervalSince1970: fecha), organizadorId: organizadorId, organizadorNombre: texto(datos["organizadorNombre"]),
             maxEquipos: Int(numero(datos["maxEquipos"]) ?? 8.0), estado: estado, partidos: partidos
         )
+        torneo.tipo = TipoPartido(rawValue: texto(datos["tipo"])) ?? .abierto
+        return torneo
     }
 
     static func equipo(_ id: String, torneoId: String, _ datos: [String: Any]) -> Equipo? {
@@ -1443,6 +1456,16 @@ enum Fichas {
 
     static func datos(_ invitacion: Invitacion) -> [String: Any] {
         return ["equipo": invitacion.equipo, "jugador": invitacion.jugador, "nombreEquipo": invitacion.nombreEquipo]
+    }
+
+    static func datos(_ r: ResultadoCapitan) -> [String: Any] {
+        ["partidoId": r.partidoId, "equipo": r.equipo, "golesLocal": r.golesLocal, "golesVisitante": r.golesVisitante]
+    }
+
+    static func resultadoCapitan(torneoId: String, _ datos: [String: Any]) -> ResultadoCapitan? {
+        guard let partidoId = datos["partidoId"] as? String, let equipo = datos["equipo"] as? String,
+              let gl = numero(datos["golesLocal"]), let gv = numero(datos["golesVisitante"]) else { return nil }
+        return ResultadoCapitan(torneoId: torneoId, partidoId: partidoId, equipo: equipo, golesLocal: Int(gl), golesVisitante: Int(gv))
     }
 
     static func invitacion(_ id: String, torneoId: String, _ datos: [String: Any]) -> Invitacion? {

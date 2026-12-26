@@ -1057,4 +1057,17 @@ import Foundation
         #expect(!tienda.puedeLlegar(partido))
     }
 
+
+    @Test func capitanesCoinciden() throws {
+        let partido = PartidoTorneo(id: "f1", ronda: 1, local: "a", visitante: "b")
+        let r1 = ResultadoCapitan(torneoId: "t", partidoId: "f1", equipo: "a", golesLocal: 2, golesVisitante: 1)
+        #expect(Fixture.coinciden(partido, [r1]) == nil)
+        let distinto = ResultadoCapitan(torneoId: "t", partidoId: "f1", equipo: "b", golesLocal: 1, golesVisitante: 1)
+        #expect(Fixture.coinciden(partido, [r1, distinto]) == nil)
+        let igual = ResultadoCapitan(torneoId: "t", partidoId: "f1", equipo: "b", golesLocal: 2, golesVisitante: 1)
+        let r = try #require(Fixture.coinciden(partido, [r1, igual]))
+        #expect(r.0 == 2)
+        #expect(r.1 == 1)
+    }
+
 }

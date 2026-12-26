@@ -806,7 +806,8 @@ service cloud.firestore {
         return /databases/$(database)/documents/one_torneos/$(torneoId)/inscriptos/$(id);
       }
       function torneoValido(d) {
-        return d.keys().hasOnly(['nombre', 'formato', 'zona', 'latitud', 'longitud', 'fecha', 'organizadorId', 'organizadorNombre', 'maxEquipos', 'estado', 'partidos'])
+        return d.keys().hasOnly(['nombre', 'formato', 'zona', 'latitud', 'longitud', 'fecha', 'organizadorId', 'organizadorNombre', 'maxEquipos', 'estado', 'partidos', 'tipo'])
+          && d.get('tipo', 'abierto') in ['abierto', 'femenino', 'mixto']
           && textoEntre(d.nombre, 1, 40)
           && d.formato in [5, 7, 11]
           && textoEntre(d.zona, 0, 60)
@@ -867,6 +868,23 @@ service cloud.firestore {
           && exists(equipoAfter(currentUID()))
           && get(inscriptoAfter(request.resource.data.jugador)).data.equipo == ''
           && textoEntre(request.resource.data.nombreEquipo, 1, 30);
+      }
+
+      // Resultado que carga el capitán de un equipo sobre su partido. Si los dos coinciden, el organizador lo pasa a la tabla.
+      match /resultados/{resultadoId} {
+        allow read: if isAuthenticated();
+        allow create, update: if isAuthenticated()
+          && torneo().estado == 'jugando'
+          && request.resource.data.keys().hasOnly(['partidoId', 'equipo', 'golesLocal', 'golesVisitante'])
+          && request.resource.data.equipo == currentUID()
+          && request.resource.data.partidoId is string
+          && resultadoId == request.resource.data.partidoId + '_' + currentUID()
+          && exists(equipoAfter(currentUID()))
+          && (torneo().partidos.get(request.resource.data.partidoId, {}).get('local', '') == currentUID()
+              || torneo().partidos.get(request.resource.data.partidoId, {}).get('visitante', '') == currentUID())
+          && request.resource.data.golesLocal is int && request.resource.data.golesLocal >= 0 && request.resource.data.golesLocal <= 99
+          && request.resource.data.golesVisitante is int && request.resource.data.golesVisitante >= 0 && request.resource.data.golesVisitante <= 99;
+        allow delete: if false;
       }
 
       // Chat del torneo: quien organiza y los anotados.
