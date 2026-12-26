@@ -11,6 +11,7 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
+        LoNuevo(version: 39, icono: "bubble.left.fill", titulo: "Reaccioná en el chat", texto: "Mantené apretado un mensaje para reaccionar o copiarlo."),
         LoNuevo(version: 39, icono: "map.fill", titulo: "Toda la Argentina", texto: "Ahora podés elegir tu zona en cualquier provincia: primero la provincia, después tu localidad."),
         LoNuevo(version: 37, icono: "trophy.fill", titulo: "Ranking de grupos", texto: "Desafiá con tu grupo al partido de otro grupo. Si los dos organizadores cargan el mismo resultado, suman puntos: ganarle a uno de arriba suma más."),
         LoNuevo(version: 37, icono: "calendar", titulo: "Racha", texto: "Cuántas semanas seguidas venís jugando. Si esta semana todavía no jugaste, te avisamos el jueves."),

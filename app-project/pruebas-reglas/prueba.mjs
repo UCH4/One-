@@ -61,6 +61,12 @@ await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { ami
   });
   await t('chat amigo: escribir', si(setDoc(doc(ana, 'one_charlas/ana_beto/mensajes/m1'), msj('ana'))));
   await t('chat amigo: el otro lee', si(getDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m1'))));
+  await t('reacción: el otro reacciona', si(updateDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m1'), { 'reacciones.beto': '🔥' })));
+  await t('reacción: la saco', si(updateDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m1'), { 'reacciones.beto': deleteField() })));
+  await t('reacción: emoji que no está en la lista no', no(updateDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m1'), { 'reacciones.beto': '💩' })));
+  await t('reacción: por otro no', no(updateDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m1'), { 'reacciones.ana': '👍' })));
+  await t('reacción: cambiar el texto no', no(updateDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m1'), { texto: 'otro' })));
+  await t('reacción: un tercero no', no(updateDoc(doc(caro, 'one_charlas/ana_beto/mensajes/m1'), { 'reacciones.caro': '👍' })));
   await t('chat amigo: un tercero no lee', no(getDoc(doc(caro, 'one_charlas/ana_beto/mensajes/m1'))));
   await t('chat amigo: sin ser amigo no escribe', no(setDoc(doc(caro, 'one_charlas/ana_caro/mensajes/m2'), msj('caro'))));
   await env.withSecurityRulesDisabled(async (c) => {

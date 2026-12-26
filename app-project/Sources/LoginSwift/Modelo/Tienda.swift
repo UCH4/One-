@@ -2132,7 +2132,7 @@ import Observation
     func cargarResultadosDelMes() async {
         let desde = Date().addingTimeInterval(-ResumenMes.dias * 86400.0)
         let mios = datos.partidos.filter { !$0.cancelado && $0.fecha < Date() && $0.fecha > desde && (juego($0) || (esMio($0) && !$0.puestoOrganizador.isEmpty)) }
-        for p in mios.prefix(20) where resultados[p.id] == nil { await cargarResultado(p.id) }
+        await cargarResultados(mios.prefix(20).map { $0.id })
     }
 
     /// Nombre de alguien con quien jugué, buscándolo en los partidos.
@@ -2215,6 +2215,22 @@ import Observation
     func cargarResultado(_ partidoId: String) async {
         guard let nube else { return }
         if let cargado = try? await nube.traerResultado(partidoId) { resultados[partidoId] = cargado }
+    }
+
+    /// Trae varios resultados y los guarda todos juntos: así la pantalla se redibuja una sola vez y no una por partido
+    /// (en Android, muchas actualizaciones seguidas trababan el perfil).
+    func cargarResultados(_ ids: [String]) async {
+        guard let nube else { return }
+        let faltan = ids.filter { resultados[$0] == nil }
+        guard !faltan.isEmpty else { return }
+        var nuevos: [String: ResultadoCargado] = [:]
+        for id in faltan {
+            if let cargado = try? await nube.traerResultado(id) { nuevos[id] = cargado }
+        }
+        guard !nuevos.isEmpty else { return }
+        var todos = resultados
+        for (id, r) in nuevos { todos[id] = r }
+        resultados = todos
     }
 
     /// Quien organiza guarda (o corrige) el resultado. Cada corrección pide validar de nuevo.
@@ -2412,6 +2428,15 @@ import Observation
         rankingGrupos = lista
     }
 
+    // MARK: Reacciones en los chats
+
+    /// Pone mi reacción a un mensaje; si toco la misma que ya tenía, la saca.
+    func reaccionar(_ mensaje: Mensaje, _ emoji: String, tipo: String, chatId: String) {
+        guard puedeCambiar(), Mensaje.emojis.contains(emoji) else { return }
+        let actual = mensaje.reacciones?[perfil.id] ?? ""
+        nube?.enviar(.reaccion(tipo, chatId, mensaje.id, actual == emoji ? "" : emoji))
+    }
+
     // MARK: Encuestas del grupo
 
     func seguirEncuestas(_ grupoId: String) { nube?.seguirEncuestas(grupoId) }
@@ -2473,7 +2498,7 @@ import Observation
 
     /// Trae los resultados de los partidos jugados del grupo que todavía no tengo.
     func cargarResultadosDelGrupo(_ grupoId: String) async {
-        for partido in jugadosDe(grupoId).prefix(30) where resultados[partido.id] == nil { await cargarResultado(partido.id) }
+        await cargarResultados(jugadosDe(grupoId).prefix(30).map { $0.id })
     }
 
     /// Goleadores del grupo, con nombre.

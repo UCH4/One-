@@ -287,6 +287,8 @@ struct ChatView: View {
         return tienda.partido(partidoId)?.direccion ?? "Chat"
     }
 
+    private var tipoChat: String { esGrupo ? "grupo" : esAmigo ? "amigo" : esTorneo ? "torneo" : "partido" }
+
     private var mensajes: [Mensaje] {
         if esGrupo { return tienda.mensajesGrupo(partidoId) }
         if esAmigo { return tienda.mensajesAmigo(partidoId) }
@@ -307,10 +309,23 @@ struct ChatView: View {
                     MenuModeracion(usuarioId: mensaje.autorId, nombre: mensaje.autorNombre, contexto: (esAmigo ? "amigo:" : (esTorneo ? "torneo:" : "chat:")) + partidoId, etiqueta: mensaje.autorNombre)
                 }
                 Text(mensaje.texto).foregroundStyle(mio ? Tema.barra : Color.white)
+                if !mensaje.resumenReacciones.isEmpty {
+                    Text(mensaje.resumenReacciones).font(.caption).foregroundStyle(mio ? Tema.barra : Tema.tenue)
+                }
             }
             .padding(12)
             .background(mio ? Tema.lima : Tema.panel)
             .clipShape(RoundedRectangle(cornerRadius: 14))
+            // Mantener apretado: reaccionar o copiar el texto. Los links no se abren desde el chat (pueden ser estafas),
+            // pero se pueden copiar y pegar en el navegador.
+            .contextMenu {
+                ForEach(Mensaje.emojis, id: \.self) { emoji in
+                    Button((mensaje.reacciones?[tienda.perfil.id] == emoji ? "Sacar " : "") + emoji) {
+                        tienda.reaccionar(mensaje, emoji, tipo: tipoChat, chatId: partidoId)
+                    }
+                }
+                Button("Copiar") { Portapapeles.copiar(mensaje.texto) }
+            }
             if !mio { Spacer(minLength: 48) }
         }
     }

@@ -109,8 +109,10 @@ struct PerfilView: View {
         if tienda.historial.isEmpty {
             Vacio(titulo: "Todavía no jugaste", detalle: "Cuando juegues, acá queda cada partido con su resultado, los goles y la cancha.")
         } else {
+            let todos = tienda.historial
             VStack(spacing: 10) {
-                ForEach(tienda.historial) { partido in
+                // Los 20 más nuevos; el resto, al tocar "Ver más" (dibujar cientos juntos trababa Android).
+                ForEach(Array(todos.prefix(historialVisible))) { partido in
                     Button {
                         abrir(.detalle(partido.id))
                     } label: {
@@ -118,9 +120,14 @@ struct PerfilView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                if todos.count > historialVisible {
+                    BotonSecundario(texto: "Ver más (\(todos.count - historialVisible))") { historialVisible += 20 }
+                }
             }
         }
     }
+
+    @State private var historialVisible: Int = 20
 
     // Texto de estado de cada tarjeta.
     private func estado(_ partido: Partido) -> String {

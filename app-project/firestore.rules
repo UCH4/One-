@@ -35,6 +35,15 @@ service cloud.firestore {
       return f is number && f <= request.time.toMillis() / 1000 + 120 && f >= request.time.toMillis() / 1000 - 172800;
     }
 
+    // Reaccionar a un mensaje: solo cambia mi clave en "reacciones", con un emoji de la lista (o la saco).
+    function reaccionValida() {
+      let antes = resource.data.get('reacciones', {});
+      let ahora = request.resource.data.get('reacciones', {});
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reacciones'])
+        && ahora is map && ahora.size() <= 60
+        && ahora.diff(antes).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in ahora) || ahora[request.auth.uid] in ['👍', '❤️', '😂', '⚽', '🔥', '👏']);
+    }
     function textoEntre(valor, minimo, maximo) {
       return valor is string && valor.size() >= minimo && valor.size() <= maximo;
     }
@@ -192,6 +201,7 @@ service cloud.firestore {
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
         && textoEntre(request.resource.data.texto, 1, 500)
         && fechaReciente(request.resource.data.fecha);
+      allow update: if isAuthenticated() && estoy() && reaccionValida();
       allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
     }
 
@@ -302,6 +312,7 @@ service cloud.firestore {
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
           && fechaReciente(request.resource.data.fecha);
+        allow update: if isAuthenticated() && dentro() && reaccionValida();
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
 
@@ -766,6 +777,7 @@ service cloud.firestore {
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
           && fechaReciente(request.resource.data.fecha);
+        allow update: if isAuthenticated() && participo() && reaccionValida();
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
     }
@@ -967,6 +979,7 @@ service cloud.firestore {
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
           && fechaReciente(request.resource.data.fecha);
+        allow update: if isAuthenticated() && anotado() && reaccionValida();
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
 

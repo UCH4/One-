@@ -115,6 +115,8 @@ enum Cambio {
     case aceptarGrupo(String, String)
     case rechazarGrupo(String)
     case mensajeGrupo(String, Mensaje)
+    /// Reaccionar a un mensaje: tipo de chat (partido, torneo, amigo, grupo), id del chat, id del mensaje y emoji (vacío para sacarla).
+    case reaccion(String, String, String, String)
     case encuesta(Encuesta)
     case votar(String, String, Int)
     // Mi voto a la figura de un partido.
@@ -1118,6 +1120,16 @@ enum Cambio {
             try await grupos.document(id).updateData(["invitados.\(uid)": FieldValue.delete(), "invitadosIds": FieldValue.arrayRemove([uid])])
         case .mensajeGrupo(let grupoId, let mensaje):
             try await grupos.document(grupoId).collection("mensajes").document(mensaje.id).setData(Fichas.datos(mensaje))
+        case .reaccion(let tipo, let chatId, let mensajeId, let emoji):
+            let coleccion: CollectionReference
+            switch tipo {
+            case "torneo": coleccion = mensajesTorneo(chatId)
+            case "amigo": coleccion = mensajesAmigo(chatId)
+            case "grupo": coleccion = grupos.document(chatId).collection("mensajes")
+            default: coleccion = mensajes(chatId)
+            }
+            let valor: Any = emoji.isEmpty ? FieldValue.delete() : emoji
+            try await coleccion.document(mensajeId).updateData(["reacciones.\(uid)": valor])
         case .encuesta(let e):
             try await grupos.document(e.grupoId).collection("encuestas").document(e.id).setData(Fichas.datos(e))
         case .votar(let grupoId, let encuestaId, let opcion):
@@ -1605,7 +1617,13 @@ enum Fichas {
 
     static func mensaje(_ id: String, partidoId: String, _ datos: [String: Any]) -> Mensaje? {
         guard let autorId = datos["autorId"] as? String, let fecha = numero(datos["fecha"]) else { return nil }
-        return Mensaje(id: id, partidoId: partidoId, autorId: autorId, autorNombre: texto(datos["autorNombre"]), texto: texto(datos["texto"]), fecha: Date(timeIntervalSince1970: fecha))
+        var mensaje = Mensaje(id: id, partidoId: partidoId, autorId: autorId, autorNombre: texto(datos["autorNombre"]), texto: texto(datos["texto"]), fecha: Date(timeIntervalSince1970: fecha))
+        if let mapa = datos["reacciones"] as? [String: Any] {
+            var reacciones: [String: String] = [:]
+            for (k, v) in mapa { if let e = v as? String, Mensaje.emojis.contains(e) { reacciones[k] = e } }
+            mensaje.reacciones = reacciones
+        }
+        return mensaje
     }
 
     // Lee un texto, o vacío si no hay.

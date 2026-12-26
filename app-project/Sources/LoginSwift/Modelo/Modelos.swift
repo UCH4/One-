@@ -380,6 +380,20 @@ struct Mensaje: Identifiable, Codable, Hashable {
     var autorNombre: String
     var texto: String
     var fecha: Date
+    /// Reacciones: id de quien reaccionó -> emoji. Cada uno pone (o saca) solo la suya.
+    var reacciones: [String: String]? = nil
+
+    /// Las que se pueden poner. Las reglas de Firestore aceptan solo estas.
+    static let emojis = ["👍", "❤️", "😂", "⚽", "🔥", "👏"]
+
+    /// "👍 3  🔥 1", en el orden de la lista.
+    var resumenReacciones: String {
+        let todas = Array((reacciones ?? [:]).values)
+        return Mensaje.emojis.compactMap { e in
+            let n = todas.filter { $0 == e }.count
+            return n == 0 ? nil : (n == 1 ? e : "\(e) \(n)")
+        }.joined(separator: "  ")
+    }
 }
 
 /// App que abre "Cómo llegar".

@@ -8,6 +8,8 @@
 - **Toda la Argentina**: al elegir zona, primero la provincia (24), después partido o departamento y localidad. 3930 localidades de Georef (datos.gob.ar). Buscar por nombre encuentra en todo el país.
 - Búsqueda de localidades más rápida (nombres sin acentos calculados una sola vez).
 - Android más fluido en chats largos: la lista de mensajes se dibuja a medida que se ve.
+- **Chat: reacciones y copiar** (mantener apretado un mensaje): 👍❤️😂⚽🔥👏, cada uno pone o saca la suya. Los links siguen sin abrirse desde el chat (evita estafas), pero se pueden copiar.
+- Perfil más fluido en Android: los resultados se cargan todos juntos (antes redibujaba una vez por partido) y el historial muestra de a 20.
 
 ## Versión 38 (26/12/2026, en revisión en Play)
 
