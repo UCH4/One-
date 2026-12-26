@@ -176,6 +176,7 @@ import Observation
             juntarPartidos("recientes", partidos)
         case .propios(let fuente, let partidos):
             juntarPartidos(fuente, partidos)
+            if fuente == "organizo" { actualizarVisibles(partidos) }
         // Cambia mis pedidos y deja los de los demás.
         case .misPedidos(let pedidos):
             datos.solicitudes = datos.solicitudes.filter { $0.jugadorId != yo } + pedidos
@@ -2236,6 +2237,41 @@ import Observation
     // Guarda donde corresponda: en el teléfono o en Firebase.
     private func guardar(_ cambio: Cambio) {
         almacen?.guardar(datos)
-        nube?.enviar(cambio)
+        // Partidos privados o de grupo: se anota quién los puede ver (las reglas no dejan verlos a nadie más).
+        switch cambio {
+        case .partido(let p): nube?.enviar(.partido(conVisibles(p)))
+        case .edicion(let p): nube?.enviar(.edicion(conVisibles(p)))
+        default: nube?.enviar(cambio)
+        }
+    }
+
+    /// Mis partidos privados o de grupo que vienen: si cambió quién los puede ver (sumé amigos,
+    /// entró alguien al grupo, o son de antes de que existiera la lista), la actualiza.
+    private func actualizarVisibles(_ partidos: [Partido]) {
+        let ahora = Date()
+        for p in partidos where p.organizadorId == perfil.id && !p.cancelado && p.fecha > ahora && (p.privado || !p.grupoId.isEmpty) {
+            if !p.grupoId.isEmpty && grupo(p.grupoId) == nil { continue }
+            let nuevo = conVisibles(p).visibles
+            if nuevo != p.visibles.sorted() { nube?.enviar(.visibles(p.id, nuevo)) }
+        }
+    }
+
+    /// Los que pueden ver este partido si no es abierto: los del grupo (e invitados), o mis amigos,
+    /// más los que tienen lugar guardado o están invitados.
+    func conVisibles(_ p: Partido) -> Partido {
+        var nuevo = p
+        guard p.privado || !p.grupoId.isEmpty else { nuevo.visibles = []; return nuevo }
+        var ids = Set<String>()
+        if !p.grupoId.isEmpty, let g = grupo(p.grupoId) {
+            ids.formUnion(g.miembros.keys)
+            ids.formUnion(g.invitados.keys)
+        } else if p.privado {
+            ids.formUnion((perfil.amigos ?? [:]).keys)
+        }
+        ids.formUnion(p.reservados.keys.filter { !$0.hasPrefix("ext:") })
+        ids.formUnion(p.invitados.keys)
+        ids.remove(p.organizadorId)
+        nuevo.visibles = Array(ids.sorted().prefix(400))
+        return nuevo
     }
 }

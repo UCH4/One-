@@ -286,6 +286,9 @@ struct Partido: Identifiable, Codable, Hashable {
     /// Reemplazo pago: lo que quien organiza le paga a cada jugador que venga a completar (0 es que no paga).
     /// One no toca la plata: se arreglan entre ellos, por alias, después del partido.
     var pagoJugador: Int = 0
+    /// Quiénes pueden ver un partido privado o de grupo (amigos de quien organiza o los del grupo).
+    /// Los abiertos no lo usan: los ve cualquiera.
+    var visibles: [String] = []
     /// Partido fijo: cada cuántos días se arma el siguiente (3, 7, 14 o 30 = el mismo día del mes siguiente).
     var cadaDias: Int = 7
     /// Partido fijo: cuántos quedan contando este (0 es sin fin). Con 1, este es el último.

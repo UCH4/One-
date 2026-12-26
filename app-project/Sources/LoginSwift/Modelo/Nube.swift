@@ -98,6 +98,8 @@ enum Cambio {
     case grupo(Grupo)
     case bajaGrupo(String)
     case salirGrupo(String)
+    // Quién ve un partido privado o de grupo, sin avisarle a nadie.
+    case visibles(String, [String])
     // Quien lo creó invita, saca una invitación o saca a alguien.
     case invitarGrupo(String, Persona)
     case desinvitarGrupo(String, String)
@@ -531,7 +533,9 @@ enum Cambio {
         let ahora: Double = Date().timeIntervalSince1970
         // La temporada: los últimos 90 días. Así la lectura no crece para siempre.
         let inicio: Double = ahora - Ranking.diasTemporada * 86400.0
-        let jugados = try await partidos.whereField("fecha", isGreaterThan: inicio).whereField("fecha", isLessThan: ahora).getDocuments()
+        // Solo los abiertos: los privados y de grupo no los puede listar cualquiera.
+        let jugados = try await partidos.whereField("privado", isEqualTo: false).whereField("grupoId", isEqualTo: "")
+            .whereField("fecha", isGreaterThan: inicio).whereField("fecha", isLessThan: ahora).getDocuments()
         let lista: [Partido] = jugados.documents.compactMap { Fichas.partido($0.documentID, $0.data()) }
         // Solo los perfiles de quienes jugaron, no los de toda la app.
         var ids = Set<String>()
@@ -601,6 +605,7 @@ enum Cambio {
     // Escucha de los partidos de la zona: se rehace si la persona cambia de zona.
     private var escuchaZona: ListenerRegistration? = nil
     private var escuchaPatrocinios: ListenerRegistration? = nil
+    private var escuchaVisibles: ListenerRegistration? = nil
     // Sin cuenta solo se ven los partidos abiertos a todos (ni privados ni de grupo).
     private var soloPublicos: Bool = false
     // La zona que se está escuchando, para volver a abrirla si Firestore corta la escucha.
@@ -637,10 +642,18 @@ enum Cambio {
             .whereField("latitud", isLessThan: centro.latitud + grados)
             .whereField("fecha", isGreaterThan: ayer)
         // Las reglas solo dejan ver estos a quien no tiene cuenta, así que hay que pedirlos así.
-        if soloPublicos { consulta = consulta.whereField("privado", isEqualTo: false).whereField("grupoId", isEqualTo: "") }
+        // Las reglas solo dejan listar así los abiertos a todos: los privados y de grupo vienen aparte.
+        consulta = consulta.whereField("privado", isEqualTo: false).whereField("grupoId", isEqualTo: "")
         // compactMap convierte cada documento y descarta los que están mal. Esta escucha también avisa si hay conexión.
         escuchaZona = registrar(consulta, conConexion: true, { .partidos($0.compactMap { Fichas.partido($0.id, $0.datos) }) }) {
             self.reintentarZona()
+        }
+        // Con cuenta: además, los privados y de grupo que me dejan ver (de cualquier zona).
+        if !soloPublicos && escuchaVisibles == nil && !uid.isEmpty {
+            let visibles = partidos.whereField("visibles", arrayContains: uid).whereField("fecha", isGreaterThan: ayer)
+            escuchaVisibles = registrar(visibles, conConexion: false, { .propios("visibles", $0.compactMap { Fichas.partido($0.id, $0.datos) }) }) {
+                self.escuchaVisibles = nil
+            }
         }
     }
 
@@ -926,9 +939,13 @@ enum Cambio {
             cambios["pagoJugador"] = partido.pagoJugador > 0 ? (partido.pagoJugador as Any) : (FieldValue.delete() as Any)
             cambios["cadaDias"] = completo["cadaDias"] ?? (FieldValue.delete() as Any)
             cambios["vecesFijo"] = completo["vecesFijo"] ?? (FieldValue.delete() as Any)
+            // Quién lo ve se actualiza al editar (por si sumó amigos o gente al grupo).
+            if partido.privado || !partido.grupoId.isEmpty { cambios["visibles"] = partido.visibles }
             // Gratis se guarda solo en true: si dejó de serlo, se borra.
             cambios["gratis"] = partido.gratis ? (true as Any) : (FieldValue.delete() as Any)
             try await partidos.document(partido.id).updateData(cambios)
+        case .visibles(let id, let lista):
+            try await partidos.document(id).updateData(["visibles": lista])
         case .falta(let falta):
             try await faltas.document(falta.id).setData(Fichas.datos(falta))
         case .bajaFalta(let falta):
@@ -1227,6 +1244,7 @@ enum Fichas {
         // Repetición del fijo: solo se guarda si no es la de siempre (todas las semanas, sin fin).
         if partido.fijo && partido.cadaDias != 7 { datos["cadaDias"] = partido.cadaDias }
         if partido.fijo && partido.vecesFijo > 0 { datos["vecesFijo"] = partido.vecesFijo }
+        if !partido.visibles.isEmpty { datos["visibles"] = partido.visibles }
         return datos
     }
 
@@ -1249,7 +1267,7 @@ enum Fichas {
         if let mapa = datos["aceptados"] as? [String: Any] {
             for (jugador, posicion) in mapa { aceptados[jugador] = texto(posicion) }
         }
-        return Partido(
+        var partido = Partido(
             id: id, formato: formato, direccion: texto(datos["direccion"]), zona: texto(datos["zona"]),
             lugar: Coordenada(latitud: latitud, longitud: longitud), fecha: Date(timeIntervalSince1970: fecha),
             organizadorId: organizadorId, organizadorNombre: texto(datos["organizadorNombre"]),
@@ -1267,6 +1285,9 @@ enum Fichas {
             pagoJugador: Int(numero(datos["pagoJugador"]) ?? 0.0),
             cadaDias: Int(numero(datos["cadaDias"]) ?? 7.0), vecesFijo: Int(numero(datos["vecesFijo"]) ?? 0.0)
         )
+        let crudos: [Any] = datos["visibles"] as? [Any] ?? []
+        partido.visibles = crudos.compactMap { $0 as? String }
+        return partido
     }
 
     /// Un mapa id -> texto.

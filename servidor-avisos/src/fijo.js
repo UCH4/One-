@@ -11,7 +11,7 @@ const idValido = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test
 
 // Lo que pasa igual de una semana a la otra.
 const COPIAR = ['formato', 'direccion', 'zona', 'latitud', 'longitud', 'organizadorId', 'organizadorNombre', 'cupos',
-  'precio', 'nota', 'puestoOrganizador', 'privado', 'grupoId', 'nivel', 'tipo', 'alias', 'gratis', 'esperaAutomatica', 'cadaDias'];
+  'precio', 'nota', 'puestoOrganizador', 'privado', 'grupoId', 'nivel', 'tipo', 'alias', 'gratis', 'esperaAutomatica', 'cadaDias', 'visibles'];
 
 /// Cada cuántos días se repite (3, 7, 14 o 30 = mismo día del mes siguiente). Sin el campo: todas las semanas.
 export const intervalo = (p) => ([3, 7, 14, 30].includes(p.cadaDias) ? p.cadaDias : 7);

@@ -369,6 +369,27 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('ajeno no lee el resultado', no(getDoc(doc(dani(), 'one_resultados/hecho'))));
 }
 
+// --- Privados y de grupo: solo los ven quien organiza, los que juegan y los de "visibles".
+{
+  const ahoraP = Math.floor(Date.now() / 1000);
+  await env.withSecurityRulesDisabled(async (c) => {
+    const base = { formato: 5, direccion: 'X', zona: '', latitud: -34.6, longitud: -58.4, fecha: ahoraP + 3600, organizadorId: 'ana', organizadorNombre: 'Ana', cupos: { ala: 1 }, aceptados: { caro: 'ala' }, cancelado: false };
+    await setDoc(doc(c.firestore(), 'one_partidos/priv'), { ...base, privado: true, grupoId: '', visibles: ['beto'] });
+    await setDoc(doc(c.firestore(), 'one_partidos/pub'), { ...base, privado: false, grupoId: '' });
+  });
+  const zoe = env.authenticatedContext('zoe', { firebase: { sign_in_provider: 'google.com' } }).firestore();
+  await t('privado: lo ve un amigo de visibles', si(getDoc(doc(beto, 'one_partidos/priv'))));
+  await t('privado: lo ve quien juega', si(getDoc(doc(caro, 'one_partidos/priv'))));
+  await t('privado: lo ve quien organiza', si(getDoc(doc(ana, 'one_partidos/priv'))));
+  await t('privado: un ajeno no lo ve', no(getDoc(doc(zoe, 'one_partidos/priv'))));
+  await t('privado: un ajeno no lista todo', no(getDocs(query(collection(zoe, 'one_partidos'), where('fecha', '>', ahoraP)))));
+  await t('abierto: cualquiera lo ve', si(getDoc(doc(zoe, 'one_partidos/pub'))));
+  await t('lista de abiertos', si(getDocs(query(collection(zoe, 'one_partidos'), where('privado', '==', false), where('grupoId', '==', ''), where('fecha', '>', ahoraP)))));
+  await t('lista de los que me dejan ver', si(getDocs(query(collection(beto, 'one_partidos'), where('visibles', 'array-contains', 'beto'), where('fecha', '>', ahoraP)))));
+  await t('lista de los que organizo', si(getDocs(query(collection(ana, 'one_partidos'), where('organizadorId', '==', 'ana')))));
+  await t('lista de los que juego', si(getDocs(query(collection(caro, 'one_partidos'), where('aceptados.caro', '>', '')))));
+}
+
 // --- Versión 19: mirar sin cuenta, nivel, alias, lista de espera y problemas.
 {
   const anon = env.authenticatedContext('anon1', { firebase: { sign_in_provider: 'anonymous' } }).firestore();
@@ -388,7 +409,7 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('sin cuenta: no pide lugar', no(setDoc(doc(anon, 'one_solicitudes/publico_anon1'), { partidoId: 'publico', organizadorId: 'ana', jugadorId: 'anon1', jugadorNombre: 'X', posicion: 'ala', estado: 'pendiente' })));
   await t('sin cuenta: no guarda perfil', no(setDoc(doc(anon, 'one_perfiles/anon1'), perfil)));
   await t('sin cuenta: no lee el chat', no(getDocs(collection(anon, 'one_partidos/publico/mensajes'))));
-  await t('con cuenta: ve el privado', si(getDoc(doc(beto, 'one_partidos/privado1'))));
+  await t('con cuenta: no ve el privado ajeno', no(getDoc(doc(beto, 'one_partidos/privado1'))));
 
   // Nivel, quiénes juegan, alias y lista de espera automática al crear y editar.
   const conNivel = { ...partido, nivel: 'competitivo', tipo: 'femenino', alias: 'ana.futbol.mp', esperaAutomatica: true };
