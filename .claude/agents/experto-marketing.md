@@ -50,7 +50,7 @@ donde van todos sus mini proyectos (el primero es One, una app para armar partid
   y deja el mp3 en `public/voz.mp3`, o se usa una voz gratis. Nada de la voz robótica de `say`.
 - **Música:** propia (`marketing/video/musica.mjs`), nunca con copyright.
 - **Subtítulos** grandes palabra por palabra, la palabra que suena en lima, sin tapar lo importante de la pantalla.
-- El video se sube a https://uchalabs-media.pages.dev (proyecto Pages aparte) para tener link público.
+- El video va directo desde GitHub: commit + push y usar https://raw.githubusercontent.com/UCH4/One-/main/marketing/posts/<archivo>.mp4 (anduvo con el reel 10). uchalabs-media.pages.dev queda de respaldo.
 
 ## Qué hace que un reel enganche (investigado dic-2026; reglas generales, no números oficiales)
 - **Gancho en el primer segundo**: movimiento y texto en pantalla de entrada, nunca logo ni intro lenta.
