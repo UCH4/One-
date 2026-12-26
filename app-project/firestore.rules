@@ -208,6 +208,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Quien administra la app: su documento se crea a mano en la consola (id = su uid). Nadie lo escribe desde la app.
+    function esAdmin() {
+      return isAuthenticated() && exists(/databases/$(database)/documents/one_admins/$(request.auth.uid));
+    }
+    match /one_admins/{uid} {
+      allow read: if isAuthenticated() && uid == currentUID();
+      allow write: if false;
+    }
+    // Cuentas marcadas como posibles bots: solo quien administra las ve y las marca.
+    match /one_sospechas/{uid} {
+      allow read, delete: if esAdmin();
+      allow create, update: if esAdmin()
+        && request.resource.data.keys().hasOnly(['motivo', 'fecha'])
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 200
+        && request.resource.data.fecha is number;
+    }
+
     match /one_grupos/{grupoId} {
       // miembros/ids: los que están. invitados/invitadosIds: los invitados que todavía no aceptaron.
       // Nadie entra sin aceptar: quien lo creó solo invita; cada invitado se suma solo y con su nombre.

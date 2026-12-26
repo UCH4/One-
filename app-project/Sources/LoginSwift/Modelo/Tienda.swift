@@ -2369,6 +2369,37 @@ import Observation
         (mensajesPorGrupo[grupoId] ?? []).filter { !bloqueado($0.autorId) }.sorted { $0.fecha < $1.fecha }
     }
 
+    // MARK: Administración (bots)
+
+    private(set) var soyAdmin: Bool = false
+    private(set) var cuentas: [Perfil] = []
+    private(set) var sospechas: [String: Sospecha] = [:]
+
+    func revisarAdmin() async {
+        guard let nube, !esVisitante else { return }
+        soyAdmin = await nube.soyAdmin()
+    }
+
+    func cargarCuentas() async {
+        guard let nube, soyAdmin else { return }
+        if let lista = try? await nube.traerPerfiles() { cuentas = lista }
+        if let marcadas = try? await nube.traerSospechas() {
+            var mapa: [String: Sospecha] = [:]
+            for s in marcadas { mapa[s.id] = s }
+            sospechas = mapa
+        }
+    }
+
+    /// Marca (o desmarca) una cuenta como bot. Queda anotada para revisarla o borrarla después.
+    func marcarBot(_ perfil: Perfil, _ marcar: Bool) {
+        guard let nube, soyAdmin else { return }
+        let motivo = Admin.senales(perfil).joined(separator: ", ")
+        if marcar { sospechas[perfil.id] = Sospecha(id: perfil.id, motivo: motivo, fecha: Date()) } else { sospechas[perfil.id] = nil }
+        Task { @MainActor in
+            do { try await nube.marcarSospecha(perfil.id, motivo: motivo, marcar: marcar) } catch { aviso = "No se pudo guardar la marca." }
+        }
+    }
+
     // MARK: Ranking de grupos
 
     private(set) var rankingGrupos: [FilaRanking] = []

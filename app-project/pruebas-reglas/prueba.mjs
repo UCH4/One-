@@ -323,6 +323,16 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('el dueño no le cambia el nombre a otro', no(updateDoc(doc(ana, 'one_grupos/g1'), { 'miembros.ana': 'Ana', 'invitados.beto': 'Tonto' }).then(() => updateDoc(doc(ana, 'one_grupos/g1'), { 'miembros.beto': 'X', ids: ['ana', 'beto'] }))));
   await t('entro con otro nombre', no(updateDoc(doc(beto, 'one_grupos/g1'), { 'miembros.beto': 'Soporte', ids: ['ana', 'beto'], 'invitados.beto': deleteField(), invitadosIds: ['caro'] })));
   await t('acepto la invitación', si(updateDoc(doc(beto, 'one_grupos/g1'), { 'miembros.beto': 'Beto', ids: ['ana', 'beto'], 'invitados.beto': deleteField(), invitadosIds: ['caro'] })));
+  // Administración: marcar cuentas como bots.
+  await env.withSecurityRulesDisabled(async (c) => { await setDoc(doc(c.firestore(), 'one_admins/ana'), { desde: 1 }); });
+  await t('admin: se ve a sí mismo', si(getDoc(doc(ana, 'one_admins/ana'))));
+  await t('admin: nadie se hace admin', no(setDoc(doc(beto, 'one_admins/beto'), { desde: 1 })));
+  await t('admin: marca un bot', si(setDoc(doc(ana, 'one_sospechas/caro'), { motivo: 'sin zona', fecha: 1 })));
+  await t('admin: lee las marcas', si(getDoc(doc(ana, 'one_sospechas/caro'))));
+  await t('admin: otro no ve las marcas', no(getDoc(doc(beto, 'one_sospechas/caro'))));
+  await t('admin: otro no marca', no(setDoc(doc(beto, 'one_sospechas/ana'), { motivo: 'x', fecha: 1 })));
+  await t('admin: campos de más no', no(setDoc(doc(ana, 'one_sospechas/beto'), { motivo: 'x', fecha: 1, borrar: true })));
+  await t('admin: quita la marca', si(deleteDoc(doc(ana, 'one_sospechas/caro'))));
   // Ranking de grupos: se lee, pero lo escribe solo el servidor.
   await t('ranking: cualquiera lo lee', si(getDoc(doc(caro, 'one_ranking/g1'))));
   await t('ranking: nadie lo escribe desde la app', no(setDoc(doc(ana, 'one_ranking/g1'), { nombre: 'Los Pibes', puntos: 5000 })));

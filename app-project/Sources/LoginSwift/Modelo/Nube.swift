@@ -217,6 +217,38 @@ enum Cambio {
 
     /// El resultado de un partido y sus validaciones (nil si todavía no se cargó).
     /// Los 50 grupos con más puntos.
+    // MARK: Administración
+
+    /// Si esta cuenta administra la app (tiene su documento en one_admins).
+    func soyAdmin() async -> Bool {
+        guard let uid = Auth.auth().currentUser?.uid, let doc = try? await base.collection("one_admins").document(uid).getDocument() else { return false }
+        return doc.exists
+    }
+
+    /// Las últimas cuentas creadas o cambiadas (hasta 300).
+    func traerPerfiles() async throws -> [Perfil] {
+        let lista = try await perfiles.limit(to: 300).getDocuments()
+        return lista.documents.compactMap { Fichas.perfil($0.documentID, $0.data()) }
+    }
+
+    func traerSospechas() async throws -> [Sospecha] {
+        let lista = try await base.collection("one_sospechas").getDocuments()
+        return lista.documents.map { d in
+            let datos = d.data()
+            let fecha = (datos["fecha"] as? Double) ?? Double((datos["fecha"] as? Int64) ?? 0)
+            return Sospecha(id: d.documentID, motivo: datos["motivo"] as? String ?? "", fecha: Date(timeIntervalSince1970: fecha))
+        }
+    }
+
+    func marcarSospecha(_ uid: String, motivo: String, marcar: Bool) async throws {
+        let doc = base.collection("one_sospechas").document(uid)
+        if marcar {
+            try await doc.setData(["motivo": String(motivo.prefix(200)), "fecha": Date().timeIntervalSince1970])
+        } else {
+            try await doc.delete()
+        }
+    }
+
     func traerRankingGrupos() async throws -> [FilaRanking] {
         let lista = try await base.collection("one_ranking").order(by: "puntos", descending: true).limit(to: 50).getDocuments()
         return lista.documents.compactMap { Fichas.filaRanking($0.documentID, $0.data()) }

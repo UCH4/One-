@@ -1152,4 +1152,18 @@ import Foundation
         #expect(corta.mejor == 2)
     }
 
+
+    @Test func senalesDeBot() throws {
+        var bot = Perfil(id: "x", nombre: "xkqzrtw", puestos: [:], zona: "", punto: Coordenada(latitud: 0.0, longitud: 0.0), radioKm: 5, appMapas: AppMapas.sistema)
+        #expect(Admin.sospechosa(bot))
+        #expect(Admin.senales(bot).contains("nombre al azar"))
+        bot.nombre = "Juan Pérez"
+        bot.zona = "Palermo"
+        bot.puestos = ["5": "ala"]
+        bot.usuario = "juanp"
+        bot.punto = Coordenada(latitud: -34.6, longitud: -58.4)
+        #expect(!Admin.sospechosa(bot))
+        #expect(Admin.senales(bot).isEmpty)
+    }
+
 }

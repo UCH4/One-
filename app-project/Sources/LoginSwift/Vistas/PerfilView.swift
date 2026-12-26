@@ -266,6 +266,13 @@ struct AjustesView: View {
                 }
             }
             .listRowBackground(Tema.panel)
+            // Solo quien administra la app.
+            if tienda.soyAdmin {
+                Section("Administrar") {
+                    NavigationLink("Cuentas y bots") { AdminCuentasView() }
+                }
+                .listRowBackground(Tema.panel)
+            }
             // Con cuenta muestra el mail, y sin cuenta la opción de restaurar.
             if tienda.conCuenta {
                 Section("Cuenta") {
@@ -333,6 +340,7 @@ struct AjustesView: View {
         .scrollContentBackground(.hidden)
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
         .navigationTitle("Configurar perfil")
+        .task { await tienda.revisarAdmin() }
         .sheet(isPresented: $elegirZona) {
             ElegirZonaView(actual: Lugar(nombre: "", detalle: "", zona: perfil.zona, punto: perfil.punto)) { lugar in
                 var p = perfil
@@ -578,4 +586,62 @@ struct CartelMes: View {
         return url
     }
     #endif
+}
+
+/// Solo para quien administra: las cuentas, con las sospechosas de ser bots arriba, y un botón para marcarlas.
+struct AdminCuentasView: View {
+    @Environment(Tienda.self) var tienda
+    @State private var filtro: Int = 0
+    @State private var cargando: Bool = true
+
+    var body: some View {
+        let todas = tienda.cuentas.sorted { Admin.senales($0).count > Admin.senales($1).count }
+        let lista = filtro == 0 ? todas.filter { Admin.sospechosa($0) || tienda.sospechas[$0.id] != nil }
+            : filtro == 1 ? todas.filter { tienda.sospechas[$0.id] != nil } : todas
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Cuentas").font(Tema.titular(32))
+                Text("\(tienda.cuentas.count) cuentas · \(todas.filter { Admin.sospechosa($0) }.count) sospechosas · \(tienda.sospechas.count) marcadas como bot")
+                    .font(.footnote).foregroundStyle(Tema.tenue)
+                Solapas(nombres: ["Sospechosas", "Marcadas", "Todas"], elegida: $filtro)
+                if cargando { ProgressView().frame(maxWidth: .infinity) }
+                ForEach(lista, id: \.id) { p in
+                    let marcada = tienda.sospechas[p.id] != nil
+                    let senales = Admin.senales(p)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(p.nombre.isEmpty ? "(sin nombre)" : p.nombre).fontWeight(.semibold)
+                                Text(p.usuario.isEmpty ? p.id : "@\(p.usuario)").font(.caption).foregroundStyle(Tema.tenue).lineLimit(1)
+                            }
+                            Spacer()
+                            if marcada {
+                                Text("BOT").font(.caption).fontWeight(.bold).foregroundStyle(Tema.barra)
+                                    .padding(.horizontal, 8).padding(.vertical, 4).background(Tema.aviso).clipShape(RoundedRectangle(cornerRadius: 6))
+                            } else if Admin.sospechosa(p) {
+                                Text("SOSPECHA").font(.caption).fontWeight(.bold).foregroundStyle(Tema.barra)
+                                    .padding(.horizontal, 8).padding(.vertical, 4).background(Tema.lima).clipShape(RoundedRectangle(cornerRadius: 6))
+                            }
+                        }
+                        if !senales.isEmpty { Text(senales.joined(separator: " · ")).font(.caption).foregroundStyle(Tema.tenue) }
+                        Button(marcada ? "Quitar la marca" : "Marcar como bot") { tienda.marcarBot(p, !marcada) }
+                            .font(.footnote).fontWeight(.semibold)
+                            .foregroundStyle(marcada ? Tema.lima : Tema.aviso)
+                    }
+                    .padding(12)
+                    .background(Tema.panel)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+            }
+            .foregroundStyle(Color.white)
+            .padding(20)
+        }
+        .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        .navigationTitle("Administrar")
+        .tituloChico()
+        .task {
+            await tienda.cargarCuentas()
+            cargando = false
+        }
+    }
 }
