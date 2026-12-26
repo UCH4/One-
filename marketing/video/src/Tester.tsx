@@ -46,6 +46,40 @@ const Pagina: React.FC<{ zona: Zona; titulo: string; sub: string; marcar?: boole
   );
 };
 
+
+// Pantalla simplificada de a dónde te lleva el link (Grupos de Google o Play), con un dedo que toca el botón.
+const Destino: React.FC<{ titulo: string; sub: string; sitio: string; encabezado: string; texto: string; boton: string; listo: string; colorBoton: string; despues?: string }> = ({ titulo, sub, sitio, encabezado, texto, boton, listo, colorBoton, despues = "¡Listo! Seguí al próximo paso" }) => {
+  const f = useCurrentFrame();
+  const e = useEntrada(0, 120);
+  const e2 = useEntrada(8, 170);
+  const toque = 45;
+  const dedoY = interpolate(f, [10, toque - 4, toque, toque + 6], [420, 0, 12, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const tocado = f >= toque;
+  const ok = useEntrada(toque + 6, 160);
+  return (
+    <AbsoluteFill style={{ background: C.fondo, alignItems: "center" }}>
+      <div style={{ marginTop: 150, textAlign: "center", transform: `scale(${e2})` }}>
+        <div style={{ ...titular, fontSize: 88, color: C.blanco, lineHeight: 1 }}>{titulo}</div>
+        <div style={{ fontFamily: fuente, fontSize: 44, color: C.lima, marginTop: 18, fontWeight: 700 }}>{sub}</div>
+      </div>
+      <div style={{ marginTop: 60, width: ANCHO_CEL + 36, height: 1116, borderRadius: 70, background: "#050505", padding: 18, transform: `translateY(${(1 - e) * 500}px)` }}>
+        <div style={{ position: "relative", width: ANCHO_CEL, height: 1080, borderRadius: 54, overflow: "hidden", background: "#ffffff", fontFamily: fuente }}>
+          <div style={{ background: "#f1f3f4", padding: "60px 30px 24px", fontSize: 30, color: "#5f6368", textAlign: "center" }}>🔒 {sitio}</div>
+          <div style={{ padding: 50 }}>
+            <div style={{ fontSize: 54, fontWeight: 800, color: "#202124" }}>{encabezado}</div>
+            <div style={{ fontSize: 34, color: "#5f6368", marginTop: 20, lineHeight: 1.35 }}>{texto}</div>
+            <div style={{ position: "relative", marginTop: 60, display: "inline-block" }}>
+              <div style={{ background: tocado ? "#188038" : colorBoton, color: "#fff", fontSize: 40, fontWeight: 700, padding: "26px 44px", borderRadius: 40, transform: `scale(${tocado && f < toque + 6 ? 0.94 : 1})` }}>{tocado ? "✓ " + listo : boton}</div>
+              {!tocado || f < toque + 20 ? <div style={{ position: "absolute", left: 120, top: 40 + dedoY, fontSize: 120, opacity: f < toque + 20 ? 1 : 0 }}>👆</div> : null}
+            </div>
+            {tocado && <div style={{ marginTop: 60, fontSize: 36, color: "#188038", fontWeight: 700, transform: `scale(${ok})` }}>{despues}</div>}
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 // Cartel de consejo, sin pantalla.
 const Consejo: React.FC<{ arriba: string; texto: string; icono: string }> = ({ arriba, texto, icono }) => {
   const e = useEntrada(0, 150);
@@ -129,10 +163,13 @@ export const ReelTester: React.FC = () => {
   const escenas = [
     <GanchoTester />,
     <Pagina zona="arriba" titulo="Entrá al link de la bio" sub="uchalabs.pages.dev/probar" marcar={false} />,
-    <Pagina zona="paso1" titulo="1 · Unite al grupo" sub="Con la cuenta de Google de tu celu" />,
-    <Pagina zona="paso2" titulo="2 · Aceptá la prueba" sub="Tocá «Convertirme en verificador»" />,
+    <Pagina zona="paso1" titulo="1 · Unite al grupo" sub="Tocá «Unirme al grupo»" />,
+    <Destino titulo="Se abre Grupos de Google" sub="Con la cuenta de tu celu" sitio="groups.google.com" encabezado="one-testers" texto="Grupo de testers de One. Nadie ve tu mail." boton="Unirse al grupo" listo="Te uniste" colorBoton="#1a73e8" />,
+    <Pagina zona="paso2" titulo="2 · Aceptá la prueba" sub="Volvé a la página y tocá" />,
+    <Destino titulo="Se abre Google Play" sub="Tocá el botón azul" sitio="play.google.com" encabezado="Únete al programa de prueba" texto="Prueba de One. Las versiones de prueba pueden ser inestables." boton="Convertirme en verificador" listo="Ya sos verificador" colorBoton="#1a73e8" />,
     <Consejo icono="⏳" arriba="¿Dice que no tenés acceso?" texto="Esperá un minuto y volvé a entrar" />,
-    <Pagina zona="paso3" titulo="3 · Bajala de Google Play" sub="Como cualquier app" />,
+    <Pagina zona="paso3" titulo="3 · Bajala de Google Play" sub="Tocá «Abrir en Google Play»" />,
+    <Destino titulo="Instalala" sub="Como cualquier app" sitio="play.google.com" encabezado="One (prueba)" texto="Ucha Labs · Fútbol: encontrá partido o jugadores." boton="Instalar" listo="Instalada" colorBoton="#01875f" despues="¡Ya podés jugar! ⚽" />,
     <PorQue />,
     <Consejo icono="📲" arriba="Usala estos días" texto="Armá o sumate a un partido: así nos ayudás" />,
     <Cierre />,
