@@ -93,3 +93,4 @@ node_modules/
 
 # Credenciales de Instagram (Meta)
 marketing/.env
+marketing/video/public/tester-real.mp4

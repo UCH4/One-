@@ -1,5 +1,5 @@
 import React from "react";
-import { AbsoluteFill, Audio, Img, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { C, R, fuente, titular, useEntrada } from "./Reel";
 import { Cancha, Fondo, Jugador } from "./Voxel";
 import tiempos from "./tiempos-ReelTester.json";
@@ -75,6 +75,26 @@ const Destino: React.FC<{ titulo: string; sub: string; sitio: string; encabezado
             {tocado && <div style={{ marginTop: 60, fontSize: 36, color: "#188038", fontWeight: 700, transform: `scale(${ok})` }}>{despues}</div>}
           </div>
         </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+
+// Tramo de la grabación real (navegador con una cuenta de prueba), con zoom suave.
+const Real: React.FC<{ titulo: string; sub: string; desde: number; velocidad?: number; foco?: string; aumento?: number }> = ({ titulo, sub, desde, velocidad = 1, foco = "top center", aumento = 1.6 }) => {
+  const f = useCurrentFrame();
+  const e = useEntrada(0, 120);
+  const e2 = useEntrada(8, 170);
+  const zoom = interpolate(f, [0, 300], [aumento, aumento * 1.05]);
+  return (
+    <AbsoluteFill style={{ background: C.fondo, alignItems: "center" }}>
+      <div style={{ marginTop: 130, textAlign: "center", padding: "0 40px", transform: `scale(${e2})` }}>
+        <div style={{ ...titular, fontSize: 84, color: C.blanco, lineHeight: 1 }}>{titulo}</div>
+        <div style={{ fontFamily: fuente, fontSize: 44, color: C.lima, marginTop: 18, fontWeight: 700 }}>{sub}</div>
+      </div>
+      <div style={{ marginTop: 50, width: 1000, height: 1130, borderRadius: 40, overflow: "hidden", border: `6px solid ${C.lima}`, boxShadow: "0 40px 80px rgba(0,0,0,.45)", transform: `translateY(${(1 - e) * 500}px)` }}>
+        <OffthreadVideo src={staticFile("tester-real.mp4")} startFrom={Math.round(desde * 30)} playbackRate={velocidad} muted style={{ width: 1000, height: 1130, objectFit: "cover", objectPosition: "top", transform: `scale(${zoom})`, transformOrigin: foco }} />
       </div>
     </AbsoluteFill>
   );
@@ -164,13 +184,13 @@ export const ReelTester: React.FC = () => {
     <GanchoTester />,
     <Pagina zona="arriba" titulo="Entrá al link de la bio" sub="uchalabs.pages.dev/probar" marcar={false} />,
     <Pagina zona="paso1" titulo="1 · Unite al grupo" sub="Tocá «Unirme al grupo»" />,
-    <Destino titulo="Se abre Grupos de Google" sub="Con la cuenta de tu celu" sitio="groups.google.com" encabezado="one-testers" texto="Grupo de testers de One. Nadie ve tu mail." boton="Unirse al grupo" listo="Te uniste" colorBoton="#1a73e8" />,
+    <Real titulo="Se abre Grupos de Google" sub="Tocá «Unirse al grupo» y confirmá" desde={5} velocidad={1.4} foco="45% 22%" />,
     <Consejo icono="⚠️" arriba="Misma cuenta de Google" texto="La del grupo tiene que ser la misma que usás en Google Play. Si no, la app no te aparece" />,
     <Pagina zona="paso2" titulo="2 · Aceptá la prueba" sub="Volvé a la página y tocá" />,
-    <Destino titulo="Se abre Google Play" sub="Tocá el botón azul" sitio="play.google.com" encabezado="Únete al programa de prueba" texto="Prueba de One. Las versiones de prueba pueden ser inestables." boton="Convertirme en verificador" listo="Ya sos verificador" colorBoton="#1a73e8" />,
+    <Real titulo="Se abre Google Play" sub="Tocá «Become a tester» (Convertirme en verificador)" desde={20} velocidad={1.2} foco="40% 30%" aumento={1.7} />,
     <Consejo icono="⏳" arriba="¿Dice que no tenés acceso?" texto="Esperá un minuto y volvé a entrar" />,
     <Pagina zona="paso3" titulo="3 · Bajala de Google Play" sub="Tocá «Abrir en Google Play»" />,
-    <Destino titulo="Instalala" sub="Como cualquier app" sitio="play.google.com" encabezado="One (prueba)" texto="Ucha Labs · Fútbol: encontrá partido o jugadores." boton="Instalar" listo="Instalada" colorBoton="#01875f" despues="¡Ya podés jugar! ⚽" />,
+    <Real titulo="Instalala" sub="Tocá «Instalar», como cualquier app" desde={33.6} foco="30% 20%" aumento={1.8} />,
     <PorQue />,
     <Consejo icono="📲" arriba="Usala estos días" texto="Armá o sumate a un partido: así nos ayudás" />,
     <Cierre />,
