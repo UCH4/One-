@@ -11,6 +11,11 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
+        LoNuevo(version: 36, icono: "bell.fill", titulo: "Avisos solo de tu puesto", texto: "En Configurar, con \"Disponible para reemplazos\" prendido, elegí tus puestos: te avisamos solo si falta uno de esos."),
+        LoNuevo(version: 36, icono: "location.fill", titulo: "¿Llegaron todos?", texto: "10 minutos antes te avisamos para hacer check-in. Si organizás, ves quién falta y les escribís."),
+        LoNuevo(version: 36, icono: "calendar", titulo: "Tu mes en One", texto: "En tu perfil: partidos, goles, canchas y tu dupla del mes, listo para compartir en historias."),
+        LoNuevo(version: 36, icono: "bubble.left.fill", titulo: "Encuestas en los grupos", texto: "\"¿Quién va el jueves?\": armá una encuesta en tu grupo fijo y todos votan con un toque."),
+        LoNuevo(version: 36, icono: "dollarsign.circle.fill", titulo: "Cobrar sin perseguir", texto: "Si organizás, ves quién falta pagar y se lo recordás por el chat con tu alias. Y si dan lluvia, preguntás si se juega."),
         LoNuevo(version: 35, icono: "location.fill", titulo: "Check-in en la cancha", texto: "Cuando llegás, tocá \"Llegué a la cancha\": los demás ven que estás. Se puede desde 45 minutos antes."),
         LoNuevo(version: 35, icono: "trophy.fill", titulo: "Torneos femeninos y mixtos", texto: "Al armar un torneo elegís quiénes juegan: abierto, femenino o mixto."),
         LoNuevo(version: 35, icono: "checkmark.circle.fill", titulo: "Los capitanes cargan el resultado", texto: "Cada capitán carga cómo salió su partido. Si los dos coinciden, queda en la tabla."),

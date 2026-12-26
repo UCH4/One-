@@ -846,6 +846,38 @@ import Observation
     }
 
     // Manda un mensaje al chat.
+    /// Los que juegan y quien organiza todavía no marcó como pagados.
+    func deudores(_ partido: Partido) -> [Persona] {
+        guard partido.precio > 0, !partido.cancelado else { return [] }
+        return jugadoresDe(partido).filter { $0.id != partido.organizadorId && partido.pagaron[$0.id] != true }
+    }
+
+    /// Mensaje al chat del partido con los que deben y el alias. Una vez por día por partido.
+    func recordarPago(_ partido: Partido) {
+        let lista = deudores(partido)
+        guard esMio(partido), !lista.isEmpty, !yaRecordado(partido.id, "pago") else { return }
+        var texto = "💸 Falta pagar $\(partido.precio): " + lista.map { $0.nombre }.joined(separator: ", ") + "."
+        if !partido.alias.isEmpty { texto += " Alias: \(partido.alias)" }
+        enviar(texto, a: partido.id)
+        anotarRecordado(partido.id, "pago")
+    }
+
+    /// Con pronóstico de lluvia, quien organiza pregunta en el chat si se juega igual.
+    func preguntarPorLluvia(_ partido: Partido, lluvia: Int) {
+        guard esMio(partido), !yaRecordado(partido.id, "lluvia") else { return }
+        enviar("🌧️ Dan \(lluvia)% de lluvia para el partido. ¿Jugamos igual? Respondan acá; si se suspende, lo cancelo desde la app y les llega el aviso.", a: partido.id)
+        anotarRecordado(partido.id, "lluvia")
+    }
+
+    func yaRecordado(_ partidoId: String, _ tipo: String) -> Bool {
+        let cuando = UserDefaults.standard.double(forKey: "one_recordado_\(tipo)_\(partidoId)")
+        return cuando > 0 && Date().timeIntervalSince1970 - cuando < 86400.0
+    }
+
+    private func anotarRecordado(_ partidoId: String, _ tipo: String) {
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "one_recordado_\(tipo)_\(partidoId)")
+    }
+
     func enviar(_ texto: String, a partidoId: String) {
         guard puedeCambiar() else { return }
         // Saca espacios y limita a 500 letras.

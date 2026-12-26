@@ -772,3 +772,27 @@ struct LlegaronView: View {
         }
     }
 }
+
+/// Para quien organiza: quiénes todavía no pagaron y un botón para recordárselo por el chat.
+struct DeudoresView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    // Para que el botón cambie al tocarlo.
+    @State private var enviado: Bool = false
+
+    var body: some View {
+        let deben = tienda.deudores(partido)
+        if tienda.esMio(partido) && !deben.isEmpty && partido.horasParaEmpezar() < 24.0 {
+            let listo = enviado || tienda.yaRecordado(partido.id, "pago")
+            Caja {
+                Text("Falta que paguen \(deben.count)").font(.headline)
+                Text(deben.map { $0.nombre }.joined(separator: ", ")).font(.footnote).foregroundStyle(Tema.tenue)
+                BotonSecundario(texto: listo ? "Recordatorio enviado" : "Recordarles por el chat", fondo: Tema.fondo) {
+                    tienda.recordarPago(partido)
+                    enviado = true
+                }
+                .disabled(listo)
+            }
+        }
+    }
+}

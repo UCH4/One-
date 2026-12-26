@@ -97,6 +97,17 @@ struct DetalleView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(clima.grados) · \(clima.lluvia)% de lluvia").fontWeight(.semibold)
                             Text(clima.sol).font(.footnote).foregroundStyle(Tema.tenue)
+                            // Con lluvia probable, quien organiza consulta en el chat.
+                            if clima.lluvia >= 60 && tienda.esMio(partido) && !partido.cancelado && partido.fecha > Date() {
+                                Button(tienda.yaRecordado(partido.id, "lluvia") ? "Ya preguntaste en el chat" : "¿Se juega igual? Preguntar en el chat") {
+                                    tienda.preguntarPorLluvia(partido, lluvia: clima.lluvia)
+                                }
+                                .font(.footnote)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Tema.lima)
+                                .disabled(tienda.yaRecordado(partido.id, "lluvia"))
+                                .padding(.top, 4)
+                            }
                         }
                         Spacer()
                     }
@@ -108,6 +119,7 @@ struct DetalleView: View {
                     Text(partido.nota).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Tema.panel).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 PagoView(partido: partido)
+                DeudoresView(partido: partido)
                 // Alquilar jugador: quien organiza ofrece plata en las últimas 24 h; el jugador lo ve en naranja.
                 AlquilerView(partido: partido).id("demo-refuerzo")
                 // Quien organiza: pedir ayuda a los de la zona y los que se anotaron por el link.
