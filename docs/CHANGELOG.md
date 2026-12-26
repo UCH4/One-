@@ -3,7 +3,7 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
-## En preparación (versión 39)
+## Versión 40
 
 - **Toda la Argentina**: al elegir zona, primero la provincia (24), después partido o departamento y localidad. 3930 localidades de Georef (datos.gob.ar). Buscar por nombre encuentra en todo el país.
 - Búsqueda de localidades más rápida (nombres sin acentos calculados una sola vez).
