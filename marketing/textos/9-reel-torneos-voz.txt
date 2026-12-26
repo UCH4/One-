@@ -1,6 +1,6 @@
-Guion de voz – Reel de torneos (23 s). Generar en elevenlabs.io, voz Tomás, modelo Eleven v3.
-Dejar el mp3 en marketing/video/public/voz.mp3 (el reel la sincroniza).
-
+# Guion de voz – Reel de torneos. Generar en elevenlabs.io, voz Tomás, modelo Eleven v3.
+# Una línea por escena (las que empiezan con # no se leen). Dejar el mp3 en marketing/video/public/voz.mp3
+# y correr: node marketing/video/armar-reel.mjs ReelTorneo marketing/textos/9-reel-torneos-voz.txt posts/9-reel-torneos.mp4
 [curioso] ¿Querés jugar un torneo... y no tenés equipo?
 [entusiasmado] Buscá uno cerca tuyo.
 Anotate solo. [pausa corta] Sí, solo.

@@ -4,6 +4,7 @@ import {
   useCurrentFrame, useVideoConfig,
 } from "remotion";
 import palabras from "./palabras.json";
+import tiempos from "./tiempos.json";
 
 // Colores exactos de la app (Tema en Estilo.swift)
 const C = {
@@ -228,16 +229,29 @@ const CierreTorneo: React.FC = () => {
 
 // Segundo de public/torneo.mp4 donde arranca cada pantalla.
 const TT = { lista: 12.2, abierto: 15.2, invitacion: 17.8, semis: 27.6, campeon: 34 };
+// Cuándo arranca cada frase de la voz (lo escribe armar-reel.mjs). Una escena por frase.
+export const duracionTorneo = Math.round((tiempos.fin + 1.6) * 30);
 
-export const ReelTorneo: React.FC = () => (
-  <AbsoluteFill style={{ background: C.fondo }}>
-    <Sequence durationInFrames={s(2.2)}><GanchoTorneo /></Sequence>
-    <Sequence from={s(2.2)} durationInFrames={s(2.4)}><Celular src="torneo.mp4" desde={TT.lista} inclinar={-1.5} titulo="Buscá un torneo" sub="De 3 a 8 equipos, cerca tuyo" /></Sequence>
-    <Sequence from={s(4.6)} durationInFrames={s(3.6)}><Celular src="torneo.mp4" desde={TT.abierto} inclinar={1.5} titulo="Anotate solo" sub="Aunque no tengas equipo" /></Sequence>
-    <Sequence from={s(8.2)} durationInFrames={s(3.8)}><Celular src="torneo.mp4" desde={TT.invitacion} inclinar={-1} titulo="Te invitan" sub="Al equipo que le falta uno" /></Sequence>
-    <Sequence from={s(12)} durationInFrames={s(3.6)}><Celular src="torneo.mp4" desde={TT.semis} inclinar={1} titulo="Todos contra todos" sub="Los 4 mejores, a semis" /></Sequence>
-    <Sequence from={s(15.6)} durationInFrames={s(3.4)}><Celular src="torneo.mp4" desde={TT.campeon} inclinar={-1} titulo="¡Y hay campeón!" sub="Final con penales si empatan" /></Sequence>
-    <Sequence from={s(19)}><CierreTorneo /></Sequence>
-    <Audio src={staticFile("musica.wav")} volume={0.6} />
-  </AbsoluteFill>
-);
+export const ReelTorneo: React.FC = () => {
+  const ini = tiempos.inicios;
+  const escenas = [
+    <GanchoTorneo />,
+    <Celular src="torneo.mp4" desde={TT.lista} inclinar={-1.5} titulo="Buscá un torneo" sub="De 3 a 8 equipos, cerca tuyo" />,
+    <Celular src="torneo.mp4" desde={TT.abierto} inclinar={1.5} titulo="Anotate solo" sub="Aunque no tengas equipo" />,
+    <Celular src="torneo.mp4" desde={TT.invitacion} inclinar={-1} titulo="Te invitan" sub="Al equipo que le falta uno" />,
+    <Celular src="torneo.mp4" desde={TT.semis} inclinar={1} titulo="Todos contra todos" sub="Los 4 mejores, a semis" />,
+    <Celular src="torneo.mp4" desde={TT.campeon} inclinar={-1} titulo="¡Y hay campeón!" sub="Final con penales si empatan" />,
+    <CierreTorneo />,
+  ];
+  return (
+    <AbsoluteFill style={{ background: C.fondo }}>
+      {escenas.map((escena, i) => {
+        const desde = i === 0 ? 0 : s(ini[i]);
+        const hasta = i + 1 < ini.length ? s(ini[i + 1]) : duracionTorneo;
+        return <Sequence key={i} from={desde} durationInFrames={Math.max(1, hasta - desde)}>{escena}</Sequence>;
+      })}
+      <Audio src={staticFile("voz.mp3")} />
+      <Audio src={staticFile("musica.wav")} volume={0.16} />
+    </AbsoluteFill>
+  );
+};
