@@ -42,7 +42,8 @@
 - [x] Versión 32 subida a Play (Refuerzo, equipos con notas, barra de Android). Servidor publicado.
 - [x] Versión 33 aprobada en Play (26/12).
 - [x] Versión 34: fase final de torneos y App Check.
-- [x] Versión 37 subida a Play (26/12, en revisión): ranking de grupos (Worker), racha, revancha. Reglas y Worker publicados.
+- [x] Versión 38 subida a Play (26/12, en revisión): marcador de bots (Administrar) y arreglo de la foto de perfil. Reglas publicadas.
+- [x] Versión 37 subida a Play (26/12): ranking de grupos (Worker), racha, revancha. Reglas y Worker publicados.
 - [x] Versión 36 subida a Play (26/12): avisos por puesto, llegadas, Tu mes en One, encuestas de grupo, deudores y lluvia. Reglas y Worker publicados.
 - [x] Versión 35 subida a Play (26/12): check-in, torneos femeninos/mixtos, resultados de capitanes, goleadores de grupo, carta con notas, compartir campeón, logros Puntual y Embajador. Reglas publicadas. Servidor e índices publicados.
 - [x] Seguridad: reglas nuevas publicadas (26/12) y claves de Firebase limitadas a la app y a 5 APIs.
