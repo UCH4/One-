@@ -24,7 +24,7 @@ if (tipo === "carrusel" && (urls.length < 2 || urls.length > 10)) throw new Erro
 const caption = archivoTexto === "-" ? "" : fs.readFileSync(path.resolve(archivoTexto), "utf8").trim();
 const cuerpo = { tipo, caption };
 if (tipo === "reel") cuerpo.video_url = urls[0];
-else if (tipo === "carrusel") cuerpo.imagenes = urls;
+else if (tipo === "carrusel") cuerpo.imagenes = urls.map((u) => ({ media_type: "IMAGE", image_url: u }));
 else cuerpo.image_url = urls[0];
 
 // Que cada link se pueda abrir antes de mandarlo
