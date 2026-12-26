@@ -1106,6 +1106,11 @@ import Observation
 
     #if DEBUG && !SKIP
     /// Para grabar publicidades: dos torneos inventados, uno en semis y otro con campeón.
+    /// Resultado del vs de la publicidad: perdimos 2 a 3.
+    func cargarRevanchaDemo() {
+        resultados["rv1"] = ResultadoCargado(resultado: Resultado(partidoId: "rv1", golesA: 2, golesB: 3, goles: ["yo": 1, "nico": 1], comentario: "", version: 1), validaciones: [])
+    }
+
     func cargarTorneosDemo() {
         let nombres = ["yo": "Los Pibes", "b": "Atlético Martes", "c": "Villa Pelota", "d": "Deportivo Asado"]
         let ids = ["yo", "b", "c", "d"]

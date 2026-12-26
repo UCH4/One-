@@ -145,6 +145,16 @@ struct RaizView: View {
         tienda.mostrarBienvenida = false
         tienda.novedades = []
         func esperar(_ segundos: Double) async { try? await Task.sleep(nanoseconds: UInt64(segundos * 1_000_000_000)) }
+        if argumentos.contains("-demoRevancha") {
+            tienda.cargarRevanchaDemo()
+            await esperar(2.5)
+            camino.append(Ruta.detalle("rv1")); await esperar(7)
+            if let nuevo = tienda.repetir("rv1") {
+                camino = []; await esperar(0.8)
+                camino.append(Ruta.detalle(nuevo)); await esperar(8)
+            }
+            return
+        }
         if argumentos.contains("-demoTorneo") {
             tienda.cargarTorneosDemo()
             await esperar(3)

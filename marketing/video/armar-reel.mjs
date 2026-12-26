@@ -42,7 +42,8 @@ for (let i = 0; i < frases.length - 1; i++) {
   if (mejor) { usadas.add(mejor.j); cortes.push(pausas[mejor.j].b - 0.05); } else cortes.push(ideal);
 }
 const tiempos = { inicios: cortes.map((t) => +t.toFixed(2)), fin: +habla.toFixed(2) };
-fs.writeFileSync(path.join(aca, "src/tiempos.json"), JSON.stringify(tiempos));
+// Cada reel guarda sus tiempos aparte (src/tiempos-ReelTorneo.json, src/tiempos-ReelRevancha.json…).
+fs.writeFileSync(path.join(aca, `src/tiempos-${process.argv[2]}.json`), JSON.stringify(tiempos));
 frases.forEach((f, i) => console.log(`${tiempos.inicios[i].toFixed(2).padStart(6)} s  ${f}`));
 
 // 4. Render, volumen parejo (-14 LUFS, el de Instagram) y listo.

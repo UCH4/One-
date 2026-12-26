@@ -52,7 +52,18 @@ struct DetalleView: View {
     #if DEBUG && !SKIP
     /// En el recorrido de las publicidades, baja solo hasta el refuerzo o la calificación.
     private func bajarEnDemo(_ lector: ScrollViewProxy) async {
-        guard ProcessInfo.processInfo.arguments.contains("-demoGuion"), let partido = tienda.partido(partidoId) else { return }
+        let argumentos = ProcessInfo.processInfo.arguments
+        if argumentos.contains("-demoRevancha") {
+            // Baja despacio hasta el resultado y el botón de la revancha (o, en el nuevo, hasta "Desafiar").
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            withAnimation(.easeInOut(duration: 1.6)) { lector.scrollTo(partidoId == "rv1" ? "demo-resultado" : "demo-desafio", anchor: .center) }
+            if partidoId == "rv1" {
+                try? await Task.sleep(nanoseconds: 2_200_000_000)
+                withAnimation(.easeInOut(duration: 1.2)) { lector.scrollTo("demo-revancha", anchor: .bottom) }
+            }
+            return
+        }
+        guard argumentos.contains("-demoGuion"), let partido = tienda.partido(partidoId) else { return }
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         withAnimation(.easeInOut(duration: 1.2)) {
             lector.scrollTo(partido.pagoJugador > 0 ? "demo-refuerzo" : "demo-calificar", anchor: .center)
@@ -148,8 +159,8 @@ struct DetalleView: View {
                     EquiposView(partido: partido)
                     FiguraView(partido: partido)
                     CalificarCompanerosView(partido: partido).id("demo-calificar")
-                    ResultadoPartidoView(partido: partido)
-                    DesafioView(partido: partido, abrir: abrir)
+                    ResultadoPartidoView(partido: partido).id("demo-resultado")
+                    DesafioView(partido: partido, abrir: abrir).id("demo-desafio")
                 }
                 // Mandarlo por WhatsApp para completarlo.
                 if !partido.cancelado && partido.fecha > Date() {
@@ -176,6 +187,7 @@ struct DetalleView: View {
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: 44)
                     }
+                    .id("demo-revancha")
                 }
                 // Si se canceló, no hay nada para hacer. Sin cuenta, tampoco.
                 if !partido.cancelado && !tienda.esVisitante { acciones(partido) }

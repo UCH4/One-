@@ -4,31 +4,31 @@ import {
   useCurrentFrame, useVideoConfig,
 } from "remotion";
 import palabras from "./palabras.json";
-import tiempos from "./tiempos.json";
+import tiempos from "./tiempos-ReelTorneo.json";
 
 // Colores exactos de la app (Tema en Estilo.swift)
-const C = {
+export const C = {
   fondo: "#0e3b2a", panel: "#15503a", barra: "#0a2c1f", linea: "#3b7259",
   cesped: "#1c6b4a", cespedClaro: "#207653",
   lima: "#d8f34e", tenue: "#c9ded3", naranja: "#ff9e40", blanco: "#ffffff",
 };
 // Cuerpo: letra del sistema. Títulos: heavy y angosta, como Tema.titular en iPhone.
-const fuente = "-apple-system, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif";
-const titular: React.CSSProperties = {
+export const fuente = "-apple-system, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif";
+export const titular: React.CSSProperties = {
   fontFamily: "'Helvetica Neue', -apple-system, sans-serif", fontWeight: 900, fontStretch: "condensed",
   letterSpacing: -1,
 };
 // Escala: 1 punto de iPhone = 2 px en este celular dibujado.
-const R = 20; // RoundedRectangle(cornerRadius: 10)
+export const R = 20; // RoundedRectangle(cornerRadius: 10)
 
-const useEntrada = (retraso = 0, rigidez = 140) => {
+export const useEntrada = (retraso = 0, rigidez = 140) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
   return spring({ frame: f - retraso, fps, config: { damping: 14, stiffness: rigidez } });
 };
 
 // Fondo del video: el pasto de la cancha, con franjas como CanchaView.
-const Pasto: React.FC = () => {
+export const Pasto: React.FC = () => {
   const f = useCurrentFrame();
   const mover = (f * 1.5) % 320;
   return (
@@ -45,7 +45,7 @@ const Pasto: React.FC = () => {
 
 // ---------- Celular con la grabación real del simulador ----------
 // public/app.mp4 sale de marketing/grabar-app.sh (la app de verdad, en modo demo).
-const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string; src?: string; sub?: string }> = ({ desde, inclinar = 0, titulo, src = "app.mp4", sub }) => {
+export const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string; src?: string; sub?: string }> = ({ desde, inclinar = 0, titulo, src = "app.mp4", sub }) => {
   const e = useEntrada(0, 120);
   const e2 = useEntrada(6, 180);
   const f = useCurrentFrame();

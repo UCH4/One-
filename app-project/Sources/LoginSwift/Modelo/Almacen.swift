@@ -110,6 +110,26 @@ enum DatosDePrueba {
         datos.partidos.insert(Partido(id: "p8", formato: .cinco, direccion: "Complejo Belgrano", zona: "Belgrano", lugar: Coordenada(latitud: -34.5620, longitud: -58.4560), fecha: enTresHoras, organizadorId: "martin", organizadorNombre: "Martín V.", cupos: [Cupo(posicion: .pivot, cantidad: 1)], precio: 4500, pagoJugador: 3000), at: 0)
         // Uno que ya se jugó hace un rato, para mostrar la calificación.
         datos.partidos.append(Partido(id: "p9", formato: .cinco, direccion: "Canchas Pacífico", zona: "Palermo", lugar: Coordenada(latitud: -34.5822, longitud: -58.4312), fecha: ahora.addingTimeInterval(-2 * 3600), organizadorId: "martin", organizadorNombre: "Martín V.", cupos: [Cupo(posicion: .arquero, cantidad: 1), Cupo(posicion: .ala, cantidad: 1)], aceptados: ["yo": "ala", "martin": "pivot", "bruno": "arquero", "sofi": "cierre"]))
+        // Un vs de ayer que perdimos 2 a 3: para la publicidad de la revancha.
+        let ayer = Calendar.current.dateInterval(of: .hour, for: ahora.addingTimeInterval(-26 * 3600))?.start ?? ahora.addingTimeInterval(-26 * 3600)
+        var mio = Partido(id: "rv1", formato: .cinco, direccion: "Canchas Pacífico", zona: "Palermo", lugar: Coordenada(latitud: -34.5822, longitud: -58.4312), fecha: ayer, organizadorId: "yo", organizadorNombre: "Juan", cupos: [Cupo(posicion: .arquero, cantidad: 1), Cupo(posicion: .cierre, cantidad: 1), Cupo(posicion: .ala, cantidad: 2)], aceptados: ["bruno": "arquero", "sofi": "cierre", "nico": "ala", "lucia": "ala"])
+        mio.puestoOrganizador = "pivot"
+        mio.vsId = "rv2"
+        mio.equipo = "Los Pibes"
+        var rival = Partido(id: "rv2", formato: .cinco, direccion: "Canchas Pacífico", zona: "Palermo", lugar: Coordenada(latitud: -34.5822, longitud: -58.4312), fecha: ayer, organizadorId: "martin", organizadorNombre: "Martín V.", cupos: [Cupo(posicion: .arquero, cantidad: 1), Cupo(posicion: .ala, cantidad: 3)], aceptados: ["t1": "arquero", "t2": "ala", "t3": "ala", "t4": "ala"])
+        rival.puestoOrganizador = "pivot"
+        rival.vsId = "rv1"
+        rival.equipo = "Atlético Martes"
+        datos.partidos.append(mio)
+        datos.partidos.append(rival)
+        datos.jugadores += [
+            Jugador(id: "nico", nombre: "Nico R.", puestos: ["5": "ala"], zona: "Palermo", presentacion: ""),
+            Jugador(id: "lucia", nombre: "Lucía M.", puestos: ["5": "ala"], zona: "Palermo", presentacion: ""),
+            Jugador(id: "t1", nombre: "Fede G.", puestos: ["5": "arquero"], zona: "Palermo", presentacion: ""),
+            Jugador(id: "t2", nombre: "Tomi L.", puestos: ["5": "ala"], zona: "Palermo", presentacion: ""),
+            Jugador(id: "t3", nombre: "Santi P.", puestos: ["5": "ala"], zona: "Palermo", presentacion: ""),
+            Jugador(id: "t4", nombre: "Leo C.", puestos: ["5": "ala"], zona: "Palermo", presentacion: ""),
+        ]
         datos.jugadores.append(Jugador(id: "martin", nombre: "Martín V.", puestos: ["5": "pivot"], zona: "Belgrano", presentacion: "Organizo todos los jueves."))
         return datos
     }
