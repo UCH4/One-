@@ -39,8 +39,11 @@
 
 ## En curso / pendiente
 - [x] Versión 32 subida a Play (Refuerzo, equipos con notas, barra de Android). Servidor publicado.
-- [x] Versión 33 subida a Play (26/12, en revisión). Servidor e índices publicados.
-- [ ] Seguridad: todo hecho en código. Reglas nuevas: publicar cuando la mayoría tenga la 33. Falta App Check (antibots), restringir claves en Google Cloud, permisos de la cuenta de Play y clave del webhook de Make.
+- [x] Versión 33 aprobada en Play (26/12). Servidor e índices publicados.
+- [x] Seguridad: reglas nuevas publicadas (26/12) y claves de Firebase limitadas a la app y a 5 APIs.
+- [ ] App Check (antibots): activarlo en Firebase y agregar el código en la 34.
+- [ ] Clave del webhook de Make: MAKE_SECRETO en marketing/.env + filtro en Make.
+- [ ] Probar en Android que se inicie sesión con la clave limitada.
 - [ ] Torneos: cargar resultados de semis y final (hoy la fase final es una proyección).
 - [ ] Foto de perfil que desaparece al actualizar (investigando).
 - [ ] Recortar permisos de la cuenta de servicio de Play a 2.
