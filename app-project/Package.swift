@@ -17,6 +17,7 @@ let package = Package(
         .target(name: "LoginSwift", dependencies: [
             .product(name: "SkipUI", package: "skip-ui"),
             .product(name: "SkipFirebaseAuth", package: "skip-firebase"),
+            .product(name: "SkipFirebaseAppCheck", package: "skip-firebase"),
             .product(name: "SkipFirebaseFirestore", package: "skip-firebase"),
             .product(name: "SkipFirebaseMessaging", package: "skip-firebase"),
             // Qué se usa de la app (sin datos personales) y los errores, para saber qué arreglar.

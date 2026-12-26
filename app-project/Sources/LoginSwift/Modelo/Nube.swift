@@ -166,6 +166,10 @@ enum Cambio {
     nonisolated static func configurar() {
         #if SKIP
         // Android lee google-services.json al arrancar.
+        // App Check: Google confirma que el pedido viene de la app original bajada de Play, no de un robot o una copia.
+        // Mientras no se exija en la consola, si falla no pasa nada.
+        com.google.firebase.appcheck.FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
+            com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance())
         #else
         // Sin este archivo no hay Firebase.
         guard Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil else { return }
