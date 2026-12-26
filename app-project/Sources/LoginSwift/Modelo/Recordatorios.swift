@@ -58,6 +58,16 @@ enum Recordatorios {
                     ))
                 }
             }
+            // 10 minutos antes: check-in. A quien organiza, mirar quién llegó.
+            let diezMinutos = partido.fecha.addingTimeInterval(-600.0)
+            if diezMinutos > ahora {
+                lista.append(Recordatorio(
+                    id: partido.id + "-llegada",
+                    titulo: organizo ? "¿Llegaron todos?" : "¿Ya llegaste a la cancha?",
+                    texto: organizo ? "Mirá quién hizo check-in en \(partido.direccion). Si falta alguien, escribile por el chat." : "Hacé check-in en \(partido.direccion): suma a tu reputación.",
+                    fecha: diezMinutos
+                ))
+            }
             let unaHora = partido.fecha.addingTimeInterval(-3600.0)
             if unaHora > ahora {
                 lista.append(Recordatorio(

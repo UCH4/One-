@@ -1884,6 +1884,13 @@ import Observation
             && partido.llegaron[perfil.id] != true && minutos <= 45.0 && minutos >= -60.0
     }
 
+    /// Para quien organiza, cerca de la hora: los que juegan y todavía no hicieron check-in.
+    func faltanLlegar(_ partido: Partido, ahora: Date = Date()) -> [Persona]? {
+        let minutos = partido.fecha.timeIntervalSince(ahora) / 60.0
+        guard esMio(partido), !partido.cancelado, minutos <= 30.0, minutos >= -30.0 else { return nil }
+        return jugadoresDe(partido).filter { $0.id != perfil.id && partido.llegaron[$0.id] != true }
+    }
+
     /// A cuántos metros de la cancha se acepta el check-in.
     static let metrosCheckIn = 500.0
 

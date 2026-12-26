@@ -74,6 +74,7 @@ struct DetalleView: View {
                 if partido.esVs { versus(partido) }
                 // ¿Venís? y lugar guardado por un amigo.
                 ConfirmarView(partido: partido) { confirmar = true }
+                LlegaronView(partido: partido) { abrir(.chat(partido.id)) }
                 LugarGuardadoView(partido: partido)
                 EsperaView(partido: partido)
                 SumarseSinCuentaView(partido: partido)

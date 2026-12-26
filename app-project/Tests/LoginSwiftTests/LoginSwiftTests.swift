@@ -633,13 +633,13 @@ import Foundation
         let deP1 = lista.filter { $0.id.hasPrefix("p1-") }
         let deP7 = lista.filter { $0.id.hasPrefix("p7-") }
         // Jugador: el del corte de 4 h (4 h 15 antes, o sea en 1 h 45) y el de una hora antes.
-        #expect(deP1.map { $0.id } == ["p1-vas-4", "p1-hora"])
+        #expect(deP1.map { $0.id } == ["p1-vas-4", "p1-hora", "p1-llegada"])
         #expect(abs(deP1[0].fecha.timeIntervalSince(ahora) - 1.75 * 3600.0) < 1.0)
-        // Organizador: solo el de una hora antes.
-        #expect(deP7.count == 1)
+        // Organizador: el de una hora antes y el de 10 minutos (quién llegó).
+        #expect(deP7.count == 2)
         // A 2 horas del partido ya pasaron todos los cortes.
         let tarde = Recordatorios.para(datos.partidos, yo: "yo", ahora: ahora.addingTimeInterval(4.0 * 3600.0))
-        #expect(tarde.filter { $0.id.hasPrefix("p1-") }.map { $0.id } == ["p1-hora"])
+        #expect(tarde.filter { $0.id.hasPrefix("p1-") }.map { $0.id } == ["p1-hora", "p1-llegada"])
     }
 
     @Test func elEnlaceDeInvitacionTraeElCodigo() {
@@ -1098,6 +1098,17 @@ import Foundation
         let temas = Cerca.temas(punto, puestos: [Posicion.arquero, Posicion.pivot])
         #expect(temas.count == 18)
         #expect(temas.contains("cerca_1107_2432_arquero"))
+    }
+
+
+    @Test func recordatorioDeLlegada() throws {
+        let ahora = Date()
+        var p = Partido(id: "x", formato: Formato.cinco, direccion: "Cancha", zona: "", lugar: Coordenada(latitud: 0.0, longitud: 0.0), fecha: ahora.addingTimeInterval(7200.0), organizadorId: "yo", organizadorNombre: "Yo", cupos: [], aceptados: [:], cancelado: false)
+        p.aceptados["otro"] = "ala"
+        let mios = Recordatorios.para([p], yo: "yo", ahora: ahora)
+        #expect(mios.contains(where: { $0.id == "x-llegada" && $0.titulo == "¿Llegaron todos?" }))
+        let suyos = Recordatorios.para([p], yo: "otro", ahora: ahora)
+        #expect(suyos.contains(where: { $0.id == "x-llegada" && $0.titulo == "¿Ya llegaste a la cancha?" }))
     }
 
 }

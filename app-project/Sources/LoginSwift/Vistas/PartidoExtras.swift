@@ -750,3 +750,25 @@ struct CheckInView: View {
         }
     }
 }
+
+/// Para quien organiza, en la previa: quiénes llegaron y quiénes todavía no.
+struct LlegaronView: View {
+    let partido: Partido
+    let abrirChat: () -> Void
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        if let faltan = tienda.faltanLlegar(partido) {
+            let total = tienda.jugadoresDe(partido).filter { $0.id != tienda.perfil.id }.count
+            Caja {
+                Text("Llegaron \(total - faltan.count) de \(total)").font(.headline).foregroundStyle(Tema.lima)
+                if faltan.isEmpty {
+                    Text("Están todos en la cancha. ¡A jugar!").font(.footnote).foregroundStyle(Tema.tenue)
+                } else {
+                    Text("Todavía no hicieron check-in: \(faltan.map { $0.nombre }.joined(separator: ", ")).").font(.footnote).foregroundStyle(Tema.tenue)
+                    BotonSecundario(texto: "Escribirles por el chat", fondo: Tema.fondo) { abrirChat() }
+                }
+            }
+        }
+    }
+}
