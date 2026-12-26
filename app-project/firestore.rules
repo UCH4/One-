@@ -97,6 +97,18 @@ service cloud.firestore {
     // ==========================================================
     // ONE: códigos de amigo (código -> cuenta). Se leen de a uno (hay que saber el código), no se listan.
     // ==========================================================
+    // Quién entró a One con el link de quién (logro Embajador). Uno por cuenta, no se cambia.
+    match /one_referidos/{uid} {
+      allow read: if isAuthenticated() && (uid == currentUID() || resource.data.por == currentUID());
+      allow create: if isAuthenticated() && uid == currentUID()
+        && request.resource.data.keys().hasOnly(['por', 'fecha'])
+        && request.resource.data.por is string && request.resource.data.por != currentUID()
+        && request.resource.data.por.size() > 0 && request.resource.data.por.size() <= 128
+        && exists(/databases/$(database)/documents/one_perfiles/$(request.resource.data.por))
+        && fechaReciente(request.resource.data.fecha);
+      allow update, delete: if false;
+    }
+
     match /one_codigos/{codigo} {
       allow get: if isAuthenticated();
       allow create: if isAuthenticated()

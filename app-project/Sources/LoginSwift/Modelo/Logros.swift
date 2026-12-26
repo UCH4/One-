@@ -21,7 +21,7 @@ struct Logro: Identifiable, Hashable {
 
 enum Logros {
     /// Todos los logros, calculados con lo que ya se sabe del jugador.
-    static func calcular(_ e: Estadisticas, amigos: Int, puntosFaltas: Int) -> [Logro] {
+    static func calcular(_ e: Estadisticas, amigos: Int, puntosFaltas: Int, traidos: Int = 0) -> [Logro] {
         // Palabra de honor: cuenta partidos solo mientras no tenga faltas vigentes.
         let cumplidos = puntosFaltas == 0 ? e.jugados : 0
         return [
@@ -29,6 +29,8 @@ enum Logros {
             Logro(id: "organizador", nombre: "Organizador", texto: "Organizá tu primer partido.", icono: "plus.circle.fill", actual: e.organizados, meta: 1, puntos: 10),
             Logro(id: "figura", nombre: "Figura", texto: "Que te voten figura de un partido.", icono: "star.fill", actual: e.votosFigura, meta: 1, puntos: 15),
             Logro(id: "barra", nombre: "La barra", texto: "Sumá 5 amigos.", icono: "person.2.fill", actual: amigos, meta: 5, puntos: 15),
+            Logro(id: "puntual", nombre: "Puntual", texto: "Hacé check-in en la cancha en 5 partidos.", icono: "location.fill", actual: e.llegadas, meta: 5, puntos: 25),
+            Logro(id: "embajador", nombre: "Embajador", texto: "Que 3 amigos nuevos entren a One con tu link.", icono: "person.2.fill", actual: traidos, meta: 3, puntos: 50),
             Logro(id: "habitue", nombre: "Habitué", texto: "Jugá 10 partidos.", icono: "calendar", actual: e.jugados, meta: 10, puntos: 25),
             Logro(id: "todoterreno", nombre: "Todoterreno", texto: "Jugá en 3 puestos distintos.", icono: "mappin.circle.fill", actual: e.puestosDistintos, meta: 3, puntos: 25),
             Logro(id: "canchas", nombre: "Todas las canchas", texto: "Jugá fútbol 5, 7 y 11.", icono: "map.fill", actual: e.formatosDistintos, meta: 3, puntos: 25),

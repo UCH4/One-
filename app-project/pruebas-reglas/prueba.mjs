@@ -208,6 +208,12 @@ await t('org corrige no vino', si(deleteDoc(doc(ana, 'one_faltas/pas_beto'))));
 
 // --- Torneos
 const torneo = { nombre: 'Copa', formato: 5, zona: 'Palermo', latitud: -34.58, longitud: -58.43, fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', maxEquipos: 4, estado: 'inscripcion', partidos: {} };
+await t('entré con el link de un amigo', si(setDoc(doc(beto, 'one_referidos/beto'), { por: 'ana', fecha: ahora })));
+await t('referido a nombre de otro', no(setDoc(doc(beto, 'one_referidos/caro'), { por: 'ana', fecha: ahora })));
+await t('referido de mí mismo', no(setDoc(doc(caro, 'one_referidos/caro'), { por: 'caro', fecha: ahora })));
+await t('referido no se cambia', no(setDoc(doc(beto, 'one_referidos/beto'), { por: 'caro', fecha: ahora })));
+await t('el que trajo cuenta sus referidos', si(getDocs(query(collection(ana, 'one_referidos'), where('por', '==', 'ana')))));
+await t('otro no ve referidos ajenos', no(getDocs(query(collection(caro, 'one_referidos'), where('por', '==', 'ana')))));
 await t('crear torneo', si(setDoc(doc(ana, 'one_torneos/t'), torneo)));
 await t('torneo a nombre de otro', no(setDoc(doc(beto, 'one_torneos/x'), torneo)));
 await t('torneo jugando de entrada', no(setDoc(doc(ana, 'one_torneos/x'), { ...torneo, estado: 'jugando' })));

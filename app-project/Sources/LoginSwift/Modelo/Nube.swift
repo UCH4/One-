@@ -432,6 +432,18 @@ enum Cambio {
         }
     }
 
+    /// Entré a One con el link de un amigo: se anota una sola vez, para su logro de Embajador.
+    func anotarReferido(por amigo: String) async {
+        try? await base.collection("one_referidos").document(uid).setData(["por": amigo, "fecha": Date().timeIntervalSince1970])
+    }
+
+    /// Cuántos entraron a One con mi link.
+    func contarReferidos() async -> Int {
+        let consulta = base.collection("one_referidos").whereField("por", isEqualTo: uid)
+        guard let foto = try? await consulta.getDocuments() else { return 0 }
+        return foto.documents.count
+    }
+
     /// Busca a alguien por su código de amigo.
     func buscarCodigo(_ codigo: String) async throws -> Persona? {
         // Primero en one_codigos (no se puede listar: hay que saber el código).

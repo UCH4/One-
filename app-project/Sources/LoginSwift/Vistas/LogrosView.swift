@@ -89,6 +89,7 @@ struct ResumenLogros: View {
         .onTapGesture { viendoTodos = true }
         // Al salir del perfil, los nuevos quedan festejados.
         .onDisappear { tienda.festejarLogros() }
+        .task { await tienda.actualizarTraidos() }
         .sheet(isPresented: $viendoTodos) { LogrosView() }
     }
 }

@@ -891,7 +891,7 @@ import Observation
     }
 
     /// Busca el código y agrega a esa persona. Devuelve el texto para mostrar.
-    func agregarPorCodigo(_ codigo: String) async -> String {
+    func agregarPorCodigo(_ codigo: String, desdeEnlace: Bool = false) async -> String {
         let limpio = codigo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !limpio.isEmpty else { return "Escribí el código." }
         if limpio == perfil.codigo { return "Ese es tu código. Pasáselo a tus amigos." }
@@ -901,6 +901,8 @@ import Observation
             guard let persona = try await nube.buscarCodigo(limpio) else { return "No encontramos a nadie con ese código." }
             if esAmigo(persona.id) { return "\(persona.nombre) ya es tu amigo." }
             if bloqueado(persona.id) { desbloquear(persona.id) }
+            // Cuenta nueva que llegó por el link de un amigo: le suma a su logro de Embajador.
+            if desdeEnlace && amigos.isEmpty && estadisticas.jugados == 0 { await nube.anotarReferido(por: persona.id) }
             alternarAmigo(persona.id, nombre: persona.nombre)
             return "Listo: le mandamos la solicitud a \(persona.nombre). Cuando acepte, son amigos."
         } catch {
@@ -2068,7 +2070,15 @@ import Observation
 
     /// Mis logros, con su progreso.
     var logros: [Logro] {
-        Logros.calcular(estadisticas, amigos: amigos.count, puntosFaltas: reputacion(perfil.id)?.puntos ?? 0)
+        Logros.calcular(estadisticas, amigos: amigos.count, puntosFaltas: reputacion(perfil.id)?.puntos ?? 0, traidos: traidos)
+    }
+
+    /// Cuántos entraron a One con mi link (para el logro Embajador).
+    private(set) var traidos: Int = 0
+
+    func actualizarTraidos() async {
+        guard let nube else { return }
+        traidos = await nube.contarReferidos()
     }
 
     /// Logros completos que ya se festejaron (se guardan en el teléfono).
@@ -2323,7 +2333,7 @@ import Observation
         let codigo = codigoPendiente
         guard !codigo.isEmpty else { return }
         codigoPendiente = ""
-        resultadoEnlace = await agregarPorCodigo(codigo)
+        resultadoEnlace = await agregarPorCodigo(codigo, desdeEnlace: true)
     }
 
     // MARK: Ideas de los testers

@@ -47,6 +47,8 @@ struct Estadisticas: Hashable {
     var formatosDistintos: Int = 0
     /// Partidos jugados que empezaban a las 22 o más tarde.
     var nocturnos: Int = 0
+    // Partidos donde hizo check-in en la cancha.
+    var llegadas: Int = 0
 
     /// Cuenta los partidos ya jugados donde estuvo, como jugador o como organizador.
     static func calcular(_ partidos: [Partido], yo: String, ahora: Date = Date()) -> Estadisticas {
@@ -66,6 +68,7 @@ struct Estadisticas: Hashable {
                 porPuesto[puesto] = (porPuesto[puesto] ?? 0) + 1
                 formatos.insert(partido.formato.rawValue)
                 if Calendar.current.component(.hour, from: partido.fecha) >= 22 { resultado.nocturnos += 1 }
+                if partido.llegaron[yo] == true { resultado.llegadas += 1 }
             }
         }
         resultado.puestosDistintos = porPuesto.count

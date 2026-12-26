@@ -66,7 +66,7 @@ struct JugadorView: View {
             Text("Donde más jugó: \(favorito.nombre.lowercased())").font(.footnote).foregroundStyle(Tema.tenue)
         }
         // Sus amigos son privados: ese logro no se muestra.
-        let logros = Logros.calcular(e, amigos: 0, puntosFaltas: puntos).filter { $0.id != "barra" }
+        let logros = Logros.calcular(e, amigos: 0, puntosFaltas: puntos).filter { $0.id != "barra" && $0.id != "embajador" }
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Logros").font(.headline)

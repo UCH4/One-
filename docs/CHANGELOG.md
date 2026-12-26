@@ -3,6 +3,17 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
+## En preparación (versión 35)
+**Para quien juega**
+- **Check-in en la cancha**: desde 45 min antes hasta 1 h después, con la ubicación (a menos de 500 m). En la lista se ve quién llegó.
+- **Torneos femeninos y mixtos**.
+- **Resultado de torneo por los capitanes**: cada uno carga su partido; si coinciden, el organizador lo pasa solo a la tabla. Si no, decide él.
+- **Logros Puntual y Embajador** (amigos nuevos que entran con tu link).
+
+**Interno**
+- Reglas: `llegaron` en partidos (ventana de tiempo), `tipo` en torneos, `resultados/` de capitanes, `one_referidos`. 335/335. **Falta publicarlas antes de subir la 35.**
+- Reel de torneos con app real + `armar-reel.mjs` (voz de ElevenLabs sincronizada por pausas).
+
 ## Versión 34 (26/12/2026, en revisión en Play)
 **Para quien juega**
 - **Torneos con semis, final y campeón**: cuando termina la liga, el organizador arma la fase final (1° vs 4° y 2° vs 3°; con 3 equipos, final directa). La final se arma sola con los ganadores de las semis. En fase final no hay empate: se suman los penales. La llave muestra goles reales y arriba aparece el campeón.
