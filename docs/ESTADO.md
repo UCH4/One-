@@ -39,7 +39,7 @@
 
 ## En curso / pendiente
 - [x] Versión 32 subida a Play (Refuerzo, equipos con notas, barra de Android). Servidor publicado.
-- [ ] Versión 33: fijo a medida (publicado), torneos, @usuario, amigos y grupos con aceptación. Falta armar y subir.
+- [x] Versión 33 subida a Play (26/12, en revisión). Servidor e índices publicados.
 - [ ] Seguridad: todo hecho en código. Reglas nuevas: publicar cuando la mayoría tenga la 33. Falta App Check (antibots), restringir claves en Google Cloud, permisos de la cuenta de Play y clave del webhook de Make.
 - [ ] Torneos: cargar resultados de semis y final (hoy la fase final es una proyección).
 - [ ] Foto de perfil que desaparece al actualizar (investigando).
