@@ -90,6 +90,7 @@ struct GrupoView: View {
     @Environment(Tienda.self) var tienda
     @Environment(\.dismiss) var cerrar
     @State private var confirmar: Bool = false
+    @State private var nuevaEncuesta: Bool = false
 
     var body: some View {
         ScrollView {
@@ -112,6 +113,7 @@ struct GrupoView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    encuestas(grupo)
                     historial(grupo)
                     integrantes(grupo)
                     BotonSecundario(texto: tienda.esDueno(grupo) ? "Borrar el grupo" : "Salir del grupo", color: Tema.aviso) { confirmar = true }
@@ -126,6 +128,9 @@ struct GrupoView: View {
         }
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
         .task { await tienda.cargarResultadosDelGrupo(grupoId) }
+        .onAppear { tienda.seguirEncuestas(grupoId) }
+        .onDisappear { tienda.dejarEncuestas(grupoId) }
+        .sheet(isPresented: $nuevaEncuesta) { NuevaEncuestaView(grupoId: grupoId) }
         .navigationTitle(tienda.grupo(grupoId)?.nombre ?? "Grupo")
         .tituloChico()
         .confirmationDialog(tienda.grupo(grupoId).map { tienda.esDueno($0) } == true ? "¿Borrar el grupo para todos?" : "¿Salir del grupo?", isPresented: $confirmar, titleVisibility: .visible) {
@@ -134,6 +139,48 @@ struct GrupoView: View {
                 cerrar()
             }
             Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    /// Encuestas de la semana: tocás una opción para votar (y la podés cambiar).
+    @ViewBuilder private func encuestas(_ grupo: Grupo) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Encuestas").font(.headline)
+                Spacer()
+                Button("Nueva") { nuevaEncuesta = true }.foregroundStyle(Tema.lima)
+            }
+            let lista = tienda.encuestas(grupo.id)
+            if lista.isEmpty {
+                Text("Preguntale algo al grupo: \"¿Quién va el jueves?\" o \"¿Pizza después?\".").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+            ForEach(lista) { encuesta in
+                let total = encuesta.votos.count
+                let mio = encuesta.votos[tienda.perfil.id]
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(encuesta.pregunta).fontWeight(.semibold)
+                    Text("\(encuesta.autorNombre) · \(total == 1 ? "1 voto" : "\(total) votos")").font(.caption).foregroundStyle(Tema.tenue)
+                    ForEach(0..<encuesta.opciones.count, id: \.self) { i in
+                        let n = encuesta.cuantos(i)
+                        Button { tienda.votar(i, en: encuesta) } label: {
+                            HStack {
+                                Text(encuesta.opciones[i]).fontWeight(mio == i ? .bold : .regular)
+                                Spacer()
+                                Text("\(n)").fontWeight(.bold)
+                            }
+                            .foregroundStyle(mio == i ? Tema.barra : Color.white)
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .background(mio == i ? Tema.lima : Tema.fondo)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(12)
+                .background(Tema.panel)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
         }
     }
 
@@ -293,5 +340,44 @@ struct FilaHistorial: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .tocableEntero()
         .task { await tienda.cargarResultado(partido.id) }
+    }
+}
+
+/// Armar una encuesta para el grupo: la pregunta y de 2 a 4 opciones.
+struct NuevaEncuestaView: View {
+    let grupoId: String
+    @Environment(Tienda.self) var tienda
+    @Environment(\.dismiss) var cerrar
+    @State private var pregunta: String = ""
+    @State private var opciones: [String] = ["Voy", "No puedo", "", ""]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Pregunta") {
+                    TextField("¿Quién va el jueves?", text: $pregunta)
+                }
+                .listRowBackground(Tema.panel)
+                Section("Opciones (de 2 a 4)") {
+                    ForEach(0..<4, id: \.self) { i in
+                        TextField("Opción \(i + 1)", text: Binding(get: { opciones[i] }, set: { opciones[i] = String($0.prefix(40)) }))
+                    }
+                }
+                .listRowBackground(Tema.panel)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Tema.fondo)
+            .navigationTitle("Nueva encuesta")
+            .tituloChico()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cerrar() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Publicar") {
+                        if tienda.crearEncuesta(pregunta, opciones: opciones, en: grupoId) { cerrar() }
+                    }
+                    .disabled(!Encuesta.valida(pregunta: pregunta, opciones: opciones))
+                }
+            }
+        }
     }
 }

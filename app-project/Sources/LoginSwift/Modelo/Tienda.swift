@@ -40,6 +40,7 @@ import Observation
     /// Gente que me quiere agregar de amigo: acepto o rechazo.
     private(set) var solicitudesAmistad: [Persona] = []
     private(set) var mensajesPorGrupo: [String: [Mensaje]] = [:]
+    private(set) var encuestasPorGrupo: [String: [Encuesta]] = [:]
     // Votos a la figura de cada partido.
     private(set) var votosPorPartido: [String: [Voto]] = [:]
     // Cuántas veces me votaron figura (nil hasta que se carga).
@@ -229,6 +230,8 @@ import Observation
             gruposInvitado = lista.filter { !bloqueado($0.duenoId) }.sorted { $0.nombre < $1.nombre }
         case .mensajesGrupo(let grupoId, let mensajes):
             mensajesPorGrupo[grupoId] = mensajes
+        case .encuestas(let grupoId, let lista):
+            encuestasPorGrupo[grupoId] = lista
         case .ideas(let lista):
             ideas = lista
         case .patrocinios(let lista):
@@ -2311,6 +2314,46 @@ import Observation
 
     func mensajesGrupo(_ grupoId: String) -> [Mensaje] {
         (mensajesPorGrupo[grupoId] ?? []).filter { !bloqueado($0.autorId) }.sorted { $0.fecha < $1.fecha }
+    }
+
+    // MARK: Encuestas del grupo
+
+    func seguirEncuestas(_ grupoId: String) { nube?.seguirEncuestas(grupoId) }
+    func dejarEncuestas(_ grupoId: String) { nube?.dejarEncuestas(grupoId) }
+
+    /// Las de la última semana, la más nueva primero.
+    func encuestas(_ grupoId: String, ahora: Date = Date()) -> [Encuesta] {
+        let desde = ahora.addingTimeInterval(-Encuesta.dias * 86400.0)
+        return (encuestasPorGrupo[grupoId] ?? []).filter { $0.fecha > desde }.sorted { $0.fecha > $1.fecha }
+    }
+
+    @discardableResult
+    func crearEncuesta(_ pregunta: String, opciones: [String], en grupoId: String) -> Bool {
+        guard puedeCambiar(), grupo(grupoId) != nil else { return false }
+        let p = pregunta.trimmingCharacters(in: .whitespacesAndNewlines)
+        let o = opciones.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard Encuesta.valida(pregunta: p, opciones: o) else {
+            aviso = "Escribí la pregunta y de 2 a 4 opciones distintas."
+            return false
+        }
+        if Moderacion.ofensivo(([p] + o).joined(separator: " ")) {
+            aviso = Moderacion.aviso
+            return false
+        }
+        let e = Encuesta(id: UUID().uuidString, grupoId: grupoId, autorId: perfil.id, autorNombre: perfil.nombre, pregunta: p, opciones: o, fecha: Date())
+        encuestasPorGrupo[grupoId] = (encuestasPorGrupo[grupoId] ?? []) + [e]
+        nube?.enviar(.encuesta(e))
+        return true
+    }
+
+    func votar(_ opcion: Int, en encuesta: Encuesta) {
+        guard puedeCambiar(), opcion >= 0, opcion < encuesta.opciones.count else { return }
+        var lista = encuestasPorGrupo[encuesta.grupoId] ?? []
+        if let i = lista.firstIndex(where: { $0.id == encuesta.id }) {
+            lista[i].votos[perfil.id] = opcion
+            encuestasPorGrupo[encuesta.grupoId] = lista
+        }
+        nube?.enviar(.votar(encuesta.grupoId, encuesta.id, opcion))
     }
 
     func enviarGrupo(_ texto: String, a grupoId: String) {

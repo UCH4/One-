@@ -1129,4 +1129,15 @@ import Foundation
         #expect(r.companero == "juan")
     }
 
+
+    @Test func encuestaValida() throws {
+        #expect(Encuesta.valida(pregunta: "¿Quién va?", opciones: ["Voy", "No", "", ""]))
+        #expect(!Encuesta.valida(pregunta: "¿Quién va?", opciones: ["Voy", "", "", ""]))
+        #expect(!Encuesta.valida(pregunta: "", opciones: ["Voy", "No"]))
+        #expect(!Encuesta.valida(pregunta: "¿Quién va?", opciones: ["Voy", "voy"]))
+        var e = Encuesta(id: "e", grupoId: "g", autorId: "a", autorNombre: "A", pregunta: "¿?", opciones: ["Sí", "No"], fecha: Date())
+        e.votos = ["a": 0, "b": 0, "c": 1]
+        #expect(e.cuantos(0) == 2)
+    }
+
 }

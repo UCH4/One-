@@ -278,6 +278,34 @@ service cloud.firestore {
           && fechaReciente(request.resource.data.fecha);
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
+
+      // Encuestas del grupo: las arma cualquier integrante; cada uno vota (o cambia) solo su voto.
+      match /encuestas/{encuestaId} {
+        function dentro() {
+          return currentUID() in get(/databases/$(database)/documents/one_grupos/$(grupoId)).data.ids;
+        }
+        function opcionValida(o) { return o is string && o.size() >= 1 && o.size() <= 40; }
+        allow read: if isAuthenticated() && dentro();
+        allow create: if isAuthenticated() && dentro()
+          && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'pregunta', 'opciones', 'votos', 'fecha'])
+          && request.resource.data.autorId == currentUID()
+          && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
+          && textoEntre(request.resource.data.pregunta, 1, 120)
+          && request.resource.data.opciones is list
+          && request.resource.data.opciones.size() >= 2 && request.resource.data.opciones.size() <= 4
+          && opcionValida(request.resource.data.opciones[0]) && opcionValida(request.resource.data.opciones[1])
+          && (request.resource.data.opciones.size() < 3 || opcionValida(request.resource.data.opciones[2]))
+          && (request.resource.data.opciones.size() < 4 || opcionValida(request.resource.data.opciones[3]))
+          && request.resource.data.votos == {}
+          && fechaReciente(request.resource.data.fecha);
+        allow update: if isAuthenticated() && dentro()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votos'])
+          && request.resource.data.votos.diff(resource.data.votos).affectedKeys().hasOnly([currentUID()])
+          && request.resource.data.votos[currentUID()] is int
+          && request.resource.data.votos[currentUID()] >= 0
+          && request.resource.data.votos[currentUID()] < resource.data.opciones.size();
+        allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
+      }
     }
 
     // ==========================================================

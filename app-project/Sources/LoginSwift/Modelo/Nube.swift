@@ -42,6 +42,7 @@ enum Novedad {
     // Grupos a los que me invitaron y todavía no acepté.
     case gruposInvitado([Grupo])
     case mensajesGrupo(String, [Mensaje])
+    case encuestas(String, [Encuesta])
     // Ideas y quejas de los testers.
     case ideas([Idea])
     // Gente sin la app que se anotó por el link en mis partidos.
@@ -114,6 +115,8 @@ enum Cambio {
     case aceptarGrupo(String, String)
     case rechazarGrupo(String)
     case mensajeGrupo(String, Mensaje)
+    case encuesta(Encuesta)
+    case votar(String, String, Int)
     // Mi voto a la figura de un partido.
     case figura(Voto)
     /// Lo que le puse a un compañero al terminar el partido.
@@ -517,6 +520,21 @@ enum Cambio {
         chats[clave] = registrar(grupos.document(grupoId).collection("mensajes"), conConexion: false, { .mensajesGrupo(grupoId, $0.compactMap { Fichas.mensaje($0.id, partidoId: clave, $0.datos) }) }) {
             self.chats[clave] = nil
         }
+    }
+
+    /// Las encuestas de un grupo, mientras se mira el grupo.
+    func seguirEncuestas(_ grupoId: String) {
+        let clave = "encuestas:" + grupoId
+        guard chats[clave] == nil else { return }
+        chats[clave] = registrar(grupos.document(grupoId).collection("encuestas"), conConexion: false, { .encuestas(grupoId, $0.compactMap { Fichas.encuesta($0.id, grupoId: grupoId, $0.datos) }) }) {
+            self.chats[clave] = nil
+        }
+    }
+
+    func dejarEncuestas(_ grupoId: String) {
+        let clave = "encuestas:" + grupoId
+        chats[clave]?.remove()
+        chats[clave] = nil
     }
 
     func dejarChatGrupo(_ grupoId: String) {
@@ -1060,6 +1078,10 @@ enum Cambio {
             try await grupos.document(id).updateData(["invitados.\(uid)": FieldValue.delete(), "invitadosIds": FieldValue.arrayRemove([uid])])
         case .mensajeGrupo(let grupoId, let mensaje):
             try await grupos.document(grupoId).collection("mensajes").document(mensaje.id).setData(Fichas.datos(mensaje))
+        case .encuesta(let e):
+            try await grupos.document(e.grupoId).collection("encuestas").document(e.id).setData(Fichas.datos(e))
+        case .votar(let grupoId, let encuestaId, let opcion):
+            try await grupos.document(grupoId).collection("encuestas").document(encuestaId).updateData(["votos.\(uid)": opcion])
         case .figura(let voto):
             try await votos.document(voto.id).setData(Fichas.datos(voto))
         case .calificacion(let calificacion):
@@ -1514,6 +1536,21 @@ enum Fichas {
             "autorId": mensaje.autorId, "autorNombre": mensaje.autorNombre,
             "texto": mensaje.texto, "fecha": mensaje.fecha.timeIntervalSince1970
         ]
+    }
+
+    static func encuesta(_ id: String, grupoId: String, _ datos: [String: Any]) -> Encuesta? {
+        guard let autorId = datos["autorId"] as? String, let fecha = numero(datos["fecha"]), let opciones = datos["opciones"] as? [String] else { return nil }
+        var votos: [String: Int] = [:]
+        if let mapa = datos["votos"] as? [String: Any] {
+            for (k, v) in mapa { if let n = numero(v) { votos[k] = Int(n) } }
+        }
+        var e = Encuesta(id: id, grupoId: grupoId, autorId: autorId, autorNombre: texto(datos["autorNombre"]), pregunta: texto(datos["pregunta"]), opciones: opciones, fecha: Date(timeIntervalSince1970: fecha))
+        e.votos = votos
+        return e
+    }
+
+    static func datos(_ e: Encuesta) -> [String: Any] {
+        ["autorId": e.autorId, "autorNombre": e.autorNombre, "pregunta": e.pregunta, "opciones": e.opciones, "votos": [String: Any](), "fecha": e.fecha.timeIntervalSince1970]
     }
 
     static func mensaje(_ id: String, partidoId: String, _ datos: [String: Any]) -> Mensaje? {

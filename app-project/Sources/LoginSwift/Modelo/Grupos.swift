@@ -250,3 +250,28 @@ struct ResumenMes: Hashable {
         return r
     }
 }
+
+/// Encuesta en un grupo: "¿Quién va el jueves?". Cada integrante vota una opción y la puede cambiar.
+struct Encuesta: Identifiable, Hashable {
+    var id: String
+    var grupoId: String
+    var autorId: String
+    var autorNombre: String
+    var pregunta: String
+    var opciones: [String]
+    /// Quién votó qué: id -> número de opción.
+    var votos: [String: Int] = [:]
+    var fecha: Date
+
+    /// Se muestran una semana.
+    static let dias: Double = 7.0
+
+    func cuantos(_ opcion: Int) -> Int { votos.values.filter { $0 == opcion }.count }
+
+    /// Pregunta de 1 a 120 letras y de 2 a 4 opciones de 1 a 40, sin repetir.
+    static func valida(pregunta: String, opciones: [String]) -> Bool {
+        let p = pregunta.trimmingCharacters(in: .whitespacesAndNewlines)
+        let o = opciones.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        return !p.isEmpty && p.count <= 120 && o.count >= 2 && o.count <= 4 && !o.contains(where: { $0.count > 40 }) && Set(o.map { $0.lowercased() }).count == o.count
+    }
+}
