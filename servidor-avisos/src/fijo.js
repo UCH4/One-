@@ -11,7 +11,23 @@ const idValido = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test
 
 // Lo que pasa igual de una semana a la otra.
 const COPIAR = ['formato', 'direccion', 'zona', 'latitud', 'longitud', 'organizadorId', 'organizadorNombre', 'cupos',
-  'precio', 'nota', 'puestoOrganizador', 'privado', 'grupoId', 'nivel', 'tipo', 'alias', 'gratis', 'esperaAutomatica'];
+  'precio', 'nota', 'puestoOrganizador', 'privado', 'grupoId', 'nivel', 'tipo', 'alias', 'gratis', 'esperaAutomatica', 'cadaDias'];
+
+/// Cada cuántos días se repite (3, 7, 14 o 30 = mismo día del mes siguiente). Sin el campo: todas las semanas.
+export const intervalo = (p) => ([3, 7, 14, 30].includes(p.cadaDias) ? p.cadaDias : 7);
+
+/// La fecha siguiente: suma los días o, si es mensual, un mes (misma hora; si el mes no tiene ese día, el último).
+export function siguienteFecha(segundos, cadaDias) {
+  if (cadaDias !== 30) return segundos + cadaDias * 86400;
+  // En hora argentina (UTC-3, sin horario de verano), así un partido de las 22 no cambia de día.
+  const AR = 3 * 3600;
+  const d = new Date((segundos - AR) * 1000);
+  const dia = d.getUTCDate();
+  const destino = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, d.getUTCHours(), d.getUTCMinutes()));
+  const ultimo = new Date(Date.UTC(destino.getUTCFullYear(), destino.getUTCMonth() + 1, 0)).getUTCDate();
+  destino.setUTCDate(Math.min(dia, ultimo));
+  return destino.getTime() / 1000 + AR;
+}
 
 /// "20261230": el día en hora de Buenos Aires, para el id del partido de esa semana.
 export function diaDe(segundos) {
@@ -31,9 +47,13 @@ export function siguienteFijo(id, crudos, ahora) {
   // Se arma cuando terminó: dos horas después de la hora del partido.
   if (p.fecha + 2 * 3600 > ahora) return null;
   if (p.organizadorNombre === 'Cuenta eliminada' || p.vsId) return { cortar: true };
-  // La misma hora una semana después o, si el servidor estuvo parado, la primera semana que todavía no llegó.
-  let fecha = p.fecha + SEMANA;
-  while (fecha < ahora + 3600) fecha += SEMANA;
+  // Con cantidad: vecesFijo cuenta los que quedan contando este. Con 1, este era el último.
+  const veces = Number.isInteger(p.vecesFijo) && p.vecesFijo > 0 ? p.vecesFijo : 0;
+  if (veces === 1) return { cortar: true };
+  // La misma hora en el siguiente o, si el servidor estuvo parado, el primero que todavía no llegó.
+  const cada = intervalo(p);
+  let fecha = siguienteFecha(p.fecha, cada);
+  while (fecha < ahora + 3600) fecha = siguienteFecha(fecha, cada);
   // Todos los de la cadena comparten la raíz: el id del primero.
   const raiz = idValido(p.fijoRaiz) ? p.fijoRaiz : id;
   const nuevoId = `${raiz.slice(0, 140)}_${diaDe(fecha)}`;
@@ -57,6 +77,7 @@ export function siguienteFijo(id, crudos, ahora) {
     fijo: { booleanValue: true },
     fijoRaiz: { stringValue: raiz },
   });
+  if (veces > 1) campos.vecesFijo = { integerValue: String(veces - 1) };
   return { nuevoId, campos, fecha, guardados, partido: p };
 }
 
@@ -68,7 +89,7 @@ export function avisosDelFijo(plan) {
   for (const [uid, puesto] of conApp) {
     avisos.push({
       para: [uid],
-      titulo: 'Ya está el partido de la semana que viene',
+      titulo: 'Ya está el próximo partido',
       texto: `${p.direccion}, ${cuando(fecha)}. Tu lugar de ${POSICIONES[puesto] ?? puesto} está guardado: tocá para confirmar.`,
       partidoId: nuevoId,
     });

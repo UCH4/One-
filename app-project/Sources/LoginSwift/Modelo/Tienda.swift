@@ -623,7 +623,7 @@ import Observation
     // Crea un partido y lo publica.
     /// Devuelve false si no se pudo publicar.
     /// semanas: cuántos partidos iguales, uno por semana (1 es solo este).
-    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, gratis: Bool = false, esperaAutomatica: Bool, fijo: Bool) -> Bool {
+    @discardableResult func crear(formato: Formato, direccion: String, zona: String, lugar: Coordenada, fecha: Date, cupos: [Cupo], precio: Int, nota: String, semanas: Int, puesto: Posicion?, privado: Bool, equipos: [String], grupoId: String, reservados: [String: String], invitados: [String: String], nivel: Nivel, tipo: TipoPartido, alias: String, gratis: Bool = false, esperaAutomatica: Bool, fijo: Bool, cadaDias: Int = 7, vecesFijo: Int = 0) -> Bool {
         guard puedeCambiar() else { return false }
         // El alias se copia tal cual para pagar: sin espacios.
         let aliasLimpio = String(alias.replacingOccurrences(of: " ", with: "").prefix(60))
@@ -669,7 +669,7 @@ import Observation
             }
             // Cada repetición, 7 días después de la anterior.
             let dia = fecha.addingTimeInterval(Double(semana) * 7.0 * 86400.0)
-            let partido = Partido(
+            var partido = Partido(
                 // UUID genera un código único.
                 id: UUID().uuidString, formato: formato, direccion: direccion, zona: zona, lugar: lugar,
                 fecha: dia, organizadorId: perfil.id, organizadorNombre: perfil.nombre,
@@ -681,6 +681,10 @@ import Observation
                 reservados: reservados, invitados: invitados,
                 nivel: nivel, tipo: tipo, alias: gratis ? "" : aliasLimpio, gratis: gratis, esperaAutomatica: esperaAutomatica, fijo: fijo
             )
+            if fijo && !esVs {
+                partido.cadaDias = Partido.intervalos.contains(cadaDias) ? cadaDias : 7
+                partido.vecesFijo = max(0, min(52, vecesFijo))
+            }
             datos.partidos.append(partido)
             guardar(.partido(partido))
             if semana == 0 { ultimoCreado = partido }
@@ -1176,7 +1180,7 @@ import Observation
     }
 
     /// Cambia fecha, cancha, cupos, precio o nota. No deja bajar un puesto por debajo de los ya aceptados.
-    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String, nivel: Nivel, tipo: TipoPartido, alias: String, gratis: Bool = false, esperaAutomatica: Bool, fijo: Bool) -> Bool {
+    @discardableResult func editar(_ partidoId: String, fecha: Date, direccion: String, cupos: [Cupo], precio: Int, nota: String, nivel: Nivel, tipo: TipoPartido, alias: String, gratis: Bool = false, esperaAutomatica: Bool, fijo: Bool, cadaDias: Int = 7, vecesFijo: Int = 0) -> Bool {
         guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), esMio(datos.partidos[indice]) else { return false }
         let limpia = String(direccion.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
         let notaLimpia = String(nota.trimmingCharacters(in: .whitespacesAndNewlines).prefix(140))
@@ -1208,6 +1212,8 @@ import Observation
         datos.partidos[indice].esperaAutomatica = esperaAutomatica
         // Un vs no puede ser fijo: son dos partidos enlazados.
         datos.partidos[indice].fijo = fijo && !datos.partidos[indice].esVs
+        datos.partidos[indice].cadaDias = Partido.intervalos.contains(cadaDias) ? cadaDias : 7
+        datos.partidos[indice].vecesFijo = max(0, min(52, vecesFijo))
         guardar(.edicion(datos.partidos[indice]))
         // En un vs, el rival juega en la misma cancha y a la misma hora.
         let rivalId = datos.partidos[indice].vsId

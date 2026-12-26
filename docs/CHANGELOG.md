@@ -3,7 +3,17 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
-## En preparación (versión 32)
+## En preparación (versión 33)
+**Para quien juega**
+- **Partido fijo con repetición a medida**: cada 3 días, todas las semanas, cada 2 semanas o una vez por mes,
+  y cuántos partidos en total (o sin fin). Se elige al crear y al editar; el detalle muestra "Se repite: …".
+
+**Interno**
+- Servidor de avisos: arma el siguiente según `cadaDias` (mensual en hora argentina) y descuenta `vecesFijo`.
+- Reglas: `cadaDias` ∈ {3, 7, 14, 30} y `vecesFijo` de 1 a 52. Pruebas: reglas 271/271, servidor 67/67, app 65.
+- Falta publicar reglas y servidor.
+
+## Versión 32 (26/12/2026, en revisión en Play)
 **Para quien juega**
 - "Alquilar jugador" pasa a llamarse **Refuerzo**: etiqueta "Refuerzo $X", botón "Refuerzo", "Pedir refuerzo",
   "Viene como refuerzo", filtro "Buscan refuerzo", Ajustes → "Cobrar refuerzos".

@@ -897,6 +897,8 @@ enum Cambio {
             for clave in ["fecha", "direccion", "cupos", "precio", "nota", "nivel", "tipo", "alias", "esperaAutomatica", "fijo"] { cambios[clave] = completo[clave] }
             // El pago al reemplazo, igual que gratis: solo se guarda si hay.
             cambios["pagoJugador"] = partido.pagoJugador > 0 ? (partido.pagoJugador as Any) : (FieldValue.delete() as Any)
+            cambios["cadaDias"] = completo["cadaDias"] ?? (FieldValue.delete() as Any)
+            cambios["vecesFijo"] = completo["vecesFijo"] ?? (FieldValue.delete() as Any)
             // Gratis se guarda solo en true: si dejó de serlo, se borra.
             cambios["gratis"] = partido.gratis ? (true as Any) : (FieldValue.delete() as Any)
             try await partidos.document(partido.id).updateData(cambios)
@@ -1184,6 +1186,9 @@ enum Fichas {
         // Solo se guarda si es gratis: así los partidos de siempre quedan igual.
         if partido.gratis { datos["gratis"] = true }
         if partido.pagoJugador > 0 { datos["pagoJugador"] = partido.pagoJugador }
+        // Repetición del fijo: solo se guarda si no es la de siempre (todas las semanas, sin fin).
+        if partido.fijo && partido.cadaDias != 7 { datos["cadaDias"] = partido.cadaDias }
+        if partido.fijo && partido.vecesFijo > 0 { datos["vecesFijo"] = partido.vecesFijo }
         return datos
     }
 
@@ -1221,7 +1226,8 @@ enum Fichas {
             tipo: TipoPartido(rawValue: texto(datos["tipo"])) ?? .abierto,
             alias: texto(datos["alias"]), gratis: datos["gratis"] as? Bool ?? false, esperaAutomatica: datos["esperaAutomatica"] as? Bool ?? false,
             fijo: datos["fijo"] as? Bool ?? false, urgente: numero(datos["urgente"]) ?? 0.0,
-            pagoJugador: Int(numero(datos["pagoJugador"]) ?? 0.0)
+            pagoJugador: Int(numero(datos["pagoJugador"]) ?? 0.0),
+            cadaDias: Int(numero(datos["cadaDias"]) ?? 7.0), vecesFijo: Int(numero(datos["vecesFijo"]) ?? 0.0)
         )
     }
 

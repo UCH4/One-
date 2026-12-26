@@ -286,6 +286,26 @@ struct Partido: Identifiable, Codable, Hashable {
     /// Reemplazo pago: lo que quien organiza le paga a cada jugador que venga a completar (0 es que no paga).
     /// One no toca la plata: se arreglan entre ellos, por alias, después del partido.
     var pagoJugador: Int = 0
+    /// Partido fijo: cada cuántos días se arma el siguiente (3, 7, 14 o 30 = el mismo día del mes siguiente).
+    var cadaDias: Int = 7
+    /// Partido fijo: cuántos quedan contando este (0 es sin fin). Con 1, este es el último.
+    var vecesFijo: Int = 0
+
+    /// Opciones de repetición del partido fijo.
+    static let intervalos: [Int] = [3, 7, 14, 30]
+    static func nombreIntervalo(_ dias: Int) -> String {
+        switch dias {
+        case 3: return "Cada 3 días"
+        case 14: return "Cada 2 semanas"
+        case 30: return "Una vez por mes"
+        default: return "Todas las semanas"
+        }
+    }
+    /// "Todas las semanas, sin fin" o "Cada 3 días, 4 veces".
+    var textoFijo: String {
+        let cada = Partido.nombreIntervalo(cadaDias)
+        return vecesFijo > 0 ? "\(cada), \(vecesFijo) \(vecesFijo == 1 ? "vez más" : "veces")" : "\(cada), sin fin"
+    }
 
     var esVs: Bool { !vsId.isEmpty }
 

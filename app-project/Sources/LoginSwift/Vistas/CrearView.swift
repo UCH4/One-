@@ -58,6 +58,9 @@ struct CrearView: View {
     @State private var esperaAutomatica: Bool = true
     // Partido fijo: cada semana se arma solo el siguiente.
     @State private var fijo: Bool = false
+    // Partido fijo: cada cuántos días y cuántas veces en total (0 es sin fin).
+    @State private var cadaDias: Int = 7
+    @State private var vecesFijo: Int = 0
 
     var body: some View {
         ScrollView {
@@ -260,8 +263,11 @@ struct CrearView: View {
                 }
                 // Un vs son dos partidos enlazados: no puede ser fijo.
                 if !vs {
-                    Toggle("Partido fijo: todas las semanas", isOn: $fijo).tint(Tema.lima)
-                    Text(fijo ? "Cuando termine, se arma solo el de la semana siguiente y los que jugaron tienen su lugar guardado hasta que confirman. Lo cortás cuando quieras." : "Para el de todos los martes con los de siempre.")
+                    Toggle("Partido fijo: se repite solo", isOn: $fijo).tint(Tema.lima)
+                    if fijo {
+                        RepeticionFijo(cadaDias: $cadaDias, veces: $vecesFijo)
+                    }
+                    Text(fijo ? "Cuando termine, se arma solo el siguiente y los que jugaron tienen su lugar guardado hasta que confirman. Lo cortás cuando quieras." : "Para el de todos los martes con los de siempre.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
                 }
@@ -406,7 +412,8 @@ struct CrearView: View {
             puesto: miPuesto, privado: privado,
             equipos: vs ? [equipo1, equipo2] : [String](),
             grupoId: grupoId, reservados: yaJuegan, invitados: invitados,
-            nivel: nivel, tipo: tipo, alias: modoPago == 1 ? alias : "", gratis: modoPago == 2, esperaAutomatica: esperaAutomatica, fijo: fijo && !vs
+            nivel: nivel, tipo: tipo, alias: modoPago == 1 ? alias : "", gratis: modoPago == 2, esperaAutomatica: esperaAutomatica, fijo: fijo && !vs,
+            cadaDias: cadaDias, vecesFijo: vecesFijo
         )
         guard publicado else { return }
         paraCompartir = tienda.ultimoCreado
@@ -433,6 +440,8 @@ struct CrearView: View {
         modoPago = 0
         esperaAutomatica = true
         fijo = false
+        cadaDias = 7
+        vecesFijo = 0
         elegiPuesto = false
         miPuesto = tienda.perfil.puesto(formato)
         completar()
@@ -655,3 +664,40 @@ struct PublicadoView: View {
         .background(Tema.fondo)
     }
 }
+
+/// Cada cuánto se repite un partido fijo y cuántas veces. Se usa al crearlo y al editarlo.
+struct RepeticionFijo: View {
+    @Binding var cadaDias: Int
+    // Cuántas veces en total, contando el primero (0 es sin fin).
+    @Binding var veces: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Chips en dos filas: Cada 3 días, Todas las semanas, Cada 2 semanas, Una vez por mes.
+            ForEach([[3, 7], [14, 30]], id: \.self) { fila in
+                HStack(spacing: 8) {
+                    ForEach(fila, id: \.self) { dias in
+                        Button {
+                            cadaDias = dias
+                        } label: {
+                            Text(Partido.nombreIntervalo(dias))
+                                .font(.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(cadaDias == dias ? Tema.barra : Color.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 40)
+                                .background(cadaDias == dias ? Tema.lima : Tema.panel)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Partido.nombreIntervalo(dias))
+                    }
+                }
+            }
+            Stepper(veces == 0 ? "Sin fin, hasta que lo cortes" : "\(veces) partidos en total",
+                    onIncrement: { veces = veces == 0 ? 2 : min(52, veces + 1) },
+                    onDecrement: { veces = veces <= 2 ? 0 : veces - 1 })
+        }
+    }
+}
+

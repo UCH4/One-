@@ -308,6 +308,25 @@ await t('si el servidor estuvo parado, salta a la primera semana que no pasó', 
   const plan = siguienteFijo('f1', crudo(ahora - 3 * SEMANA), ahora);
   assert.ok(plan.fecha > ahora && plan.fecha <= ahora + SEMANA + 3600);
 });
+await t('el fijo respeta cada cuántos días y cuántas veces', async () => {
+  const fecha = ahora - 3 * 3600;
+  const cada3 = siguienteFijo('f1', crudo(fecha, { cadaDias: { integerValue: '3' }, vecesFijo: { integerValue: '4' } }), ahora);
+  assert.equal(cada3.fecha, fecha + 3 * 86400);
+  assert.deepEqual(cada3.campos.cadaDias, { integerValue: '3' });
+  assert.deepEqual(cada3.campos.vecesFijo, { integerValue: '3' });
+  // Con 1, era el último: no se arma otro.
+  assert.deepEqual(siguienteFijo('f1', crudo(fecha, { vecesFijo: { integerValue: '1' } }), ahora), { cortar: true });
+  // Sin cantidad, sigue sin fin y no agrega el campo.
+  assert.equal(siguienteFijo('f1', crudo(fecha), ahora).campos.vecesFijo, undefined);
+});
+await t('el fijo mensual cae el mismo día del mes siguiente', async () => {
+  const { siguienteFecha } = await import('./src/fijo.js');
+  // 31 de enero a las 22 en Argentina (1 de febrero 01:00 UTC) → 28 de febrero a las 22.
+  const enero31 = Date.UTC(2027, 1, 1, 1, 0) / 1000;
+  assert.equal(new Date(siguienteFecha(enero31, 30) * 1000).toISOString(), '2027-03-01T01:00:00.000Z');
+  const marzo10 = Date.UTC(2027, 2, 10, 22, 30) / 1000;
+  assert.equal(new Date(siguienteFecha(marzo10, 30) * 1000).toISOString(), '2027-04-10T22:30:00.000Z');
+});
 await t('el fijo se corta si borró la cuenta o es vs', async () => {
   assert.deepEqual(siguienteFijo('f1', crudo(ahora - 3 * 3600, { organizadorNombre: { stringValue: 'Cuenta eliminada' } }), ahora), { cortar: true });
   assert.deepEqual(siguienteFijo('f1', crudo(ahora - 3 * 3600, { vsId: { stringValue: 'otro' } }), ahora), { cortar: true });

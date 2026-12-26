@@ -7,7 +7,7 @@
 ## Ya está en la app (no proponer de nuevo)
 
 **Partidos**
-- Crear partido (formato 5/7/11, lugar, fecha, puestos, nivel, precio o gratis, alias para pagar). Repetir un partido, partido fijo semanal.
+- Crear partido (formato 5/7/11, lugar, fecha, puestos, nivel, precio o gratis, alias para pagar). Repetir un partido, partido fijo (cada 3 días / semana / 2 semanas / mes, N veces o sin fin; en la 33).
 - Buscar en mapa y lista, mapa por horario, filtros (puesto, formato, localidad, "Buscan refuerzo"), canchas de la zona.
 - Pedir lugar por puesto; el organizador acepta. Suplentes. **Lista de espera automática** (entra el primero si alguien se baja).
 - **¿Venís? / Voy – No voy** el día del partido.
@@ -38,8 +38,10 @@
 - Subir a Play: `app-project/publicar-play.mjs`.
 
 ## En curso / pendiente
-- [ ] Versión 32: Refuerzo (texto nuevo), equipos parejos con notas, transiciones de Android.
-- [ ] Publicar el servidor de avisos con "Buscan refuerzo cerca".
+- [x] Versión 32 subida a Play (Refuerzo, equipos con notas, barra de Android). Servidor publicado.
+- [ ] Versión 33: partido fijo a medida (falta publicar reglas y servidor).
+- [ ] Torneos: ver mi posición, árbol de partidos según cantidad de equipos, fechas y canchas.
+- [ ] Foto de perfil que desaparece al actualizar (investigando).
 - [ ] Recortar permisos de la cuenta de servicio de Play a 2.
 - [ ] Cuenta de revisión en "Acceso a la app" de Play.
 - [ ] 12 testers × 14 días → pedir producción en Play.

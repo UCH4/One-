@@ -83,7 +83,7 @@ struct DetalleView: View {
                     dato("Formato", partido.formato.nombre)
                     dato("Nivel", partido.nivel.nombre)
                     if partido.tipo != .abierto { dato("Juegan", partido.tipo.nombre) }
-                    if partido.fijo { dato("Se repite", "Todas las semanas") }
+                    if partido.fijo { dato("Se repite", partido.textoFijo) }
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                     if partido.gratis { dato("Precio", "Gratis, nadie paga") }
                     if partido.precio > 0 { dato("Precio", "$\(partido.precio) cada uno") }
@@ -209,7 +209,7 @@ struct DetalleView: View {
             if !tienda.esMio(partido), case .conFalta(let tipo) = tienda.baja(partido) {
                 Text("Falta poco para el partido: si te bajás, tu reputación baja \(tipo.puntos * 3) puntos. Cuanto antes avises, menos descuenta.")
             } else if tienda.esMio(partido) && partido.fijo {
-                Text("Es un partido fijo: si cancelás solo esta semana, el de la que viene se arma igual.")
+                Text("Es un partido fijo: si cancelás solo este, el siguiente se arma igual.")
             }
         }
         .confirmationDialog("¿Armar el mismo partido el \(Fechas.dia(tienda.proximaSemana(partido)))?", isPresented: $repitiendo, titleVisibility: .visible) {
@@ -470,6 +470,8 @@ struct EditarPartidoView: View {
     @State private var modoPago: Int = 0
     @State private var esperaAutomatica: Bool = false
     @State private var fijo: Bool = false
+    @State private var cadaDias: Int = 7
+    @State private var vecesFijo: Int = 0
     @State private var cargado: Bool = false
 
     // Aceptados por puesto: el mínimo de cada contador.
@@ -527,7 +529,8 @@ struct EditarPartidoView: View {
                 }
                 Toggle("Lista de espera automática", isOn: $esperaAutomatica).tint(Tema.lima)
                 if !partido.esVs {
-                    Toggle("Partido fijo: todas las semanas", isOn: $fijo).tint(Tema.lima)
+                    Toggle("Partido fijo: se repite solo", isOn: $fijo).tint(Tema.lima)
+                    if fijo { RepeticionFijo(cadaDias: $cadaDias, veces: $vecesFijo) }
                     if partido.fijo && !fijo {
                         Text("Este es el último: la semana que viene no se arma solo.").font(.footnote).foregroundStyle(Tema.tenue)
                     }
@@ -537,7 +540,7 @@ struct EditarPartidoView: View {
                 }
                 BotonPrincipal(texto: "Guardar cambios", activo: pendiente == nil && !tienda.sinConexion) {
                     let cupos = partido.formato.posiciones.map { Cupo(posicion: $0, cantidad: cantidades[$0] ?? 0) }
-                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: modoPago == 1 ? (Int(precio) ?? 0) : 0, nota: nota, nivel: nivel, tipo: tipo, alias: modoPago == 1 ? alias : "", gratis: modoPago == 2, esperaAutomatica: esperaAutomatica, fijo: fijo) {
+                    if tienda.editar(partido.id, fecha: fecha, direccion: direccion, cupos: cupos, precio: modoPago == 1 ? (Int(precio) ?? 0) : 0, nota: nota, nivel: nivel, tipo: tipo, alias: modoPago == 1 ? alias : "", gratis: modoPago == 2, esperaAutomatica: esperaAutomatica, fijo: fijo, cadaDias: cadaDias, vecesFijo: vecesFijo) {
                         dismiss()
                     }
                 }
@@ -561,6 +564,8 @@ struct EditarPartidoView: View {
             modoPago = partido.gratis ? 2 : (partido.precio > 0 ? 1 : 0)
             esperaAutomatica = partido.esperaAutomatica
             fijo = partido.fijo
+            cadaDias = partido.cadaDias
+            vecesFijo = partido.vecesFijo
             for cupo in partido.cupos { cantidades[cupo.posicion] = cupo.cantidad }
         }
     }

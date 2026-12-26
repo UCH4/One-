@@ -431,7 +431,7 @@ service cloud.firestore {
       // El organizador corrige fecha, cancha, cupos, precio o nota. Los puestos de los aceptados no se pueden sacar.
       function edito() {
         let d = request.resource.data;
-        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota', 'nivel', 'tipo', 'alias', 'gratis', 'pagoJugador', 'esperaAutomatica', 'fijo'])
+        return cambios().hasOnly(['fecha', 'direccion', 'cupos', 'precio', 'nota', 'nivel', 'tipo', 'alias', 'gratis', 'pagoJugador', 'esperaAutomatica', 'fijo', 'cadaDias', 'vecesFijo'])
           && textoEntre(d.direccion, 1, 100)
           && d.fecha is number
           && d.fecha > request.time.toMillis() / 1000 - 300
@@ -515,8 +515,11 @@ service cloud.firestore {
           // Reemplazo pago: lo que quien organiza le paga a cada uno que venga a completar. Solo se guarda si hay.
           && d.get('pagoJugador', 1) is int && d.get('pagoJugador', 1) > 0 && d.get('pagoJugador', 1) <= 1000000
           && d.get('esperaAutomatica', false) is bool
-          // Partido fijo: el servidor arma solo el de cada semana siguiente.
-          && d.get('fijo', false) is bool;
+          // Partido fijo: el servidor arma solo el siguiente.
+          && d.get('fijo', false) is bool
+          // Cada cuántos días (30 = una vez por mes) y cuántos quedan (sin el campo: todas las semanas, sin fin).
+          && d.get('cadaDias', 7) in [3, 7, 14, 30]
+          && d.get('vecesFijo', 1) is int && d.get('vecesFijo', 1) >= 1 && d.get('vecesFijo', 1) <= 52;
       }
 
       // Quien organiza guarda un lugar a alguien sin la app (por ejemplo, uno que se anotó por el link)
@@ -544,7 +547,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['formato', 'direccion', 'zona', 'latitud', 'longitud', 'fecha',
                                                  'organizadorId', 'organizadorNombre', 'cupos', 'aceptados', 'cancelado', 'precio', 'nota',
                                                  'puestoOrganizador', 'privado', 'vsId', 'equipo', 'grupoId', 'reservados', 'invitados',
-                                                 'nivel', 'tipo', 'alias', 'gratis', 'pagoJugador', 'esperaAutomatica', 'fijo'])
+                                                 'nivel', 'tipo', 'alias', 'gratis', 'pagoJugador', 'esperaAutomatica', 'fijo', 'cadaDias', 'vecesFijo'])
         && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
         && textoEntre(request.resource.data.organizadorNombre, 1, 40)
