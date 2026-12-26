@@ -969,4 +969,25 @@ import Foundation
         #expect(libre[0]["tipo"] == "lugarLibre")
         #expect(Nube.eventos(Cambio.guardados("p7", ["ext:Juan": "arquero"], ""), uid: "yo").isEmpty)
     }
+
+    @Test func usuarioUnico() throws {
+        #expect(Usuario.limpiar("Ucha Peñalosa!") == "uchapenalosa")
+        #expect(Usuario.valido("ucha_12"))
+        #expect(!Usuario.valido("ab"))
+        #expect(!Usuario.valido("Ucha"))
+        #expect(Usuario.propuesta("Ucha").hasPrefix("ucha"))
+        #expect(Usuario.propuesta("Ucha").count == 8)
+        #expect(Usuario.reservado("soporte"))
+        #expect(!Usuario.reservado("picante"))
+    }
+
+    @Test func fixtureDeTorneo() throws {
+        let r = Fixture.resumen(6)
+        #expect(r.fechas == 5)
+        #expect(r.partidos == 15)
+        #expect(r.porEquipo == 5)
+        #expect(Fixture.resumen(5).fechas == 5)
+        let inicio = Date(timeIntervalSince1970: 0)
+        #expect(Fixture.diaDeFecha(3, inicio: inicio).timeIntervalSince1970 == 14.0 * 86400.0)
+    }
 }

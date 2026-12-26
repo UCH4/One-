@@ -20,11 +20,11 @@
 **Gente**
 - Perfil con foto, puestos por formato, zona y radio. Carta / tarjeta de jugador compartible. Logros.
 - **Calificar compañeros** (5 aspectos del 1 al 10, etiquetas, anónimo; nota visible con 3 o más).
-- Amigos (con lugar guardado), partidos de amigos, grupos fijos con chat, invitaciones.
+- Amigos con aceptación (33), @usuario único (33), partidos de amigos, grupos fijos por invitación con chat (33).
 - Chats de partido, grupo y amigos, con buscador y secciones plegables.
 
 **Competir**
-- Torneos con equipos e inscriptos, ranking, equipo de la semana, desafío entre organizadores.
+- Torneos con equipos e inscriptos (mi puesto resaltado, próximo partido, cómo se juega, fechas estimadas, fase final), ranking, equipo de la semana, desafío entre organizadores.
 
 **App**
 - Entrar con Google o mail, modo visitante (solo mapa), borrar cuenta.
@@ -39,8 +39,9 @@
 
 ## En curso / pendiente
 - [x] Versión 32 subida a Play (Refuerzo, equipos con notas, barra de Android). Servidor publicado.
-- [ ] Versión 33: partido fijo a medida (falta publicar reglas y servidor).
-- [ ] Torneos: ver mi posición, árbol de partidos según cantidad de equipos, fechas y canchas.
+- [ ] Versión 33: fijo a medida (publicado), torneos, @usuario, amigos y grupos con aceptación. Falta armar y subir.
+- [ ] Seguridad: publicar servidor ya; reglas nuevas cuando la mayoría tenga la 33. Después: partidos privados/de grupo que solo lean los que corresponde, torneos por invitación, fechas de mensajes, cabeceras web, App Check (antibots).
+- [ ] Torneos: cargar resultados de semis y final (hoy la fase final es una proyección).
 - [ ] Foto de perfil que desaparece al actualizar (investigando).
 - [ ] Recortar permisos de la cuenta de servicio de Play a 2.
 - [ ] Cuenta de revisión en "Acceso a la app" de Play.
@@ -48,8 +49,6 @@
 - [ ] Apple: cuenta de desarrollador y dominio (falta permiso de la tarjeta).
 
 ## Mejoras detectadas (no son features nuevas)
-- Equipos parejos: usar el promedio de las calificaciones en vez de los votos de figura del mismo partido.
-- Android: transiciones entre pestañas y al abrir pantallas.
 - Carta de jugador: mostrar las notas de calificación.
 - Error al crear un partido al llegar al límite.
 

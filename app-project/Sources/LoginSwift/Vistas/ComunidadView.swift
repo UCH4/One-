@@ -101,6 +101,29 @@ struct AmigosView: View {
     }
 
     @ViewBuilder private var lista: some View {
+        if !tienda.solicitudesAmistad.isEmpty {
+            Text("Te quieren agregar").font(.headline)
+            ForEach(tienda.solicitudesAmistad) { persona in
+                HStack(spacing: 10) {
+                    Avatar(uid: persona.id, nombre: persona.nombre, tamano: 38.0, borde: Tema.linea)
+                    Text(persona.nombre.isEmpty ? "Sin nombre" : persona.nombre)
+                    Spacer()
+                    Button {
+                        tienda.rechazarAmistad(persona)
+                    } label: {
+                        Text("No").font(.footnote).foregroundStyle(Tema.tenue).frame(minWidth: 44, minHeight: 40)
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        tienda.aceptarAmistad(persona)
+                    } label: {
+                        Text("Aceptar").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.barra)
+                            .padding(.horizontal, 12).frame(minHeight: 36).background(Tema.lima).clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
         Text("Tus amigos (\(tienda.amigos.count))").font(.headline)
         if tienda.amigos.isEmpty {
             Text("Todavía no agregaste a nadie. También podés agregar gente desde el ranking, los torneos o el chat.")

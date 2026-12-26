@@ -66,10 +66,26 @@ service cloud.firestore {
       return exists(privado) && currentUID() in get(privado).data.get('bloqueados', {});
     }
 
+    // ==========================================================
+    // ONE: usuarios únicos (@ucha1234). El id es el usuario; adentro, de quién es.
+    // Se reserva una sola vez: nadie pisa el de otro. Se libera borrándolo.
+    // ==========================================================
+    match /one_usuarios/{usuario} {
+      allow get: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && usuario.matches('^[a-z0-9._]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == currentUID();
+      allow delete: if isAuthenticated() && resource.data.uid == currentUID();
+    }
+
     match /one_perfiles/{uid} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && uid == currentUID()
-        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion', 'codigo', 'tester'])
+        && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion', 'codigo', 'tester', 'usuario'])
+        // Usuario único: tiene que estar reservado a mi nombre en one_usuarios.
+        && (request.resource.data.get('usuario', '') == ''
+          || get(/databases/$(database)/documents/one_usuarios/$(request.resource.data.usuario)).data.uid == currentUID())
         && request.resource.data.get('tester', false) is bool
         // Código para que te agreguen de amigo.
         && textoEntre(request.resource.data.get('codigo', ''), 0, 8)
@@ -120,15 +136,19 @@ service cloud.firestore {
       function elOtro() {
         return miembros()[0] == currentUID() ? miembros()[1] : miembros()[0];
       }
+      // Amistad de los dos lados: yo lo tengo y él me tiene.
       function esMiAmigo() {
         let mio = /databases/$(database)/documents/one_privados/$(currentUID());
-        return exists(mio) && elOtro() in get(mio).data.get('amigos', {});
+        let suyo = /databases/$(database)/documents/one_privados/$(elOtro());
+        return exists(mio) && elOtro() in get(mio).data.get('amigos', {})
+          && exists(suyo) && currentUID() in get(suyo).data.get('amigos', {});
       }
       allow read: if isAuthenticated() && estoy();
       allow create: if isAuthenticated() && estoy() && esMiAmigo() && !meBloqueo(elOtro())
         && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'texto', 'fecha'])
         && request.resource.data.autorId == currentUID()
         && textoEntre(request.resource.data.autorNombre, 1, 40)
+          && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
         && textoEntre(request.resource.data.texto, 1, 500)
         && request.resource.data.fecha is number;
       allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
@@ -139,13 +159,51 @@ service cloud.firestore {
     // miembros es id -> nombre, e ids la misma lista, para poder buscar "mis grupos".
     // ==========================================================
     match /one_grupos/{grupoId} {
+      // miembros/ids: los que están. invitados/invitadosIds: los invitados que todavía no aceptaron.
+      // Nadie entra sin aceptar: quien lo creó solo invita; cada invitado se suma solo y con su nombre.
       function valido(d) {
-        return d.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'ids'])
+        return d.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'ids', 'invitados', 'invitadosIds'])
           && textoEntre(d.nombre, 1, 40)
-          && d.miembros is map && d.miembros.size() >= 1 && d.miembros.size() <= 40
+          && d.miembros is map && d.miembros.size() >= 1
           && d.ids is list && d.ids.size() == d.miembros.size()
           && d.ids.toSet() == d.miembros.keys().toSet()
+          && d.get('invitados', {}) is map && d.get('invitadosIds', []) is list
+          && d.get('invitadosIds', []).size() == d.get('invitados', {}).size()
+          && d.get('invitadosIds', []).toSet() == d.get('invitados', {}).keys().toSet()
+          && d.miembros.size() + d.get('invitados', {}).size() <= 40
           && d.duenoId in d.miembros;
+      }
+      // Quien lo creó: nombre, invitar o retirar invitaciones, y sacar gente. Nunca sumar a otro.
+      function cambioDelDueno() {
+        let antes = resource.data;
+        let ahora = request.resource.data;
+        let cambio = ahora.miembros.diff(antes.miembros);
+        return antes.duenoId == currentUID() && ahora.duenoId == currentUID()
+          && cambio.addedKeys().size() == 0 && cambio.changedKeys().size() == 0
+          && !(currentUID() in cambio.removedKeys())
+          && valido(ahora);
+      }
+      // Un invitado entra: se suma solo a sí mismo, con su nombre de perfil, y deja de estar invitado.
+      function meSumo() {
+        let antes = resource.data;
+        let ahora = request.resource.data;
+        let cambio = ahora.miembros.diff(antes.miembros);
+        return currentUID() in antes.get('invitadosIds', [])
+          && ahora.diff(antes).affectedKeys().hasOnly(['miembros', 'ids', 'invitados', 'invitadosIds'])
+          && cambio.addedKeys() == [currentUID()].toSet()
+          && cambio.changedKeys().size() == 0 && cambio.removedKeys().size() == 0
+          && ahora.miembros[currentUID()] == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
+          && ahora.get('invitados', {}).keys().toSet() == antes.get('invitados', {}).keys().toSet().difference([currentUID()].toSet())
+          && valido(ahora);
+      }
+      // Un invitado dice que no: solo se saca de los invitados.
+      function rechazo() {
+        let antes = resource.data;
+        let ahora = request.resource.data;
+        return currentUID() in antes.get('invitadosIds', [])
+          && ahora.diff(antes).affectedKeys().hasOnly(['invitados', 'invitadosIds'])
+          && ahora.get('invitados', {}).keys().toSet() == antes.get('invitados', {}).keys().toSet().difference([currentUID()].toSet())
+          && valido(ahora);
       }
       // Un integrante que no lo creó se va: solo se saca a sí mismo.
       function meVoy() {
@@ -156,11 +214,13 @@ service cloud.firestore {
           && ahora.miembros.keys().toSet() == antes.miembros.keys().toSet().difference([currentUID()].toSet())
           && ahora.ids.toSet() == ahora.miembros.keys().toSet();
       }
-      allow read: if isAuthenticated() && currentUID() in resource.data.ids;
-      allow create: if isAuthenticated() && request.resource.data.duenoId == currentUID() && valido(request.resource.data);
-      allow update: if isAuthenticated() && (
-        (resource.data.duenoId == currentUID() && request.resource.data.duenoId == currentUID() && valido(request.resource.data))
-        || meVoy());
+      allow read: if isAuthenticated()
+        && (currentUID() in resource.data.ids || currentUID() in resource.data.get('invitadosIds', []));
+      // Al crearlo, el único integrante es quien lo crea; los demás quedan invitados.
+      allow create: if isAuthenticated() && request.resource.data.duenoId == currentUID()
+        && request.resource.data.ids == [currentUID()]
+        && valido(request.resource.data);
+      allow update: if isAuthenticated() && (cambioDelDueno() || meSumo() || rechazo() || meVoy());
       allow delete: if isAuthenticated() && resource.data.duenoId == currentUID();
 
       match /mensajes/{mensajeId} {
@@ -172,6 +232,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'texto', 'fecha'])
           && request.resource.data.autorId == currentUID()
           && textoEntre(request.resource.data.autorNombre, 1, 40)
+          && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
           && request.resource.data.fecha is number;
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
@@ -331,6 +392,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'tipo', 'texto', 'fecha', 'votos'])
         && request.resource.data.autorId == currentUID()
         && textoEntre(request.resource.data.autorNombre, 1, 40)
+          && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
         && request.resource.data.tipo in ['idea', 'error', 'queja']
         && textoEntre(request.resource.data.texto, 1, 500)
         && request.resource.data.fecha is number
@@ -586,6 +648,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'texto', 'fecha'])
           && request.resource.data.autorId == currentUID()
           && textoEntre(request.resource.data.autorNombre, 1, 40)
+          && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
           && request.resource.data.fecha is number;
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
@@ -768,6 +831,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'texto', 'fecha'])
           && request.resource.data.autorId == currentUID()
           && textoEntre(request.resource.data.autorNombre, 1, 40)
+          && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
           && request.resource.data.fecha is number;
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();

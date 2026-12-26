@@ -15,6 +15,7 @@ struct JugadorView: View {
                     Avatar(uid: jugadorId, nombre: nombre, tamano: 64.0)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(nombre).font(Tema.titular(32))
+                        if let jugador, !jugador.usuario.isEmpty { Text("@" + jugador.usuario).font(.subheadline).foregroundStyle(Tema.lima) }
                         if jugador?.tester == true { InsigniaTester() }
                         if let jugador, !jugador.zona.isEmpty { Text(jugador.zona).foregroundStyle(Tema.tenue) }
                     }

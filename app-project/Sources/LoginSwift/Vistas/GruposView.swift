@@ -12,6 +12,20 @@ struct GruposView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Grupos").font(Tema.titular(36))
                 Text("Los de siempre: un chat para todos, y partidos que solo ven ustedes.").foregroundStyle(Tema.tenue)
+                ForEach(tienda.gruposInvitado, id: \.id) { grupo in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Te invitaron a \(grupo.nombre)").font(.headline)
+                        Text("Lo armó \(grupo.miembros[grupo.duenoId] ?? "un amigo"). Si entrás, ves su chat y sus partidos.")
+                            .font(.footnote).foregroundStyle(Tema.tenue)
+                        HStack(spacing: 10) {
+                            BotonPrincipal(texto: "Entrar") { tienda.responderGrupo(grupo.id, acepto: true) }
+                            BotonSecundario(texto: "No, gracias", color: Tema.tenue) { tienda.responderGrupo(grupo.id, acepto: false) }
+                        }
+                    }
+                    .padding(14)
+                    .background(Tema.panel)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
                 ForEach(tienda.grupos, id: \.id) { grupo in
                     Button {
                         abrir(.grupo(grupo.id))
@@ -56,6 +70,7 @@ struct GruposView: View {
                 Toggle(amigo.nombre, isOn: Binding(get: { elegidos[amigo.id] == true }, set: { elegidos[amigo.id] = $0 }))
                     .tint(Tema.lima)
             }
+            Text("Los que elijas reciben una invitación y entran si aceptan.").font(.footnote).foregroundStyle(Tema.tenue)
             BotonPrincipal(texto: "Crear grupo", activo: !nombre.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !tienda.sinConexion) {
                 let amigos = tienda.amigos.filter { elegidos[$0.id] == true }
                 if let id = tienda.crearGrupo(nombre, con: amigos) {
@@ -140,10 +155,25 @@ struct GrupoView: View {
                     }
                 }
             }
+            ForEach(grupo.invitados.map { Persona(id: $0.key, nombre: $0.value) }.sorted { $0.nombre < $1.nombre }) { persona in
+                HStack {
+                    Text(persona.nombre).foregroundStyle(Tema.tenue)
+                    Text("· invitado").font(.footnote).foregroundStyle(Tema.tenue)
+                    Spacer()
+                    if tienda.esDueno(grupo) {
+                        Button {
+                            tienda.alternarEnGrupo(grupo.id, persona)
+                        } label: {
+                            Text("Quitar").font(.footnote).foregroundStyle(Tema.aviso).frame(minHeight: 40)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
             if tienda.esDueno(grupo) {
-                let afuera = tienda.amigos.filter { grupo.miembros[$0.id] == nil }
+                let afuera = tienda.amigos.filter { grupo.miembros[$0.id] == nil && grupo.invitados[$0.id] == nil }
                 if !afuera.isEmpty {
-                    Text("Sumar amigos").font(.subheadline).foregroundStyle(Tema.tenue)
+                    Text("Invitar amigos").font(.subheadline).foregroundStyle(Tema.tenue)
                     ForEach(afuera) { amigo in
                         HStack {
                             Text(amigo.nombre)
@@ -151,7 +181,7 @@ struct GrupoView: View {
                             Button {
                                 tienda.alternarEnGrupo(grupo.id, amigo)
                             } label: {
-                                Text("Sumar").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima).frame(minHeight: 40)
+                                Text("Invitar").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima).frame(minHeight: 40)
                             }
                             .buttonStyle(.plain)
                         }

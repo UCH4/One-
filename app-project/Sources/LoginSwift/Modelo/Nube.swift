@@ -37,6 +37,8 @@ enum Novedad {
     case mensajesAmigo(String, [Mensaje])
     // Mis grupos fijos, y el chat de uno mientras está abierto.
     case grupos([Grupo])
+    // Grupos a los que me invitaron y todavía no acepté.
+    case gruposInvitado([Grupo])
     case mensajesGrupo(String, [Mensaje])
     // Ideas y quejas de los testers.
     case ideas([Idea])
@@ -96,6 +98,13 @@ enum Cambio {
     case grupo(Grupo)
     case bajaGrupo(String)
     case salirGrupo(String)
+    // Quien lo creó invita, saca una invitación o saca a alguien.
+    case invitarGrupo(String, Persona)
+    case desinvitarGrupo(String, String)
+    case sacarDeGrupo(String, String)
+    // El invitado acepta (con su nombre) o rechaza.
+    case aceptarGrupo(String, String)
+    case rechazarGrupo(String)
     case mensajeGrupo(String, Mensaje)
     // Mi voto a la figura de un partido.
     case figura(Voto)
@@ -371,6 +380,7 @@ enum Cambio {
         escuchar(torneos.whereField("fecha", isGreaterThan: hace90), conConexion: false) { .torneos($0.compactMap { Fichas.torneo($0.id, $0.datos) }) }
         // Mis grupos fijos.
         escuchar(grupos.whereField("ids", arrayContains: uid), conConexion: false) { .grupos($0.compactMap { Fichas.grupo($0.id, $0.datos) }) }
+        escuchar(grupos.whereField("invitadosIds", arrayContains: uid), conConexion: false) { .gruposInvitado($0.compactMap { Fichas.grupo($0.id, $0.datos) }) }
         // Quién me agregó de amigo.
         escuchar(amistades.whereField("para", isEqualTo: uid), conConexion: false) { fichas in
             .meAgregaron(fichas.compactMap { (ficha: Ficha) -> Persona? in
@@ -378,6 +388,23 @@ enum Cambio {
                 return Persona(id: de, nombre: ficha.datos["nombre"] as? String ?? "")
             })
         }
+    }
+
+    /// Reserva un usuario único. Las reglas no dejan pisar uno que ya es de otro:
+    /// si está tomado, la escritura falla y devuelve false. Después libera el anterior.
+    func reservarUsuario(_ nuevo: String, anterior: String) async -> Bool {
+        let usuarios = base.collection("one_usuarios")
+        do {
+            let actual = try await usuarios.document(nuevo).getDocument()
+            if actual.exists && (actual.data()?["uid"] as? String) != uid { return false }
+            try await usuarios.document(nuevo).setData(["uid": uid])
+        } catch {
+            return false
+        }
+        if !anterior.isEmpty && anterior != nuevo {
+            try? await usuarios.document(anterior).delete()
+        }
+        return true
     }
 
     /// Busca a alguien por su código de amigo.
@@ -722,7 +749,7 @@ enum Cambio {
                 let documento = try await perfiles.document(id).getDocument()
                 // Sigue solo si existe y se pudo convertir.
                 if let datos = documento.data(), let perfil = Fichas.perfil(id, datos) {
-                    avisar(.jugador(Jugador(id: id, nombre: perfil.nombre, puestos: perfil.puestos, zona: perfil.zona, presentacion: perfil.presentacion, tester: perfil.tester)))
+                    avisar(.jugador(Jugador(id: id, nombre: perfil.nombre, puestos: perfil.puestos, zona: perfil.zona, presentacion: perfil.presentacion, tester: perfil.tester, usuario: perfil.usuario)))
                 }
             } catch {
                 logger.error("No se pudo leer el perfil de un jugador: \(error)")
@@ -957,6 +984,16 @@ enum Cambio {
             try await grupos.document(id).delete()
         case .salirGrupo(let id):
             try await grupos.document(id).updateData(["miembros.\(uid)": FieldValue.delete(), "ids": FieldValue.arrayRemove([uid])])
+        case .invitarGrupo(let id, let persona):
+            try await grupos.document(id).updateData(["invitados.\(persona.id)": String(persona.nombre.prefix(40)), "invitadosIds": FieldValue.arrayUnion([persona.id])])
+        case .desinvitarGrupo(let id, let persona):
+            try await grupos.document(id).updateData(["invitados.\(persona)": FieldValue.delete(), "invitadosIds": FieldValue.arrayRemove([persona])])
+        case .sacarDeGrupo(let id, let persona):
+            try await grupos.document(id).updateData(["miembros.\(persona)": FieldValue.delete(), "ids": FieldValue.arrayRemove([persona])])
+        case .aceptarGrupo(let id, let miNombre):
+            try await grupos.document(id).updateData(["miembros.\(uid)": String(miNombre.prefix(40)), "ids": FieldValue.arrayUnion([uid]), "invitados.\(uid)": FieldValue.delete(), "invitadosIds": FieldValue.arrayRemove([uid])])
+        case .rechazarGrupo(let id):
+            try await grupos.document(id).updateData(["invitados.\(uid)": FieldValue.delete(), "invitadosIds": FieldValue.arrayRemove([uid])])
         case .mensajeGrupo(let grupoId, let mensaje):
             try await grupos.document(grupoId).collection("mensajes").document(mensaje.id).setData(Fichas.datos(mensaje))
         case .figura(let voto):
@@ -1019,7 +1056,7 @@ enum Fichas {
             // Se guarda el punto redondeado, no el exacto.
             "latitud": perfil.punto.aproximada.latitud, "longitud": perfil.punto.aproximada.longitud,
             "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion,
-            "codigo": perfil.codigo, "tester": perfil.tester == true
+            "codigo": perfil.codigo, "tester": perfil.tester == true, "usuario": perfil.usuario
         ]
     }
 
@@ -1087,6 +1124,7 @@ enum Fichas {
             appMapas: AppMapas(rawValue: texto(datos["appMapas"])) ?? .sistema,
             presentacion: texto(datos["presentacion"]),
             codigo: texto(datos["codigo"]),
+            usuario: texto(datos["usuario"]),
             // Solo importa si es tester; si no, queda vacío (igual que un perfil nuevo).
             tester: (datos["tester"] as? Bool) == true ? true : nil,
             amigos: amigos(datos["amigos"])
@@ -1259,7 +1297,8 @@ enum Fichas {
     }
 
     static func datos(_ grupo: Grupo) -> [String: Any] {
-        return ["nombre": grupo.nombre, "duenoId": grupo.duenoId, "miembros": grupo.miembros, "ids": Array(grupo.miembros.keys).sorted()]
+        return ["nombre": grupo.nombre, "duenoId": grupo.duenoId, "miembros": grupo.miembros, "ids": Array(grupo.miembros.keys).sorted(),
+                "invitados": grupo.invitados, "invitadosIds": Array(grupo.invitados.keys).sorted()]
     }
 
     static func grupo(_ id: String, _ datos: [String: Any]) -> Grupo? {
@@ -1268,7 +1307,11 @@ enum Fichas {
         if let mapa = datos["miembros"] as? [String: Any] {
             for (persona, nombre) in mapa { miembros[persona] = texto(nombre) }
         }
-        return Grupo(id: id, nombre: texto(datos["nombre"]), duenoId: dueno, miembros: miembros)
+        var invitados: [String: String] = [:]
+        if let mapa = datos["invitados"] as? [String: Any] {
+            for (persona, nombre) in mapa { invitados[persona] = texto(nombre) }
+        }
+        return Grupo(id: id, nombre: texto(datos["nombre"]), duenoId: dueno, miembros: miembros, invitados: invitados)
     }
 
     static func datos(_ r: Resultado) -> [String: Any] {

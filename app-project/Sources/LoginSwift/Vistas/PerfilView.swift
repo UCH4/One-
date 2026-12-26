@@ -182,7 +182,8 @@ struct AjustesView: View {
             }
             Section("Jugador") {
                 // Binding con get y set: lee del perfil y escribe en el borrador.
-                TextField("Nombre", text: Binding(get: { perfil.nombre }, set: { var p = perfil; p.nombre = $0; borrador = p }))
+                TextField("Apodo", text: Binding(get: { perfil.nombre }, set: { var p = perfil; p.nombre = $0; borrador = p }))
+                if tienda.conCuenta { CambiarUsuario() }
                 // Corta en 200 letras, el máximo que aceptan las reglas.
                 TextField("Cómo jugás, en una frase", text: Binding(get: { perfil.presentacion }, set: { var p = perfil; p.presentacion = String($0.prefix(200)); borrador = p }))
                 if textoOfensivo {
@@ -415,3 +416,36 @@ struct ReportarProblemaView: View {
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
     }
 }
+
+/// Mi usuario único: el apodo se puede repetir, el @usuario no.
+struct CambiarUsuario: View {
+    @Environment(Tienda.self) var tienda
+    @State private var texto: String = ""
+    @State private var resultado: String = ""
+    @State private var guardando: Bool = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("@").foregroundStyle(Tema.tenue)
+                TextField("usuario", text: $texto, prompt: Text(tienda.perfil.usuario.isEmpty ? "usuario" : tienda.perfil.usuario).foregroundStyle(Tema.tenue))
+                Button {
+                    guardando = true
+                    Task {
+                        resultado = await tienda.cambiarUsuario(texto)
+                        if resultado.hasPrefix("Listo") { texto = "" }
+                        guardando = false
+                    }
+                } label: {
+                    Text("Cambiar").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
+                }
+                .buttonStyle(.plain)
+                .disabled(guardando || texto.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            Text(resultado.isEmpty ? "Tu usuario es único: así te encuentran aunque haya otro con tu apodo." : resultado)
+                .font(.caption)
+                .foregroundStyle(resultado.hasPrefix("Listo") || resultado.isEmpty ? Tema.tenue : Tema.aviso)
+        }
+    }
+}
+

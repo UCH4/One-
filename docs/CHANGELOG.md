@@ -7,11 +7,22 @@
 **Para quien juega**
 - **Partido fijo con repetición a medida**: cada 3 días, todas las semanas, cada 2 semanas o una vez por mes,
   y cuántos partidos en total (o sin fin). Se elige al crear y al editar; el detalle muestra "Se repite: …".
+- **Torneos**: franja con mi equipo (puesto, puntos, próximo partido), mi fila marcada en la tabla, "Cómo se juega"
+  según cuántos equipos (fechas, partidos, fecha estimada por semana, zona), fechas con día estimado y
+  "Fase final" (semis 1°-4° y 2°-3°, final) armada con la tabla de hoy.
+- **@usuario único**: el apodo se puede repetir, el usuario no. Se propone solo (apodo + 4 números) y se cambia en Perfil.
+- **Amistad con aceptación**: "Te quieren agregar" con Aceptar / No. Antes quedaba de amigo solo.
+- **Grupos por invitación**: el que arma el grupo invita; cada uno entra si acepta (con su nombre) o dice que no.
 
 **Interno**
 - Servidor de avisos: arma el siguiente según `cadaDias` (mensual en hora argentina) y descuenta `vecesFijo`.
 - Reglas: `cadaDias` ∈ {3, 7, 14, 30} y `vecesFijo` de 1 a 52. Pruebas: reglas 271/271, servidor 67/67, app 65.
-- Falta publicar reglas y servidor.
+- Reglas y servidor del partido fijo: publicados.
+- Seguridad (revisión completa 26/12): reglas de grupos por invitación, chat de amigos solo con amistad de los dos lados,
+  nombre de autor igual al del perfil en todos los chats, `one_usuarios/{usuario}` para el usuario único.
+  Servidor: avisos de partido nuevo solo a amigos de los dos lados; el pago del aviso "urgente" sale solo del partido.
+  Pruebas: reglas 293/293, servidor 68/68, app 67. **Falta publicar reglas y servidor** (las reglas, recién cuando
+  la mayoría tenga la 33: las versiones viejas arman grupos con todos adentro).
 
 ## Versión 32 (26/12/2026, en revisión en Play)
 **Para quien juega**

@@ -9,6 +9,8 @@ struct Grupo: Identifiable, Hashable {
     var duenoId: String
     /// Integrantes: id -> nombre. Quien lo creó también está.
     var miembros: [String: String]
+    /// Invitados que todavía no aceptaron: id -> nombre. Entran solo si aceptan.
+    var invitados: [String: String] = [:]
 
     /// Integrantes por nombre, para mostrar.
     var personas: [Persona] {

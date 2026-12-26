@@ -74,6 +74,24 @@ export function condiciones(temas) {
   return lista;
 }
 
+// Lista de amigos de un documento privado (mapa o, en los viejos, lista).
+const listaAmigos = (privado) => {
+  const a = privado?.amigos ?? {};
+  return Array.isArray(a) ? a : Object.keys(a);
+};
+
+// De estos ids, los que son amigos de los dos lados con uid y no lo bloquearon.
+// Así nadie recibe avisos de alguien que no aceptó como amigo.
+async function mutuos(uid, ids, leer) {
+  const mios = new Set(listaAmigos(await leer(`one_privados/${uid}`)));
+  const candidatos = [...new Set(ids)].filter((id) => id !== uid && mios.has(id) && idValido(id)).slice(0, 25);
+  const ok = await Promise.all(candidatos.map(async (id) => {
+    const suyo = await leer(`one_privados/${id}`);
+    return listaAmigos(suyo).includes(uid) && !((suyo?.bloqueados ?? {})[uid]);
+  }));
+  return candidatos.filter((_, i) => ok[i]);
+}
+
 // Todos los del partido menos quien hizo el cambio.
 const delPartido = (partido, menos) => [partido.organizadorId, ...Object.keys(partido.aceptados ?? {})].filter((id) => id && id !== menos);
 
@@ -170,8 +188,12 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       }
       // Amigos que ya juegan (lugar guardado) e invitados con prioridad: un aviso para cada uno.
       // Los que no tienen la app ("ext:Nombre") no reciben nada.
-      const reservados = Object.entries(p.reservados ?? {}).filter(([id]) => !id.startsWith('ext:'));
-      const invitados = Object.entries(p.invitados ?? {});
+      // Solo amigos de los dos lados: no se puede "invitar" a cualquiera para mandarle avisos.
+      const reservadosTodos = Object.entries(p.reservados ?? {}).filter(([id]) => !id.startsWith('ext:'));
+      const invitadosTodos = Object.entries(p.invitados ?? {});
+      const validos = new Set(await mutuos(uid, [...reservadosTodos, ...invitadosTodos].map(([id]) => id), leer));
+      const reservados = reservadosTodos.filter(([id]) => validos.has(id));
+      const invitados = invitadosTodos.filter(([id]) => validos.has(id));
       for (const [id, puesto] of reservados.slice(0, 10)) {
         avisos.push({ para: [id], titulo: `${p.organizadorNombre} te sumó a su partido`, texto: `De ${POSICIONES[puesto] ?? puesto} en ${p.direccion}, ${cuando(p.fecha)}. Tocá para confirmar tu lugar.`, partidoId: evento.partidoId });
       }
@@ -188,10 +210,8 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
         }
         return avisos.length ? avisos : null;
       }
-      // Mis amigos, que están en mi documento privado (puede ser un mapa o, en los viejos, una lista).
-      const privado = await leer(`one_privados/${uid}`);
-      const amigos = privado?.amigos ?? {};
-      const ids = (Array.isArray(amigos) ? amigos : Object.keys(amigos)).filter((id) => !yaAvisados.has(id));
+      // Mis amigos de los dos lados (los que me aceptaron y no me bloquearon).
+      const ids = (await mutuos(uid, listaAmigos(await leer(`one_privados/${uid}`)), leer)).filter((id) => !yaAvisados.has(id));
       if (ids.length === 0) return avisos.length ? avisos : null;
       // Un aviso por organizador cada 30 minutos: los partidos que se repiten cada semana no mandan cuatro.
       avisos.push({
@@ -249,10 +269,8 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const faltan = faltantes(p);
       const total = faltan.reduce((n, f) => n + f.libres, 0);
       if (total === 0) return null;
-      // Reemplazo pago: el del partido o, si todavía no llegó a guardarse, el que manda la app.
-      const pagoGuardado = Number.isInteger(p.pagoJugador) ? p.pagoJugador : 0;
-      const pagoPedido = /^\d{1,7}$/.test(String(evento.pago ?? '')) ? Number(evento.pago) : 0;
-      const pago = Math.min(1000000, Math.max(0, pagoGuardado || pagoPedido));
+      // Refuerzo pago: solo el que está guardado en el partido (el que manda la app no se cree).
+      const pago = Number.isInteger(p.pagoJugador) ? Math.min(1000000, Math.max(0, p.pagoJugador)) : 0;
       return {
         tema: temaCerca(p.latitud, p.longitud),
         marcarUrgente: evento.partidoId,

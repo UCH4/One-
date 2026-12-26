@@ -33,6 +33,10 @@ import Observation
     private(set) var mensajesPorAmigo: [String: [Mensaje]] = [:]
     // Mis grupos fijos y sus chats.
     private(set) var grupos: [Grupo] = []
+    /// Grupos a los que me invitaron: acepto o rechazo.
+    private(set) var gruposInvitado: [Grupo] = []
+    /// Gente que me quiere agregar de amigo: acepto o rechazo.
+    private(set) var solicitudesAmistad: [Persona] = []
     private(set) var mensajesPorGrupo: [String: [Mensaje]] = [:]
     // Votos a la figura de cada partido.
     private(set) var votosPorPartido: [String: [Voto]] = [:]
@@ -126,6 +130,19 @@ import Observation
             datos.perfil.codigo = Tienda.nuevoCodigo()
             nube.enviar(.perfil(datos.perfil))
         }
+        // Ni usuario único: se les propone uno a partir del nombre (después lo pueden cambiar).
+        if perfil.usuario.isEmpty {
+            Task { @MainActor in
+                for _ in 0..<5 {
+                    let propuesta = Usuario.propuesta(self.perfil.nombre)
+                    if await nube.reservarUsuario(propuesta, anterior: "") {
+                        self.datos.perfil.usuario = propuesta
+                        self.guardar(.perfil(self.datos.perfil))
+                        return
+                    }
+                }
+            }
+        }
     }
 
     /// Sin cuenta: solo escucha los partidos públicos de la zona. No guarda nada.
@@ -194,6 +211,8 @@ import Observation
             mensajesPorAmigo[amigoId] = mensajes
         case .grupos(let lista):
             grupos = lista.sorted { $0.nombre < $1.nombre }
+        case .gruposInvitado(let lista):
+            gruposInvitado = lista.filter { !bloqueado($0.duenoId) }.sorted { $0.nombre < $1.nombre }
         case .mensajesGrupo(let grupoId, let mensajes):
             mensajesPorGrupo[grupoId] = mensajes
         case .ideas(let lista):
@@ -844,6 +863,19 @@ import Observation
         guardar(.perfil(datos.perfil))
     }
 
+    /// Cambia mi usuario único. Devuelve el texto para mostrar.
+    func cambiarUsuario(_ texto: String) async -> String {
+        let nuevo = Usuario.limpiar(texto.hasPrefix("@") ? String(texto.dropFirst()) : texto)
+        guard Usuario.valido(nuevo) else { return "Usá de 3 a 20 letras, números, punto o guion bajo." }
+        if nuevo == perfil.usuario { return "Ya es tu usuario." }
+        if Usuario.reservado(nuevo) || Moderacion.ofensivo(nuevo) { return "Ese usuario no se puede usar." }
+        guard let nube, !sinConexion else { return "Necesitás internet para cambiarlo." }
+        guard await nube.reservarUsuario(nuevo, anterior: perfil.usuario) else { return "@\(nuevo) ya lo tiene otro. Probá con otro." }
+        datos.perfil.usuario = nuevo
+        guardar(.perfil(datos.perfil))
+        return "Listo: ahora sos @\(nuevo)."
+    }
+
     /// Busca el código y agrega a esa persona. Devuelve el texto para mostrar.
     func agregarPorCodigo(_ codigo: String) async -> String {
         let limpio = codigo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -856,28 +888,38 @@ import Observation
             if esAmigo(persona.id) { return "\(persona.nombre) ya es tu amigo." }
             if bloqueado(persona.id) { desbloquear(persona.id) }
             alternarAmigo(persona.id, nombre: persona.nombre)
-            return "Listo: \(persona.nombre) es tu amigo."
+            return "Listo: le mandamos la solicitud a \(persona.nombre). Cuando acepte, son amigos."
         } catch {
             logger.error("No se pudo buscar el código: \(error)")
             return "No se pudo buscar. Revisá tu conexión."
         }
     }
 
-    /// Quienes me agregaron con mi código pasan a ser mis amigos, salvo que los haya bloqueado.
+    /// Quien me agrega me manda una solicitud. Si ya era mi amigo (me aceptó), queda listo;
+    /// si no, la acepto o la rechazo yo. Nadie queda de amigo sin que el otro quiera.
     private func meAgregaron(_ personas: [Persona]) {
-        var lista = perfil.amigos ?? [:]
-        var cambio = false
+        var pendientes: [Persona] = []
         for persona in personas {
-            if !bloqueado(persona.id) && lista[persona.id] == nil && lista.count < 300 {
-                lista[persona.id] = String(persona.nombre.prefix(40))
-                cambio = true
+            if esAmigo(persona.id) || bloqueado(persona.id) {
+                // El aviso ya cumplió: se borra.
+                nube?.enviar(.amistadVista(persona.id))
+            } else {
+                pendientes.append(persona)
             }
-            // El aviso ya cumplió: se borra.
-            nube?.enviar(.amistadVista(persona.id))
         }
-        guard cambio else { return }
-        datos.perfil.amigos = lista
-        guardar(.perfil(datos.perfil))
+        solicitudesAmistad = pendientes
+    }
+
+    /// Acepto: lo agrego y le aviso, así su app sabe que ya somos amigos.
+    func aceptarAmistad(_ persona: Persona) {
+        solicitudesAmistad.removeAll(where: { $0.id == persona.id })
+        if !esAmigo(persona.id) { alternarAmigo(persona.id, nombre: persona.nombre) }
+        nube?.enviar(.amistadVista(persona.id))
+    }
+
+    func rechazarAmistad(_ persona: Persona) {
+        solicitudesAmistad.removeAll(where: { $0.id == persona.id })
+        nube?.enviar(.amistadVista(persona.id))
     }
 
     /// Código de 6 letras y números, sin los que se confunden (0 y O, 1 e I).
@@ -2030,23 +2072,43 @@ import Observation
             aviso = Moderacion.aviso
             return nil
         }
-        var miembros: [String: String] = [perfil.id: String(perfil.nombre.prefix(40))]
-        for amigo in amigos.prefix(Grupo.maximo - 1) { miembros[amigo.id] = String(amigo.nombre.prefix(40)) }
-        let grupo = Grupo(id: UUID().uuidString, nombre: limpio, duenoId: perfil.id, miembros: miembros)
+        // Los amigos quedan invitados: entran solo si aceptan.
+        var invitados: [String: String] = [:]
+        for amigo in amigos.prefix(Grupo.maximo - 1) { invitados[amigo.id] = String(amigo.nombre.prefix(40)) }
+        let grupo = Grupo(id: UUID().uuidString, nombre: limpio, duenoId: perfil.id, miembros: [perfil.id: String(perfil.nombre.prefix(40))], invitados: invitados)
         grupos = (grupos + [grupo]).sorted { $0.nombre < $1.nombre }
         guardar(.grupo(grupo))
         return grupo.id
     }
 
-    /// Quien lo creó suma o saca a alguien.
+    /// Quien lo creó saca a alguien, retira una invitación o invita (entra si acepta).
     func alternarEnGrupo(_ grupoId: String, _ persona: Persona) {
         guard puedeCambiar(), let indice = grupos.firstIndex(where: { $0.id == grupoId }), esDueno(grupos[indice]), persona.id != perfil.id else { return }
         if grupos[indice].miembros[persona.id] != nil {
             grupos[indice].miembros[persona.id] = nil
-        } else if grupos[indice].miembros.count < Grupo.maximo {
-            grupos[indice].miembros[persona.id] = String(persona.nombre.prefix(40))
+            guardar(.sacarDeGrupo(grupoId, persona.id))
+        } else if grupos[indice].invitados[persona.id] != nil {
+            grupos[indice].invitados[persona.id] = nil
+            guardar(.desinvitarGrupo(grupoId, persona.id))
+        } else if grupos[indice].miembros.count + grupos[indice].invitados.count < Grupo.maximo {
+            grupos[indice].invitados[persona.id] = String(persona.nombre.prefix(40))
+            guardar(.invitarGrupo(grupoId, persona))
         }
-        guardar(.grupo(grupos[indice]))
+    }
+
+    /// Me invitaron: entro con mi nombre, o rechazo.
+    func responderGrupo(_ grupoId: String, acepto: Bool) {
+        guard puedeCambiar(), let grupo = gruposInvitado.first(where: { $0.id == grupoId }) else { return }
+        gruposInvitado.removeAll(where: { $0.id == grupoId })
+        if acepto {
+            var nuevo = grupo
+            nuevo.invitados[perfil.id] = nil
+            nuevo.miembros[perfil.id] = String(perfil.nombre.prefix(40))
+            grupos = (grupos + [nuevo]).sorted { $0.nombre < $1.nombre }
+            guardar(.aceptarGrupo(grupoId, perfil.nombre))
+        } else {
+            guardar(.rechazarGrupo(grupoId))
+        }
     }
 
     /// Quien lo creó lo borra; los demás se van.

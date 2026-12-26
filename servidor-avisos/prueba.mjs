@@ -12,7 +12,12 @@ const docs = {
   'one_partidos/p/mensajes/m1': { autorId: 'caro', autorNombre: 'Caro', texto: 'Llego 10 min antes', fecha: ahora - 5 },
   'one_partidos/p/mensajes/viejo': { autorId: 'caro', autorNombre: 'Caro', texto: 'Hola', fecha: ahora - 3600 },
   'one_charlas/ana_beto/mensajes/m3': { autorId: 'beto', autorNombre: 'Beto', texto: '¿Jugás el jueves?', fecha: ahora },
-  'one_privados/ana': { amigos: { beto: 'Beto', caro: 'Caro' } },
+  'one_privados/ana': { amigos: { beto: 'Beto', caro: 'Caro', eva: 'Eva', fede: 'Fede' } },
+  'one_privados/beto': { amigos: { ana: 'Ana' } },
+  'one_privados/caro': { amigos: ['ana'] },
+  // eva no aceptó a ana; fede la aceptó pero la bloqueó.
+  'one_privados/eva': { amigos: {} },
+  'one_privados/fede': { amigos: { ana: 'Ana' }, bloqueados: { ana: 'Ana' } },
   'one_partidos/pr': { direccion: 'Cancha 2', fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', aceptados: {}, cancelado: false, reservados: { beto: 'arquero' }, invitados: { caro: 'ala' } },
   'one_partidos/pg': { direccion: 'Cancha 3', fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', aceptados: {}, cancelado: false, grupoId: 'g1' },
   'one_grupos/g1': { nombre: 'Los del martes', duenoId: 'ana', ids: ['ana', 'dani'], miembros: { ana: 'Ana', dani: 'Dani' } },
@@ -81,6 +86,10 @@ await t('partido nuevo avisa a los amigos', async () => {
   const [a] = await aviso({ tipo: 'partidoNuevo', partidoId: 'p' }, 'ana');
   assert.deepEqual(a.para, ['beto', 'caro']);
   assert.equal(a.unaVez, 'partido-ana');
+});
+await t('partido nuevo: sin amistad de los dos lados no hay aviso', async () => {
+  const [a] = await aviso({ tipo: 'partidoNuevo', partidoId: 'p' }, 'ana');
+  assert.ok(!a.para.includes('eva') && !a.para.includes('fede'));
 });
 await t('partido nuevo ajeno', async () => assert.equal(await aviso({ tipo: 'partidoNuevo', partidoId: 'p' }, 'beto'), null));
 await t('página de invitación', async () => {

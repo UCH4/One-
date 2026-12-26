@@ -434,6 +434,8 @@ struct Perfil: Codable, Hashable {
     var presentacion: String = ""
     /// Código para que te agreguen de amigo. Lo ven todos.
     var codigo: String = ""
+    /// Usuario único (@ucha1234): el apodo se puede repetir, esto no. Lo ven todos.
+    var usuario: String = ""
     /// Se sumó durante la beta: lleva la insignia de tester fundador para siempre. Opcional por los datos guardados antes.
     var tester: Bool? = nil
     /// Amigos: id -> nombre. Opcional para poder leer los datos de prueba guardados antes de que existiera.
@@ -488,8 +490,40 @@ struct Jugador: Identifiable, Codable, Hashable {
     var zona: String
     var presentacion: String
     var tester: Bool? = nil
+    var usuario: String = ""
 
     func puesto(_ formato: Formato) -> Posicion? { Puestos.leer(puestos, formato) }
+}
+
+/// Usuario único: de 3 a 20 letras minúsculas, números, punto o guion bajo.
+enum Usuario {
+    static let letras = Set("abcdefghijklmnopqrstuvwxyz0123456789._")
+
+    /// Deja solo lo que se puede usar: sin tildes, en minúscula.
+    static func limpiar(_ texto: String) -> String {
+        let base = texto.lowercased()
+            .replacingOccurrences(of: "á", with: "a").replacingOccurrences(of: "é", with: "e")
+            .replacingOccurrences(of: "í", with: "i").replacingOccurrences(of: "ó", with: "o")
+            .replacingOccurrences(of: "ú", with: "u").replacingOccurrences(of: "ü", with: "u")
+            .replacingOccurrences(of: "ñ", with: "n").replacingOccurrences(of: " ", with: "")
+        return String(String(base.filter { letras.contains($0) }).prefix(20))
+    }
+
+    static func valido(_ usuario: String) -> Bool {
+        usuario.count >= 3 && usuario.count <= 20 && usuario.filter { letras.contains($0) }.count == usuario.count
+    }
+
+    /// Una propuesta a partir del nombre: "Ucha" -> "ucha4821".
+    static func propuesta(_ nombre: String) -> String {
+        var base = String(limpiar(nombre).prefix(14))
+        if base.count < 3 { base = "jugador" }
+        return base + String(Int.random(in: 1000...9999))
+    }
+
+    /// Palabras que nadie puede usar, para que no se hagan pasar por la app.
+    static func reservado(_ usuario: String) -> Bool {
+        ["one", "onefutbol", "soporte", "admin", "uchalabs", "moderador", "oficial"].contains(where: { usuario.hasPrefix($0) && usuario.count <= $0.count + 2 })
+    }
 }
 
 /// Testers fundadores: todo el que use la app mientras dure la beta.
