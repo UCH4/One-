@@ -1545,7 +1545,7 @@ import Observation
     func actualizarCerca() {
         guard let nube, !esVisitante else { return }
         let antes = Cerca.anotados
-        let nuevos = Cerca.activado ? Cerca.temas(perfil.punto) : [String]()
+        let nuevos = Cerca.activado ? Cerca.temas(perfil.punto, puestos: Cerca.puestos) : [String]()
         Cerca.anotados = nuevos
         Task { @MainActor in await nube.anotarCerca(nuevos, antes: antes) }
     }

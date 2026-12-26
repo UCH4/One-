@@ -249,6 +249,9 @@ struct AjustesView: View {
                     Text("Te avisamos cuando a alguien de tu zona le falta un jugador de urgencia, y cuando buscan un refuerzo pago. Como mucho, un aviso por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
+                    if cerca {
+                        PuestosDisponible { tienda.actualizarCerca() }
+                    }
                     Button(tienda.alertas.isEmpty ? "Crear una alerta de partido" : "Mis alertas (\(tienda.alertas.count))") { verAlertas = true }
                         .foregroundStyle(Tema.lima)
                 }
@@ -449,3 +452,44 @@ struct CambiarUsuario: View {
     }
 }
 
+
+/// Para qué puestos me avisan de "falta uno cerca". Sin ninguno marcado, me avisan de todos.
+struct PuestosDisponible: View {
+    let cambio: () -> Void
+    @State private var elegidos: [Posicion] = Cerca.puestos
+    // Los puestos de fútbol 5 y los más comunes de 7 y 11, para no llenar la pantalla.
+    private let opciones: [Posicion] = [.arquero, .cierre, .ala, .pivot, .defensor, .mediocampista, .delantero]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(elegidos.isEmpty ? "Te avisamos para cualquier puesto. Tocá los tuyos si querés solo esos." : "Solo te avisamos si falta uno de estos puestos.")
+                .font(.footnote)
+                .foregroundStyle(Tema.tenue)
+            let filas = stride(from: 0, to: opciones.count, by: 4).map { Array(opciones[$0..<min($0 + 4, opciones.count)]) }
+            ForEach(0..<filas.count, id: \.self) { i in
+                HStack(spacing: 6) {
+                    ForEach(filas[i]) { puesto in
+                        let marcado = elegidos.contains(puesto)
+                        Button {
+                            if marcado { elegidos.removeAll { $0 == puesto } } else { elegidos.append(puesto) }
+                            Cerca.puestos = elegidos
+                            cambio()
+                        } label: {
+                            Text(puesto.nombre)
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .foregroundStyle(marcado ? Tema.barra : Color.white)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 36)
+                                .background(marcado ? Tema.lima : Tema.fondo)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+}

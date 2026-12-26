@@ -160,6 +160,9 @@ async function atender(pedido, entorno) {
         if (aviso.tema) {
           if (aviso.marcarUrgente && !(await marcarUrgente(entorno.PROYECTO, acceso, aviso.marcarUrgente))) continue;
           if (await enviar(entorno.PROYECTO, acceso, { topic: aviso.tema }, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
+          for (const condition of condiciones(aviso.temasExtra ?? [])) {
+            if (await enviar(entorno.PROYECTO, acceso, { condition }, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
+          }
           continue;
         }
         for (const destino of aviso.para) {

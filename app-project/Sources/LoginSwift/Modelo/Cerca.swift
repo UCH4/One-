@@ -30,6 +30,12 @@ enum Cerca {
         set { UserDefaults.standard.set(newValue, forKey: "one_cerca_preguntado") }
     }
 
+    /// Para qué puestos está disponible. Vacío: cualquiera (le llegan todos los avisos de la zona).
+    static var puestos: [Posicion] {
+        get { (UserDefaults.standard.string(forKey: "one_cerca_puestos") ?? "").split(separator: ",").compactMap { Posicion(rawValue: String($0)) } }
+        set { UserDefaults.standard.set(newValue.map { $0.rawValue }.joined(separator: ","), forKey: "one_cerca_puestos") }
+    }
+
     /// Temas en los que quedó anotado este teléfono, para poder sacarlo después.
     static var anotados: [String] {
         get { (UserDefaults.standard.string(forKey: "one_cerca_temas") ?? "").split(separator: ",").map { String($0) } }
@@ -42,6 +48,13 @@ enum Cerca {
 
     /// Tema de una casilla: "cerca_1107_2432".
     static func tema(fila: Int, columna: Int) -> String { "cerca_\(fila)_\(columna)" }
+
+    /// Temas de la zona, para los puestos elegidos: "cerca_1107_2432_arquero". Sin puestos, los de siempre (cualquiera).
+    static func temas(_ punto: Coordenada, puestos: [Posicion]) -> [String] {
+        let base = temas(punto)
+        guard !puestos.isEmpty else { return base }
+        return base.flatMap { tema in puestos.map { "\(tema)_\($0.rawValue)" } }
+    }
 
     /// La casilla del punto y las 8 de alrededor.
     static func temas(_ punto: Coordenada) -> [String] {

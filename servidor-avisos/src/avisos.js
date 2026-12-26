@@ -273,6 +273,8 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const pago = Number.isInteger(p.pagoJugador) ? Math.min(1000000, Math.max(0, p.pagoJugador)) : 0;
       return {
         tema: temaCerca(p.latitud, p.longitud),
+        // Los que eligieron puestos se anotan en "cerca_F_C_puesto": les llega solo si falta uno de esos.
+        temasExtra: [...new Set(faltan.map((f) => f.clave))].map((clave) => `${temaCerca(p.latitud, p.longitud)}_${clave}`),
         marcarUrgente: evento.partidoId,
         titulo: pago > 0
           ? `Buscan refuerzo cerca: pagan $${pago}`

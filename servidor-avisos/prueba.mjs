@@ -273,6 +273,9 @@ await t('urgente va al tema de la zona de la cancha', async () => {
   assert.match(a.texto, /Fútbol 5 en La Canchita/);
   assert.equal(a.partidoId, 'u');
   assert.equal((await avisoUrgente('uuno', 'ana')).titulo, 'Falta 1 arquero cerca');
+  // Los que eligieron puestos: solo el tema del puesto que falta.
+  const uno = await avisoUrgente('uuno', 'ana');
+  assert.deepEqual(uno.temasExtra, [uno.tema + '_arquero']);
 });
 await t('urgente solo de quien organiza, abierto, cerca en el tiempo, con lugar y una vez', async () => {
   assert.equal(await avisoUrgente('u', 'beto'), null);

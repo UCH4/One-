@@ -1091,4 +1091,13 @@ import Foundation
         #expect(tabla.count == 2)
     }
 
+
+    @Test func avisosCercaPorPuesto() throws {
+        let punto = Coordenada(latitud: -34.6, longitud: -58.4)
+        #expect(Cerca.temas(punto, puestos: []).count == 9)
+        let temas = Cerca.temas(punto, puestos: [Posicion.arquero, Posicion.pivot])
+        #expect(temas.count == 18)
+        #expect(temas.contains("cerca_1107_2432_arquero"))
+    }
+
 }
