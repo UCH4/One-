@@ -1,42 +1,6 @@
 {
   "indexes": [
     {
-      "collectionGroup": "one_partidos",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "latitud",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "fecha",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "one_partidos",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "privado",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "grupoId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "latitud",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "fecha",
-          "order": "ASCENDING"
-        }
-      ]
-    },
-    {
       "collectionGroup": "one_faltas",
       "queryScope": "COLLECTION",
       "fields": [
@@ -46,6 +10,20 @@
         },
         {
           "fieldPath": "fecha",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "one_partidos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "fecha",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "latitud",
           "order": "ASCENDING"
         }
       ]
@@ -69,11 +47,69 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "grupoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "privado",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "fecha",
           "order": "ASCENDING"
         },
         {
           "fieldPath": "latitud",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "one_partidos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "latitud",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fecha",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "one_partidos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "privado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "grupoId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "latitud",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fecha",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "one_partidos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "visibles",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "fecha",
           "order": "ASCENDING"
         }
       ]
@@ -93,10 +129,6 @@
         {
           "fieldPath": "fecha",
           "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "latitud",
-          "order": "ASCENDING"
         }
       ]
     }
@@ -105,6 +137,7 @@
     {
       "collectionGroup": "mensajes",
       "fieldPath": "autorId",
+      "ttl": false,
       "indexes": [
         {
           "order": "ASCENDING",

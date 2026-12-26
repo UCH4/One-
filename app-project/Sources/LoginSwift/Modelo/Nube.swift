@@ -409,8 +409,27 @@ enum Cambio {
         return true
     }
 
+    /// Anota mi código de amigo en one_codigos (código -> mi cuenta). false si ya es de otro.
+    func reservarCodigo(_ codigo: String) async -> Bool {
+        let documento = base.collection("one_codigos").document(codigo)
+        do {
+            let actual = try await documento.getDocument()
+            if actual.exists { return (actual.data()?["uid"] as? String) == uid }
+            try await documento.setData(["uid": uid])
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// Busca a alguien por su código de amigo.
     func buscarCodigo(_ codigo: String) async throws -> Persona? {
+        // Primero en one_codigos (no se puede listar: hay que saber el código).
+        if let dueno = try? await base.collection("one_codigos").document(codigo).getDocument().data()?["uid"] as? String,
+           let datos = try await perfiles.document(dueno).getDocument().data(), let perfil = Fichas.perfil(dueno, datos) {
+            return Persona(id: perfil.id, nombre: perfil.nombre)
+        }
+        // Los que todavía no actualizaron la app lo tienen en el perfil.
         let encontrados = try await perfiles.whereField("codigo", isEqualTo: codigo).limit(to: 1).getDocuments()
         guard let documento = encontrados.documents.first, let perfil = Fichas.perfil(documento.documentID, documento.data()) else { return nil }
         return Persona(id: perfil.id, nombre: perfil.nombre)
@@ -1073,13 +1092,14 @@ enum Fichas {
             // Se guarda el punto redondeado, no el exacto.
             "latitud": perfil.punto.aproximada.latitud, "longitud": perfil.punto.aproximada.longitud,
             "radioKm": perfil.radioKm, "appMapas": perfil.appMapas.rawValue, "presentacion": perfil.presentacion,
-            "codigo": perfil.codigo, "tester": perfil.tester == true, "usuario": perfil.usuario
+            // El código de amigo ya no va acá (lo vería cualquiera): está en lo privado y en one_codigos.
+            "tester": perfil.tester == true, "usuario": perfil.usuario
         ]
     }
 
     /// Lo que solo ve su dueño.
     static func privado(_ perfil: Perfil) -> [String: Any] {
-        return ["amigos": perfil.amigos ?? [String: String](), "bloqueados": perfil.bloqueados ?? [String: String]()]
+        return ["amigos": perfil.amigos ?? [String: String](), "bloqueados": perfil.bloqueados ?? [String: String](), "codigo": perfil.codigo]
     }
 
     /// El perfil con sus amigos y bloqueados.
@@ -1091,6 +1111,8 @@ enum Fichas {
             for (id, nombre) in mapa { bloqueados[id] = texto(nombre) }
         }
         perfil.bloqueados = bloqueados.isEmpty ? nil : bloqueados
+        let codigo = texto(datos["codigo"])
+        if !codigo.isEmpty { perfil.codigo = codigo }
         return perfil
     }
 

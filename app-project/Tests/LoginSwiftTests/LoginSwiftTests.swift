@@ -332,7 +332,11 @@ import Foundation
         perfil.bloqueados = ["caro": "Caro"]
         perfil.codigo = "K7P2QX"
         #expect(Fichas.datos(perfil)["amigos"] == nil)
-        #expect(Fichas.perfil("yo", Fichas.datos(perfil))?.codigo == "K7P2QX")
+        // El código ya no va en el perfil público: va en lo privado.
+        #expect(Fichas.datos(perfil)["codigo"] == nil)
+        var sinCodigo = perfil
+        sinCodigo.codigo = ""
+        #expect(Fichas.conPrivado(Fichas.privado(perfil), sinCodigo).codigo == "K7P2QX")
         let leido = Fichas.conPrivado(Fichas.privado(perfil), perfil)
         #expect(leido.amigos == ["beto": "Beto"])
         // Los amigos viejos eran una lista de ids sin nombre.

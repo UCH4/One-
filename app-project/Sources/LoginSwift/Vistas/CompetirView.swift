@@ -300,14 +300,10 @@ struct TorneoView: View {
             Text(jugadores.map { $0.id == equipo.id ? "\($0.nombre) (capitán)" : $0.nombre }.joined(separator: ", "))
                 .font(.subheadline)
                 .foregroundStyle(Tema.tenue)
-            // Puedo sumarme si no tengo equipo propio y no estoy ya en este.
+            // A un equipo se entra solo si el capitán invita: anotate sin equipo y te ve en la lista.
             if mia?.equipo != equipo.id && mia?.equipo != mia?.id && jugadores.count < tienda.cupoEquipo(torneo) {
-                Button {
-                    tienda.sumarme(torneo.id, a: equipo.id)
-                } label: {
-                    Text("Sumarme a este equipo").fontWeight(.semibold).foregroundStyle(Tema.lima).frame(minHeight: 40)
-                }
-                .buttonStyle(.plain)
+                Text(mia == nil ? "Para entrar, anotate sin equipo: el capitán te invita." : "Para entrar, el capitán te tiene que invitar.")
+                    .font(.footnote).foregroundStyle(Tema.tenue)
             }
         }
         .padding(12)

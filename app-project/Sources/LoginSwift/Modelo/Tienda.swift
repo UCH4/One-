@@ -130,6 +130,14 @@ import Observation
             datos.perfil.codigo = Tienda.nuevoCodigo()
             nube.enviar(.perfil(datos.perfil))
         }
+        // El código se anota aparte para encontrarlo sin poder listar a todos. Si ya era de otro, se cambia.
+        Task { @MainActor in
+            for _ in 0..<5 {
+                if await nube.reservarCodigo(self.perfil.codigo) { return }
+                self.datos.perfil.codigo = Tienda.nuevoCodigo()
+                self.guardar(.perfil(self.datos.perfil))
+            }
+        }
         // Ni usuario único: se les propone uno a partir del nombre (después lo pueden cambiar).
         if perfil.usuario.isEmpty {
             Task { @MainActor in

@@ -20,8 +20,38 @@ import { esJpeg, revisarFoto, TAMANO_MAXIMO } from './fotos.js';
 
 export { valor, campos };
 
-export default {
-  async fetch(pedido, entorno) {
+// Cabeceras de seguridad para las páginas: no se pueden meter en un iframe ajeno,
+// el navegador no adivina tipos y solo se cargan cosas de este mismo sitio.
+const SEGURIDAD = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+const CSP = "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+
+function conSeguridad(respuesta) {
+  const r = new Response(respuesta.body, respuesta);
+  for (const [k, v] of Object.entries(SEGURIDAD)) r.headers.set(k, v);
+  if ((r.headers.get('Content-Type') ?? '').includes('text/html')) r.headers.set('Content-Security-Policy', CSP);
+  return r;
+}
+
+// Cuántas veces pasó algo en una ventana de tiempo (caché de Cloudflare). true si todavía se puede.
+async function dentroDelLimite(clave, maximo, segundos) {
+  const pedido = new Request(`https://avisos.one/limite/${clave}`);
+  const previa = await caches.default.match(pedido);
+  const veces = previa ? Number(await previa.text()) || 0 : 0;
+  if (veces >= maximo) return false;
+  await caches.default.put(pedido, new Response(String(veces + 1), { headers: { 'Cache-Control': `max-age=${segundos}` } }));
+  return true;
+}
+
+// Corta textos largos de error antes de anotarlos en el registro.
+const resumen = async (r) => (await r.text()).slice(0, 200);
+
+async function atender(pedido, entorno) {
     // Página que abre el enlace de invitación a amigos.
     const camino = new URL(pedido.url).pathname;
     if (pedido.method === 'GET' && camino.startsWith('/amigo/')) {
@@ -56,18 +86,24 @@ export default {
       const [, id, extra] = partes;
       if (extra === '/voy') {
         if (pedido.method !== 'POST') return Response.redirect(new URL(`/p/${id}`, pedido.url).toString(), 303);
+        // Solo desde la página del partido: otra web no puede anotar a sus visitantes.
+        const origen = pedido.headers.get('Origin');
+        const propios = [new URL(pedido.url).origin, 'https://uchalabs.pages.dev', 'https://uchalabs.com', 'https://www.uchalabs.com'];
+        if (origen && !propios.includes(origen)) return new Response('Sin permiso', { status: 403 });
         return anotarse(pedido, entorno, id);
       }
       if (pedido.method !== 'GET') return new Response('No existe', { status: 404 });
       if (extra === '.ics') return calendario(pedido, entorno, id);
       // La página se guarda un minuto: muchas visitas al mismo link no leen la base cada vez.
-      const guardada = await caches.default.match(pedido);
+      // La clave es solo el camino: agregarle ?algo no esquiva la caché.
+      const claveCache = new Request(new URL(`/p/${id}`, pedido.url).toString());
+      const guardada = await caches.default.match(claveCache);
       if (guardada) return guardada;
       try {
         const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
         const partido = await leerDocumento(entorno.PROYECTO, acceso, `one_partidos/${id}`);
         const respuesta = paginaPartido(id, partido, entorno.DESCARGA_ANDROID ?? '');
-        await caches.default.put(pedido, respuesta.clone());
+        await caches.default.put(claveCache, respuesta.clone());
         return respuesta;
       } catch (error) {
         console.error('Falló la página del partido', error);
@@ -84,6 +120,10 @@ export default {
       const uid = await verificarToken(pedido.headers.get('Authorization'), entorno.PROYECTO);
       if (!uid) return new Response('Sin permiso', { status: 401 });
       const evento = await pedido.json();
+      // Límites por cuenta: nadie puede usar la app para llenar de avisos a otros.
+      const tipo = String(evento?.tipo ?? '').slice(0, 20);
+      const porTipo = { partidoNuevo: [10, 3600], urgente: [5, 3600], desafio: [10, 3600] }[tipo] ?? [120, 3600];
+      if (!(await dentroDelLimite(`${uid}-${tipo}`, porTipo[0], porTipo[1]))) return new Response('Demasiados avisos', { status: 429 });
       const cuenta = JSON.parse(entorno.CUENTA_SERVICIO);
       const acceso = await tokenDeGoogle(cuenta);
       const leer = (camino) => leerDocumento(entorno.PROYECTO, acceso, camino);
@@ -125,6 +165,8 @@ export default {
         for (const destino of aviso.para) {
           if (personas >= 15) break;
           personas++;
+          // A una misma persona, como mucho 30 avisos por hora de la misma cuenta.
+          if (!(await dentroDelLimite(`${uid}-a-${destino}`, 30, 3600))) continue;
           const tokens = (await leer(`one_tokens/${destino}`))?.tokens ?? [];
           for (const token of tokens.slice(-2)) {
             if (await enviar(entorno.PROYECTO, acceso, { token }, aviso.titulo, aviso.texto, aviso.partidoId)) enviados++;
@@ -136,6 +178,11 @@ export default {
       console.error('Falló un aviso', error);
       return new Response('Error', { status: 500 });
     }
+}
+
+export default {
+  async fetch(pedido, entorno) {
+    return conSeguridad(await atender(pedido, entorno));
   },
 
   // Cada hora (ver wrangler.toml): arma la semana siguiente de los partidos fijos que ya se jugaron.
@@ -152,7 +199,8 @@ export default {
 // ---------- Página del partido: calendario y anotarse sin la app ----------
 
 async function calendario(pedido, entorno, id) {
-  const guardada = await caches.default.match(pedido);
+  const claveCache = new Request(new URL(`/p/${id}.ics`, pedido.url).toString());
+  const guardada = await caches.default.match(claveCache);
   if (guardada) return guardada;
   const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
   const partido = await leerDocumento(entorno.PROYECTO, acceso, `one_partidos/${id}`);
@@ -164,7 +212,7 @@ async function calendario(pedido, entorno, id) {
     'Content-Disposition': 'inline; filename="partido-one.ics"',
     'Cache-Control': 'public, max-age=300',
   } });
-  await caches.default.put(pedido, respuesta.clone());
+  await caches.default.put(claveCache, respuesta.clone());
   return respuesta;
 }
 
@@ -241,7 +289,7 @@ async function armarFijos(entorno) {
     });
     quedan -= 1;
     if (!r.ok) {
-      console.error('No se pudo armar el partido fijo', documento.id, r.status, await r.text());
+      console.error('No se pudo armar el partido fijo', documento.id, r.status, await resumen(r));
       continue;
     }
     if (plan.cortar) continue;
@@ -298,7 +346,7 @@ async function actualizarNotas(entorno) {
       headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ fields: camposNotas(promediar(todas)) }),
     });
-    if (!r.ok) console.error('No se pudieron guardar los promedios', uid, r.status, await r.text());
+    if (!r.ok) console.error('No se pudieron guardar los promedios', r.status, await resumen(r));
   }
   await fetch(`https://firestore.googleapis.com/v1/${raiz}/one_sistema/notas`, {
     method: 'PATCH',
@@ -315,7 +363,7 @@ async function consultar(proyecto, acceso, structuredQuery) {
     body: JSON.stringify({ structuredQuery }),
   });
   if (!r.ok) {
-    console.error('Falló una consulta', r.status, await r.text());
+    console.error('Falló una consulta', r.status, await resumen(r));
     return [];
   }
   return (await r.json()).filter((x) => x.document).map((x) => campos(x.document.fields));
@@ -336,7 +384,7 @@ async function partidosFijosTerminados(proyecto, acceso, ahora) {
     } }),
   });
   if (!r.ok) {
-    console.error('No se pudieron buscar los partidos fijos', r.status, await r.text());
+    console.error('No se pudieron buscar los partidos fijos', r.status, await resumen(r));
     return [];
   }
   return (await r.json()).filter((x) => x.document).map((x) => ({
@@ -393,7 +441,12 @@ async function verificarToken(cabecera, proyecto) {
   if (!(datos.exp > ahora) || !(datos.iat <= ahora + 60) || !datos.sub) return null;
   // Quien mira sin cuenta (anónimo) no puede mandar avisos.
   if (datos.firebase?.sign_in_provider === 'anonymous') return null;
-  const llave = (await llavesDeFirebase()).find((k) => k.kid === encabezado.kid);
+  let llave = (await llavesDeFirebase()).find((k) => k.kid === encabezado.kid);
+  // Google cambia las llaves cada tanto: si no está, se piden de nuevo una vez.
+  if (!llave) {
+    llavesHasta = 0;
+    llave = (await llavesDeFirebase()).find((k) => k.kid === encabezado.kid);
+  }
   if (!llave) return null;
   const publica = await crypto.subtle.importKey('jwk', llave, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const firmado = new TextEncoder().encode(`${partes[0]}.${partes[1]}`);
@@ -499,7 +552,7 @@ async function confirmar(proyecto, acceso, partidoId, actualizadoPartido, pedido
       },
     ] }),
   });
-  if (!r.ok) console.error('No se pudo hacer entrar al de la lista de espera', r.status, await r.text());
+  if (!r.ok) console.error('No se pudo hacer entrar al de la lista de espera', r.status, await resumen(r));
   return r.ok;
 }
 
@@ -517,7 +570,7 @@ async function marcarUrgente(proyecto, acceso, partidoId) {
       currentDocument: { updateTime: documento.actualizado },
     }] }),
   });
-  if (!r.ok) console.error('No se pudo anotar el aviso urgente', r.status, await r.text());
+  if (!r.ok) console.error('No se pudo anotar el aviso urgente', r.status, await resumen(r));
   return r.ok;
 }
 
@@ -578,6 +631,8 @@ async function cambiarFoto(pedido, entorno) {
     return respuestaJson({ ok: true });
   }
   // Una foto por minuto como mucho, para que nadie gaste la revisión gratis.
+  const ip = await huella(pedido.headers.get('CF-Connecting-IP') ?? '');
+  if (!(await dentroDelLimite(`foto-ip-${ip}`, 10, 3600))) return respuestaJson({ error: 'Subiste muchas fotos. Probá en un rato.' }, 429);
   const freno = new Request(`https://avisos.one/foto-subida/${uid}`);
   if (await caches.default.match(freno)) return respuestaJson({ error: 'Esperá un minuto antes de subir otra foto.' }, 429);
   const bytes = new Uint8Array(await pedido.arrayBuffer());
@@ -616,7 +671,7 @@ async function verFoto(pedido, entorno, uid) {
   const datos = r.ok ? (await r.json()).fields?.datos?.bytesValue : null;
   const respuesta = datos
     ? new Response(Uint8Array.from(atob(datos), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' } })
-    : new Response('Sin foto', { status: 404, headers: { 'Cache-Control': 'public, max-age=3600' } });
+    : new Response('Sin foto', { status: 404, headers: { 'Cache-Control': 'public, max-age=120' } });
   await caches.default.put(clave, respuesta.clone());
   return respuesta;
 }

@@ -7,7 +7,7 @@
 #   ./publicar.sh reel     textos/x.txt https://.../video.mp4
 # Las imágenes PNG se pasan a JPG, se suben al repo y se usa su link público.
 # Resultado: "ok ..." = publicado. "Accepted" = falló (mirá History en Make).
-set -e
+set -euo pipefail
 cd "$(dirname "$0")"
 
 tipo="$1"; texto="$2"; shift 2 || { sed -n 2,9p "$0"; exit 1; }
@@ -24,6 +24,9 @@ for f in "$@"; do
 done
 
 if [ ${#subir[@]} -gt 0 ]; then
+  # Solo desde la rama de trabajo: así no se suben a main cosas de otra rama.
+  rama=$(git rev-parse --abbrev-ref HEAD)
+  if [ "$rama" != "portada" ]; then echo "Estás en la rama $rama: pasate a portada para publicar." >&2; exit 1; fi
   git add "${subir[@]}"
   git diff --cached --quiet || git -c commit.gpgsign=false commit -qm "Imágenes para publicar"
   git push -q origin portada portada:main

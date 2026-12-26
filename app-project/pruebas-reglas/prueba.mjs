@@ -30,6 +30,12 @@ await t('no uso el usuario de otro', no(setDoc(doc(beto, 'one_perfiles/beto'), {
 await t('usuario con mayúsculas', no(setDoc(doc(beto, 'one_usuarios/Beto1'), { uid: 'beto' })));
 await t('no reservo a nombre de otro', no(setDoc(doc(beto, 'one_usuarios/beto99'), { uid: 'ana' })));
 await t('no libero el usuario de otro', no(deleteDoc(doc(beto, 'one_usuarios/ana123'))));
+await t('ubicación exacta no', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, latitud: -34.583912 })));
+await t('reservo mi código', si(setDoc(doc(ana, 'one_codigos/K7P2QX'), { uid: 'ana' })));
+await t('buscar un código', si(getDoc(doc(beto, 'one_codigos/K7P2QX'))));
+await t('no se listan los códigos', no(getDocs(collection(beto, 'one_codigos'))));
+await t('no piso el código de otro', no(setDoc(doc(beto, 'one_codigos/K7P2QX'), { uid: 'beto' })));
+await t('código en lo privado', si(setDoc(doc(ana, 'one_privados/ana'), { amigos: {}, bloqueados: {}, codigo: 'K7P2QX' })));
 await t('perfil ajeno', no(setDoc(doc(ana, 'one_perfiles/beto'), perfil)));
 await t('amigos ya no van en el perfil', no(setDoc(doc(ana, 'one_perfiles/ana'), { ...perfil, amigos: ['beto'] })));
 
@@ -46,7 +52,7 @@ await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { ami
 
 // --- Chat privado entre amigos. ana < beto, así que el id es ana_beto.
 {
-  const msj = (autor) => ({ autorId: autor, autorNombre: autor[0].toUpperCase() + autor.slice(1), texto: 'hola', fecha: 1 });
+  const msj = (autor) => ({ autorId: autor, autorNombre: autor[0].toUpperCase() + autor.slice(1), texto: 'hola', fecha: Math.floor(Date.now() / 1000) });
   await env.withSecurityRulesDisabled(async (c) => {
     for (const quien of ['ana', 'beto', 'caro', 'dani', 'eva']) await setDoc(doc(c.firestore(), `one_perfiles/${quien}`), { ...perfil, nombre: quien[0].toUpperCase() + quien.slice(1) });
     await setDoc(doc(c.firestore(), 'one_privados/ana'), { amigos: { beto: 'Beto' } });
@@ -65,6 +71,7 @@ await t('privado con campo extra', no(setDoc(doc(ana, 'one_privados/ana'), { ami
     await setDoc(doc(c.firestore(), 'one_privados/caro'), { amigos: {}, bloqueados: {} });
   });
   await t('chat amigo: firmar con otro nombre', no(setDoc(doc(ana, 'one_charlas/ana_beto/mensajes/m9'), { ...msj('ana'), autorNombre: 'Soporte One' })));
+  await t('chat amigo: fecha futura no', no(setDoc(doc(ana, 'one_charlas/ana_beto/mensajes/m8'), { ...msj('ana'), fecha: Math.floor(Date.now() / 1000) + 86400 })));
   await t('chat amigo: id desordenado', no(setDoc(doc(beto, 'one_charlas/beto_ana/mensajes/m3'), msj('beto'))));
   await t('chat amigo: firmar por otro', no(setDoc(doc(beto, 'one_charlas/ana_beto/mensajes/m4'), msj('ana'))));
   await env.withSecurityRulesDisabled(async (c) => {
@@ -124,7 +131,7 @@ await setDoc(doc(beto, 'one_perfiles/beto'), { ...perfil, nombre: 'Beto' });
 const partido = { formato: 5, direccion: 'Cancha', zona: 'Palermo', latitud: -34.58, longitud: -58.43, fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', cupos: { ala: 1 }, aceptados: {}, cancelado: false };
 // --- Partido privado: solo los amigos de quien organiza piden lugar.
 {
-  const pedidoPP = (quien) => ({ partidoId: 'pp', organizadorId: 'ana', jugadorId: quien, jugadorNombre: 'X', posicion: 'ala', estado: 'pendiente' });
+  const pedidoPP = (quien) => ({ partidoId: 'pp', organizadorId: 'ana', jugadorId: quien, jugadorNombre: quien[0].toUpperCase() + quien.slice(1), posicion: 'ala', estado: 'pendiente' });
   await t('crear partido privado jugando de arquero', si(setDoc(doc(ana, 'one_partidos/pp'), { ...partido, privado: true, puestoOrganizador: 'arquero' })));
   await t('privado: amigo pide lugar', si(setDoc(doc(beto, 'one_solicitudes/pp_beto'), pedidoPP('beto'))));
   await t('privado: no amigo no pide', no(setDoc(doc(caro, 'one_solicitudes/pp_caro'), pedidoPP('caro'))));
@@ -213,11 +220,11 @@ await setDoc(doc(ana, 'one_privados/ana'), { amigos: ['beto'], bloqueados: {} })
 await t('desbloqueada pide lugar', si(setDoc(doc(caro, 'one_solicitudes/p_caro'), { partidoId: 'p', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: 'ala', estado: 'pendiente' })));
 
 // Equipo: se crea junto con el capitán anotado.
-const eq = (yo, nombre) => { const l = writeBatch(yo.db); l.set(doc(yo.db, `one_torneos/t/equipos/${yo.id}`), { nombre }); l.set(doc(yo.db, `one_torneos/t/inscriptos/${yo.id}`), { nombre: yo.id, equipo: yo.id }); return l.commit(); };
+const eq = (yo, nombre) => { const l = writeBatch(yo.db); l.set(doc(yo.db, `one_torneos/t/equipos/${yo.id}`), { nombre }); l.set(doc(yo.db, `one_torneos/t/inscriptos/${yo.id}`), { nombre: yo.id[0].toUpperCase() + yo.id.slice(1), equipo: yo.id }); return l.commit(); };
 await t('anotar equipo', si(eq({ db: beto, id: 'beto' }, 'Los Pibes')));
 await t('equipo con id ajeno', no(setDoc(doc(caro, 'one_torneos/t/equipos/zoe'), { nombre: 'X' })));
 await t('equipo sin capitán', no(setDoc(doc(caro, 'one_torneos/t/equipos/caro'), { nombre: 'X' })));
-await t('sumarse a equipo', si(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: 'beto' })));
+await t('no entra a un equipo sin invitación', no(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: 'beto' })));
 await t('anotar a otro', no(setDoc(doc(caro, 'one_torneos/t/inscriptos/zoe'), { nombre: 'Zoe', equipo: '' })));
 await t('equipo inexistente', no(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: 'nada' })));
 await t('pasar a suelto', si(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: '' })));
@@ -228,6 +235,7 @@ await t('invita sin equipo', no(setDoc(doc(ana, 'one_torneos/t/invitaciones/ana_
 await t('invita a quien no está', no(setDoc(doc(beto, 'one_torneos/t/invitaciones/beto_zoe'), { ...inv, jugador: 'zoe' })));
 await t('invitada la lee', si(getDocs(query(collection(caro, 'one_torneos/t/invitaciones'), where('jugador', '==', 'caro')))));
 await t('otro no la lee', no(getDoc(doc(ana, 'one_torneos/t/invitaciones/beto_caro'))));
+await t('con invitación entra al equipo', si(setDoc(doc(caro, 'one_torneos/t/inscriptos/caro'), { nombre: 'Caro', equipo: 'beto' })));
 await t('invitada la borra', si(deleteDoc(doc(caro, 'one_torneos/t/invitaciones/beto_caro'))));
 // Chat del torneo: organizador y anotados.
 const msj = (autorId) => ({ autorId, autorNombre: autorId[0].toUpperCase() + autorId.slice(1), texto: 'Hola', fecha: ahora });
@@ -272,6 +280,8 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('no confirmo por otro', no(updateDoc(doc(beto, 'one_partidos/futuro'), { 'confirmados.caro': true })));
   await t('sin estar aceptado no confirmo', no(updateDoc(doc(caro, 'one_partidos/futuro'), { 'confirmados.caro': true })));
   await t('organizador marca quién pagó', si(updateDoc(doc(ana, 'one_partidos/futuro'), { pagaron: { beto: true } })));
+  await t('pagos solo sí o no', no(updateDoc(doc(ana, 'one_partidos/futuro'), { pagaron: { beto: 'x'.repeat(1000) } })));
+  await t('equipos solo 0 o 1', no(updateDoc(doc(ana, 'one_partidos/futuro'), { equipos: { beto: 7 } })));
   await t('organizador arma equipos', si(updateDoc(doc(ana, 'one_partidos/futuro'), { equipos: { ana: 0, beto: 1 } })));
   await t('jugador no marca pagos', no(updateDoc(doc(beto, 'one_partidos/futuro'), { pagaron: { beto: true, caro: true } })));
 
@@ -284,7 +294,7 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('invitado lee la invitación', si(getDoc(doc(beto, 'one_grupos/g1'))));
   await t('mis invitaciones', si(getDocs(query(collection(beto, 'one_grupos'), where('invitadosIds', 'array-contains', 'beto')))));
   await t('grupo con ids que no coinciden', no(setDoc(doc(ana, 'one_grupos/g2'), { ...grupo, ids: ['ana', 'beto'] })));
-  await t('invitado no escribe antes de entrar', no(setDoc(doc(beto, 'one_grupos/g1/mensajes/m0'), { autorId: 'beto', autorNombre: 'Beto', texto: 'hola', fecha: 1 })));
+  await t('invitado no escribe antes de entrar', no(setDoc(doc(beto, 'one_grupos/g1/mensajes/m0'), { autorId: 'beto', autorNombre: 'Beto', texto: 'hola', fecha: Math.floor(Date.now() / 1000) })));
   await t('el dueño no mete a nadie', no(updateDoc(doc(ana, 'one_grupos/g1'), { 'miembros.beto': 'Beto', ids: ['ana', 'beto'] })));
   await t('el dueño no le cambia el nombre a otro', no(updateDoc(doc(ana, 'one_grupos/g1'), { 'miembros.ana': 'Ana', 'invitados.beto': 'Tonto' }).then(() => updateDoc(doc(ana, 'one_grupos/g1'), { 'miembros.beto': 'X', ids: ['ana', 'beto'] }))));
   await t('entro con otro nombre', no(updateDoc(doc(beto, 'one_grupos/g1'), { 'miembros.beto': 'Soporte', ids: ['ana', 'beto'], 'invitados.beto': deleteField(), invitadosIds: ['caro'] })));
@@ -296,8 +306,8 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('integrante lee el grupo', si(getDoc(doc(beto, 'one_grupos/g1'))));
   await t('ajeno no lee el grupo', no(getDoc(doc(caro, 'one_grupos/g1'))));
   await t('mis grupos', si(getDocs(query(collection(beto, 'one_grupos'), where('ids', 'array-contains', 'beto')))));
-  await t('chat del grupo', si(setDoc(doc(beto, 'one_grupos/g1/mensajes/m1'), { autorId: 'beto', autorNombre: 'Beto', texto: 'hola', fecha: 1 })));
-  await t('ajeno no escribe en el grupo', no(setDoc(doc(caro, 'one_grupos/g1/mensajes/m2'), { autorId: 'caro', autorNombre: 'Caro', texto: 'hola', fecha: 1 })));
+  await t('chat del grupo', si(setDoc(doc(beto, 'one_grupos/g1/mensajes/m1'), { autorId: 'beto', autorNombre: 'Beto', texto: 'hola', fecha: Math.floor(Date.now() / 1000) })));
+  await t('ajeno no escribe en el grupo', no(setDoc(doc(caro, 'one_grupos/g1/mensajes/m2'), { autorId: 'caro', autorNombre: 'Caro', texto: 'hola', fecha: Math.floor(Date.now() / 1000) })));
   await t('partido del grupo', si(setDoc(doc(ana, 'one_partidos/pg'), { ...partido, grupoId: 'g1' })));
   await t('integrante pide lugar', si(setDoc(doc(beto, 'one_solicitudes/pg_beto'), { partidoId: 'pg', organizadorId: 'ana', jugadorId: 'beto', jugadorNombre: 'Beto', posicion: 'ala', estado: 'pendiente' })));
   await t('ajeno no pide lugar', no(setDoc(doc(caro, 'one_solicitudes/pg_caro'), { partidoId: 'pg', organizadorId: 'ana', jugadorId: 'caro', jugadorNombre: 'Caro', posicion: 'ala', estado: 'pendiente' })));
@@ -343,7 +353,7 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   const sumarme = (quien, puesto, partidoId = 'guardado') => {
     const f = db(quien);
     const lote = writeBatch(f);
-    lote.set(doc(f, `one_solicitudes/${partidoId}_${quien}`), { partidoId, organizadorId: 'ana', jugadorId: quien, jugadorNombre: quien, posicion: puesto, estado: 'aceptada' });
+    lote.set(doc(f, `one_solicitudes/${partidoId}_${quien}`), { partidoId, organizadorId: 'ana', jugadorId: quien, jugadorNombre: quien[0].toUpperCase() + quien.slice(1), posicion: puesto, estado: 'aceptada' });
     lote.update(doc(f, `one_partidos/${partidoId}`), { [`aceptados.${quien}`]: puesto });
     return lote.commit();
   };

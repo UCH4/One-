@@ -21,8 +21,22 @@
 - Seguridad (revisión completa 26/12): reglas de grupos por invitación, chat de amigos solo con amistad de los dos lados,
   nombre de autor igual al del perfil en todos los chats, `one_usuarios/{usuario}` para el usuario único.
   Servidor: avisos de partido nuevo solo a amigos de los dos lados; el pago del aviso "urgente" sale solo del partido.
-  Pruebas: reglas 293/293, servidor 68/68, app 67. **Falta publicar reglas y servidor** (las reglas, recién cuando
-  la mayoría tenga la 33: las versiones viejas arman grupos con todos adentro).
+- Seguridad, segunda tanda:
+  - Partidos privados y de grupo: campo `visibles` (amigos de quien organiza o los del grupo, más reservados e invitados);
+    las reglas solo dejan leerlos a quien organiza, a los que juegan y a los de `visibles`. La app pide los abiertos
+    y "los que me dejan ver" por separado, y completa sola `visibles` en los partidos de antes (sin mandar avisos).
+  - Torneos: a un equipo se entra con invitación del capitán (ya no hay "Sumarme a este equipo").
+  - Nombres de organizador, de quien pide lugar, de inscriptos y de solicitudes de amistad: iguales al del perfil.
+  - Mensajes: fecha no futura ni de hace más de 2 días. `goles`, `pagaron` y `equipos` con tipos fijos.
+  - Código de amigo fuera del perfil público: va en lo privado y en `one_codigos/{código}` (se lee de a uno, no se lista).
+  - Ubicación del perfil: la regla exige 2 decimales (unos 1 km).
+  - Servidor: cabeceras de seguridad en todas las páginas, límites de avisos por cuenta y por destinatario,
+    caché de /p/ sin el ?, chequeo de origen en "anotarme", límite de fotos por conexión, "Sin foto" se guarda
+    2 minutos (antes 1 hora), recarga de llaves de Google, registros más cortos.
+  - `publicar.sh` solo desde la rama portada; dependencias de las pruebas de reglas al día (0 vulnerabilidades).
+  - `firestore.indexes.json` con los índices de producción más los nuevos.
+  Pruebas: reglas 313/313, servidor 68/68, app 67. **Reglas: publicar recién cuando la mayoría tenga la 33**
+  (las versiones viejas piden todos los partidos de la zona juntos y arman grupos con todos adentro).
 
 ## Versión 32 (26/12/2026, en revisión en Play)
 **Para quien juega**

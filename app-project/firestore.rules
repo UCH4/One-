@@ -25,8 +25,23 @@ service cloud.firestore {
     // ==========================================================
     // ONE: perfiles. Todos los que tienen cuenta los ven; cada uno edita el suyo.
     // ==========================================================
+    // Mi nombre, tal como está en mi perfil: nadie firma con el nombre de otro.
+    function miNombre() {
+      return get(/databases/$(database)/documents/one_perfiles/$(request.auth.uid)).data.nombre;
+    }
+
+    // Fecha de un mensaje: no puede ser futura (quedaría siempre último) ni de hace más de dos días.
+    function fechaReciente(f) {
+      return f is number && f <= request.time.toMillis() / 1000 + 120 && f >= request.time.toMillis() / 1000 - 172800;
+    }
+
     function textoEntre(valor, minimo, maximo) {
       return valor is string && valor.size() >= minimo && valor.size() <= maximo;
+    }
+
+    // Ubicación de un perfil: con dos decimales como mucho (unos 1 km), nunca la exacta.
+    function aproximado(x) {
+      return x is number && math.abs(x * 100 - math.round(x * 100)) < 0.001;
     }
 
     function puntoValido(datos) {
@@ -79,10 +94,23 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && resource.data.uid == currentUID();
     }
 
+    // ==========================================================
+    // ONE: códigos de amigo (código -> cuenta). Se leen de a uno (hay que saber el código), no se listan.
+    // ==========================================================
+    match /one_codigos/{codigo} {
+      allow get: if isAuthenticated();
+      allow create: if isAuthenticated()
+        && codigo.matches('^[A-Z0-9]{4,8}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == currentUID();
+      allow delete: if isAuthenticated() && resource.data.uid == currentUID();
+    }
+
     match /one_perfiles/{uid} {
       allow read: if isAuthenticated();
       allow create, update: if isAuthenticated() && uid == currentUID()
         && request.resource.data.keys().hasOnly(['nombre', 'posicion', 'puestos', 'zona', 'latitud', 'longitud', 'radioKm', 'appMapas', 'presentacion', 'codigo', 'tester', 'usuario'])
+        && aproximado(request.resource.data.get('latitud', 0)) && aproximado(request.resource.data.get('longitud', 0))
         // Usuario único: tiene que estar reservado a mi nombre en one_usuarios.
         && (request.resource.data.get('usuario', '') == ''
           || get(/databases/$(database)/documents/one_usuarios/$(request.resource.data.usuario)).data.uid == currentUID())
@@ -113,7 +141,8 @@ service cloud.firestore {
     match /one_privados/{uid} {
       allow read, delete: if isAuthenticated() && uid == currentUID();
       allow create, update: if isAuthenticated() && uid == currentUID()
-        && request.resource.data.keys().hasOnly(['amigos', 'bloqueados'])
+        && request.resource.data.keys().hasOnly(['amigos', 'bloqueados', 'codigo'])
+        && textoEntre(request.resource.data.get('codigo', ''), 0, 8)
         // Antes, lista de ids; ahora, id -> nombre.
         && (request.resource.data.get('amigos', {}) is list || request.resource.data.get('amigos', {}) is map)
         && request.resource.data.get('amigos', {}).size() <= 300
@@ -150,7 +179,7 @@ service cloud.firestore {
         && textoEntre(request.resource.data.autorNombre, 1, 40)
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
         && textoEntre(request.resource.data.texto, 1, 500)
-        && request.resource.data.fecha is number;
+        && fechaReciente(request.resource.data.fecha);
       allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
     }
 
@@ -234,7 +263,7 @@ service cloud.firestore {
           && textoEntre(request.resource.data.autorNombre, 1, 40)
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
-          && request.resource.data.fecha is number;
+          && fechaReciente(request.resource.data.fecha);
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
     }
@@ -257,6 +286,7 @@ service cloud.firestore {
           && d.golesA is int && d.golesA >= 0 && d.golesA <= 99
           && d.golesB is int && d.golesB >= 0 && d.golesB <= 99
           && d.goles is map && d.goles.size() <= 30
+          && d.goles.values().hasOnly([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20])
           && textoEntre(d.comentario, 0, 300)
           && d.version == versionAnterior + 1;
       }
@@ -360,7 +390,7 @@ service cloud.firestore {
         && request.resource.data.para is string
         && request.resource.data.para != currentUID()
         && avisoId == currentUID() + '_' + request.resource.data.para
-        && textoEntre(request.resource.data.nombre, 1, 40);
+        && textoEntre(request.resource.data.nombre, 1, 40) && request.resource.data.nombre == miNombre();
     }
 
     // ==========================================================
@@ -395,7 +425,7 @@ service cloud.firestore {
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
         && request.resource.data.tipo in ['idea', 'error', 'queja']
         && textoEntre(request.resource.data.texto, 1, 500)
-        && request.resource.data.fecha is number
+        && fechaReciente(request.resource.data.fecha)
         && request.resource.data.votos == [];
       allow update: if isAuthenticated() && cambioMiVoto();
       allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
@@ -441,7 +471,7 @@ service cloud.firestore {
         && request.resource.data.motivo in ['insultos', 'contenido', 'engano', 'noVino', 'otro']
         && textoEntre(request.resource.data.detalle, 0, 300)
         && textoEntre(request.resource.data.contexto, 0, 128)
-        && request.resource.data.fecha is number;
+        && fechaReciente(request.resource.data.fecha);
     }
 
     // ==========================================================
@@ -456,7 +486,7 @@ service cloud.firestore {
         && request.resource.data.version is int && request.resource.data.version >= 0 && request.resource.data.version <= 100000
         && request.resource.data.plataforma in ['ios', 'android']
         && textoEntre(request.resource.data.sistema, 0, 60)
-        && request.resource.data.fecha is number;
+        && fechaReciente(request.resource.data.fecha);
     }
 
     // ==========================================================
@@ -550,7 +580,9 @@ service cloud.firestore {
         let d = request.resource.data;
         return cambios().hasOnly(['pagaron', 'equipos'])
           && d.get('pagaron', {}) is map && d.get('pagaron', {}).size() <= 40
-          && d.get('equipos', {}) is map && d.get('equipos', {}).size() <= 40;
+          && d.get('pagaron', {}).values().hasOnly([true, false])
+          && d.get('equipos', {}) is map && d.get('equipos', {}).size() <= 40
+          && d.get('equipos', {}).values().hasOnly([0, 1]);
       }
 
       // Precio por jugador en pesos y una nota corta.
@@ -617,7 +649,7 @@ service cloud.firestore {
                                                  'nivel', 'tipo', 'alias', 'gratis', 'pagoJugador', 'esperaAutomatica', 'fijo', 'cadaDias', 'vecesFijo', 'visibles'])
         && extrasValidos(request.resource.data)
         && request.resource.data.organizadorId == currentUID()
-        && textoEntre(request.resource.data.organizadorNombre, 1, 40)
+        && textoEntre(request.resource.data.organizadorNombre, 1, 40) && request.resource.data.organizadorNombre == miNombre()
         && textoEntre(request.resource.data.direccion, 1, 100)
         && textoEntre(request.resource.data.zona, 0, 60)
         && request.resource.data.formato in [5, 7, 11]
@@ -655,7 +687,7 @@ service cloud.firestore {
           && textoEntre(request.resource.data.autorNombre, 1, 40)
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
-          && request.resource.data.fecha is number;
+          && fechaReciente(request.resource.data.fecha);
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
     }
@@ -724,7 +756,7 @@ service cloud.firestore {
             || get(ruta(request.resource.data.partidoId)).data.get('pagoJugador', 0) > 0)
         && solicitudId == request.resource.data.partidoId + '_' + currentUID()
         && request.resource.data.jugadorId == currentUID()
-        && textoEntre(request.resource.data.jugadorNombre, 1, 40)
+        && textoEntre(request.resource.data.jugadorNombre, 1, 40) && request.resource.data.jugadorNombre == miNombre()
         && ((request.resource.data.estado == 'pendiente' && pedidoValido(request.resource.data))
             || (request.resource.data.estado == 'aceptada' && meSumoValido(request.resource.data)));
       // Solo quien organiza responde, una vez. Al aceptar, también tiene que anotarlo en el partido.
@@ -838,7 +870,7 @@ service cloud.firestore {
           && textoEntre(request.resource.data.autorNombre, 1, 40)
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.texto, 1, 500)
-          && request.resource.data.fecha is number;
+          && fechaReciente(request.resource.data.fecha);
         allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
       }
 
@@ -850,16 +882,26 @@ service cloud.firestore {
             && d.equipo is string && d.equipo.size() <= 128
             && (d.equipo == '' || existsAfter(equipoAfter(d.equipo)));
         }
+        // A un equipo se entra siendo su capitán o con una invitación del capitán.
+        // Quien organiza puede ubicar a cualquiera; seguir en el mismo equipo siempre vale.
+        function puedoEntrar(d) {
+          return d.equipo == '' || d.equipo == currentUID()
+            || exists(/databases/$(database)/documents/one_torneos/$(torneoId)/invitaciones/$(d.equipo + '_' + currentUID()))
+            || (resource != null && resource.data.equipo == d.equipo);
+        }
         allow read: if isAuthenticated();
         allow create: if isAuthenticated() && jugador == currentUID()
           && torneo().estado == 'inscripcion'
           && !meBloqueo(torneo().organizadorId)
-          && inscriptoValido(request.resource.data);
+          && inscriptoValido(request.resource.data)
+          && request.resource.data.nombre == miNombre()
+          && (request.resource.data.equipo == '' || request.resource.data.equipo == currentUID()
+              || exists(/databases/$(database)/documents/one_torneos/$(torneoId)/invitaciones/$(request.resource.data.equipo + '_' + currentUID())));
         // Cada uno cambia de equipo; quien organiza ubica a los que no tienen.
         allow update: if isAuthenticated()
           && torneo().estado == 'inscripcion'
           && inscriptoValido(request.resource.data)
-          && (jugador == currentUID()
+          && ((jugador == currentUID() && puedoEntrar(request.resource.data))
               || (torneo().organizadorId == currentUID()
                   && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['equipo'])));
         // Uno mismo sale cuando quiere (también al borrar la cuenta); quien organiza, durante la inscripción.
