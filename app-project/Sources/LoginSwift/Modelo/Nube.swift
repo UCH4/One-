@@ -91,6 +91,8 @@ enum Cambio {
     case mensajeAmigo(String, Mensaje)
     // "¿Venís?": confirmo que voy al partido (id).
     case confirmo(String)
+    // Check-in: llegué a la cancha (id del partido).
+    case llegue(String)
     // Quien organiza marca quién pagó y arma los equipos parejos (id del partido y el mapa completo).
     case pagos(String, [String: Bool])
     case equipos(String, [String: Int])
@@ -1014,6 +1016,8 @@ enum Cambio {
             try await mensajesAmigo(amigoId).document(mensaje.id).setData(Fichas.datos(mensaje))
         case .confirmo(let partidoId):
             try await partidos.document(partidoId).updateData(["confirmados.\(uid)": true])
+        case .llegue(let partidoId):
+            try await partidos.document(partidoId).updateData(["llegaron.\(uid)": true])
         case .pagos(let partidoId, let mapa):
             try await partidos.document(partidoId).updateData(["pagaron": mapa])
         case .equipos(let partidoId, let mapa):
@@ -1311,6 +1315,7 @@ enum Fichas {
             pagoJugador: Int(numero(datos["pagoJugador"]) ?? 0.0),
             cadaDias: Int(numero(datos["cadaDias"]) ?? 7.0), vecesFijo: Int(numero(datos["vecesFijo"]) ?? 0.0)
         )
+        partido.llegaron = marcas(datos["llegaron"])
         let crudos: [Any] = datos["visibles"] as? [Any] ?? []
         partido.visibles = crudos.compactMap { $0 as? String }
         return partido

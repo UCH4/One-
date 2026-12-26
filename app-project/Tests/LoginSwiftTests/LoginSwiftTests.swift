@@ -1031,4 +1031,30 @@ import Foundation
         // Con 3 equipos va directo a la final.
         #expect(Fixture.faseFinal(Array(tabla.prefix(3))).first?.ronda == Fixture.rondaFinal)
     }
+
+    @Test @MainActor func checkInEnLaCancha() throws {
+        var datos = DatosDePrueba.crear()
+        var partido = try #require(datos.partidos.first)
+        partido.aceptados[datos.perfil.id] = "ala"
+        partido.organizadorId = "otro"
+        partido.fecha = Date().addingTimeInterval(20 * 60)
+        partido.cancelado = false
+        partido.llegaron = [:]
+        datos.partidos[0] = partido
+        let tienda = Tienda(almacen: AlmacenEnMemoria(datos: datos))
+        partido = try #require(tienda.datos.partidos.first(where: { $0.id == partido.id }))
+        #expect(tienda.puedeLlegar(partido))
+        // A 2 km no deja.
+        let lejos = Coordenada(latitud: partido.lugar.latitud + 0.018, longitud: partido.lugar.longitud)
+        #expect(tienda.llegue(partido.id, desde: lejos) != nil)
+        #expect(tienda.partido(partido.id)?.llegaron[tienda.perfil.id] != true)
+        // En la cancha, sí.
+        #expect(tienda.llegue(partido.id, desde: partido.lugar) == nil)
+        #expect(tienda.partido(partido.id)?.llegaron[tienda.perfil.id] == true)
+        // Un día antes no aparece.
+        partido.fecha = Date().addingTimeInterval(86400)
+        partido.llegaron = [:]
+        #expect(!tienda.puedeLlegar(partido))
+    }
+
 }

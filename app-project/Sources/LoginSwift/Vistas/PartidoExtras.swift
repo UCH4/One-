@@ -31,6 +31,13 @@ struct ConfirmarView: View {
                     BotonSecundario(texto: "No puedo", color: Tema.aviso, fondo: Tema.fondo) { noPuedo() }
                 }
             }
+        } else if tienda.puedeLlegar(partido) {
+            CheckInView(partido: partido)
+        } else if partido.llegaron[tienda.perfil.id] == true && partido.fecha > Date().addingTimeInterval(-7200) {
+            HStack(spacing: 8) {
+                Image(systemName: "location.fill").foregroundStyle(Tema.lima)
+                Text("Hiciste check-in en la cancha").font(.subheadline).fontWeight(.semibold)
+            }
         } else if tienda.juego(partido) && partido.confirmados[tienda.perfil.id] == true && partido.fecha > Date() {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Tema.lima)
@@ -708,6 +715,37 @@ struct CampoPago: View {
                 Text("Los que juegan ven cuánto pagar y copian tu alias con un toque.").font(.footnote).foregroundStyle(Tema.tenue)
             } else if modo == 2 {
                 Text("Nadie paga nada: el partido aparece como Gratis.").font(.footnote).foregroundStyle(Tema.tenue)
+            }
+        }
+    }
+}
+
+/// "Llegué a la cancha": check-in con la ubicación, cerca de la hora del partido.
+struct CheckInView: View {
+    let partido: Partido
+    @Environment(Tienda.self) var tienda
+    @State private var buscando: Bool = false
+    @State private var problema: String = ""
+
+    var body: some View {
+        Caja {
+            Text("¿Ya llegaste?").font(.headline).foregroundStyle(Tema.lima)
+            Text("Hacé check-in en la cancha: los demás ven que estás y suma a tu reputación.").font(.footnote).foregroundStyle(Tema.tenue)
+            if !problema.isEmpty {
+                Text(problema).font(.footnote).foregroundStyle(Tema.aviso)
+            }
+            BotonPrincipal(texto: buscando ? "Buscando tu ubicación..." : "Llegué a la cancha", activo: !buscando) {
+                buscando = true
+                problema = ""
+                Task {
+                    do {
+                        let lugar = try await Ubicador.actual()
+                        problema = tienda.llegue(partido.id, desde: lugar.punto) ?? ""
+                    } catch {
+                        problema = "Necesitamos tu ubicación para el check-in. Activala y probá de nuevo."
+                    }
+                    buscando = false
+                }
             }
         }
     }

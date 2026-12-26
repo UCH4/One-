@@ -256,6 +256,8 @@ struct Partido: Identifiable, Codable, Hashable {
     var grupoId: String = ""
     /// Quiénes confirmaron que van ("¿Venís?").
     var confirmados: [String: Bool] = [:]
+    /// Quiénes hicieron check-in en la cancha ("Llegué").
+    var llegaron: [String: Bool] = [:]
     /// Quiénes ya pagaron: lo marca quien organiza.
     var pagaron: [String: Bool] = [:]
     /// Equipos parejos armados por quien organiza: id -> 0 o 1.

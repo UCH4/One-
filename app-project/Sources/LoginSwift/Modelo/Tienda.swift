@@ -1822,6 +1822,26 @@ import Observation
         agendarRecordatorios(forzar: true)
     }
 
+    /// Check-in: desde 45 minutos antes hasta una hora después de que empieza, si juego u organizo.
+    func puedeLlegar(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        let minutos = partido.fecha.timeIntervalSince(ahora) / 60.0
+        return (juego(partido) || partido.organizadorId == perfil.id) && !partido.cancelado
+            && partido.llegaron[perfil.id] != true && minutos <= 45.0 && minutos >= -60.0
+    }
+
+    /// A cuántos metros de la cancha se acepta el check-in.
+    static let metrosCheckIn = 500.0
+
+    /// "Llegué": revisa que esté cerca de la cancha y lo anota. Devuelve un mensaje si no se pudo.
+    func llegue(_ partidoId: String, desde punto: Coordenada) -> String? {
+        guard puedeCambiar(), let indice = datos.partidos.firstIndex(where: { $0.id == partidoId }), puedeLlegar(datos.partidos[indice]) else { return "Ahora no se puede hacer check-in en este partido." }
+        let metros = datos.partidos[indice].lugar.distancia(a: punto) * 1000.0
+        guard metros <= Tienda.metrosCheckIn else { return "Estás a \(Int(metros / 100.0) * 100) m de la cancha. Hacé check-in cuando llegues." }
+        datos.partidos[indice].llegaron[perfil.id] = true
+        guardar(.llegue(partidoId))
+        return nil
+    }
+
     /// Suplente: pidió un puesto que ya está lleno.
     func esSuplente(_ solicitud: Solicitud) -> Bool {
         guard solicitud.estado == .pendiente, let partido = partido(solicitud.partidoId) else { return false }

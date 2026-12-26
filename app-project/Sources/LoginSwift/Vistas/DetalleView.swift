@@ -247,7 +247,9 @@ struct DetalleView: View {
                             HStack(spacing: 6) {
                                 Text(persona.nombre)
                                 // Confirmó que va ("¿Venís?").
-                                if partido.confirmados[persona.id] == true {
+                                if partido.llegaron[persona.id] == true {
+                                    Image(systemName: "location.fill").font(.footnote).foregroundStyle(Tema.lima).accessibilityLabel("Llegó a la cancha")
+                                } else if partido.confirmados[persona.id] == true {
                                     Image(systemName: "checkmark.circle.fill").font(.footnote).foregroundStyle(Tema.lima).accessibilityLabel("Confirmó")
                                 }
                             }

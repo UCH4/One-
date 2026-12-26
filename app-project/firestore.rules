@@ -556,6 +556,18 @@ service cloud.firestore {
           && currentUID() in resource.data.aceptados
           && ahora[currentUID()] == true;
       }
+      // Check-in: un aceptado o quien organiza marca que llegó, cerca de la hora del partido (45 min antes a 1 h después).
+      function llegoYo() {
+        let antes = resource.data.get('llegaron', {});
+        let ahora = request.resource.data.llegaron;
+        let segundos = request.time.toMillis() / 1000;
+        return cambios().hasOnly(['llegaron'])
+          && ahora is map
+          && ahora.diff(antes).affectedKeys().hasOnly([currentUID()])
+          && (currentUID() in resource.data.aceptados || resource.data.organizadorId == currentUID())
+          && ahora[currentUID()] == true
+          && segundos >= resource.data.fecha - 2700 && segundos <= resource.data.fecha + 3600;
+      }
       // Un amigo reservado o invitado se suma solo, en el puesto que le guardaron, junto con su pedido ya aceptado.
       function meSumo() {
         let antes = resource.data.aceptados;
@@ -671,8 +683,8 @@ service cloud.firestore {
       }
       // Primero se fija quién es: así Firestore no evalúa las reglas del otro (tiene un tope de 1000 cuentas por pedido).
       allow update: if isAuthenticated() && (resource.data.organizadorId == currentUID()
-        ? (borroMiCuenta() || corto() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || guardo() || edito() || anoto() || vinculo())))
-        : (meBajo() || (resource.data.cancelado == false && (confirmoYo() || meSumo()))));
+        ? (borroMiCuenta() || corto() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || guardo() || edito() || anoto() || vinculo() || llegoYo())))
+        : (meBajo() || (resource.data.cancelado == false && (confirmoYo() || meSumo() || llegoYo()))));
 
       // Chat: solo quien organiza y los aceptados.
       match /mensajes/{mensajeId} {
