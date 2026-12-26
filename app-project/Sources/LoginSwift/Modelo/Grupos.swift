@@ -201,3 +201,14 @@ struct Carta: Hashable {
         return Carta(media: media, nivel: nivel, rep: max(0, 99 - puntosFaltas * 3))  // igual que Reputacion.rep
     }
 }
+
+/// Tabla de goleadores: suma los goles de cada uno en una lista de resultados.
+enum Goleadores {
+    static func calcular(_ resultados: [Resultado]) -> [(id: String, goles: Int)] {
+        var suma: [String: Int] = [:]
+        for r in resultados {
+            for (id, n) in r.goles where n > 0 { suma[id] = (suma[id] ?? 0) + n }
+        }
+        return suma.map { (id: $0.key, goles: $0.value) }.sorted { $0.goles != $1.goles ? $0.goles > $1.goles : $0.id < $1.id }
+    }
+}

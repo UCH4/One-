@@ -1081,4 +1081,14 @@ import Foundation
         #expect(Tienda.problemaAlCrear(fecha: ahora.addingTimeInterval(3600), cupos: cupos, reservados: 23, invitados: 0, semanas: 1, fijo: false, ahora: ahora) != nil)
     }
 
+
+    @Test func goleadoresDelGrupo() throws {
+        let r1 = Resultado(partidoId: "a", golesA: 3, golesB: 2, goles: ["juan": 2, "pedro": 1], comentario: "", version: 1)
+        let r2 = Resultado(partidoId: "b", golesA: 1, golesB: 1, goles: ["pedro": 3], comentario: "", version: 1)
+        let tabla = Goleadores.calcular([r1, r2])
+        #expect(tabla.first?.id == "pedro")
+        #expect(tabla.first?.goles == 4)
+        #expect(tabla.count == 2)
+    }
+
 }

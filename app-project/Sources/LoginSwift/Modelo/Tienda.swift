@@ -2299,6 +2299,26 @@ import Observation
     }
 
     /// Partidos que vienen de un grupo.
+    /// Partidos del grupo que ya se jugaron, del más nuevo al más viejo.
+    func jugadosDe(_ grupoId: String) -> [Partido] {
+        datos.partidos.filter { $0.grupoId == grupoId && !$0.cancelado && $0.fecha < Date() }.sorted { $0.fecha > $1.fecha }
+    }
+
+    /// Trae los resultados de los partidos jugados del grupo que todavía no tengo.
+    func cargarResultadosDelGrupo(_ grupoId: String) async {
+        for partido in jugadosDe(grupoId).prefix(30) where resultados[partido.id] == nil { await cargarResultado(partido.id) }
+    }
+
+    /// Goleadores del grupo, con nombre.
+    func goleadores(_ grupoId: String) -> [(nombre: String, goles: Int)] {
+        let grupo = grupo(grupoId)
+        let lista = jugadosDe(grupoId).compactMap { resultados[$0.id]?.resultado }
+        return Goleadores.calcular(lista).map { fila in
+            let nombre = grupo?.miembros[fila.id] ?? datos.jugadores.first(where: { $0.id == fila.id })?.nombre ?? "Ex integrante"
+            return (nombre: nombre, goles: fila.goles)
+        }
+    }
+
     func partidosDe(_ grupoId: String) -> [Partido] {
         datos.partidos.filter { $0.grupoId == grupoId && !$0.cancelado && $0.fecha > Date() }.sorted { $0.fecha < $1.fecha }
     }

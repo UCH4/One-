@@ -112,6 +112,7 @@ struct GrupoView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    historial(grupo)
                     integrantes(grupo)
                     BotonSecundario(texto: tienda.esDueno(grupo) ? "Borrar el grupo" : "Salir del grupo", color: Tema.aviso) { confirmar = true }
                 }
@@ -124,6 +125,7 @@ struct GrupoView: View {
             }
         }
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+        .task { await tienda.cargarResultadosDelGrupo(grupoId) }
         .navigationTitle(tienda.grupo(grupoId)?.nombre ?? "Grupo")
         .tituloChico()
         .confirmationDialog(tienda.grupo(grupoId).map { tienda.esDueno($0) } == true ? "¿Borrar el grupo para todos?" : "¿Salir del grupo?", isPresented: $confirmar, titleVisibility: .visible) {
@@ -132,6 +134,43 @@ struct GrupoView: View {
                 cerrar()
             }
             Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    /// Goleadores del grupo y cómo salieron los últimos partidos.
+    @ViewBuilder private func historial(_ grupo: Grupo) -> some View {
+        let jugados = tienda.jugadosDe(grupo.id).filter { tienda.resultados[$0.id] != nil }
+        let tabla = tienda.goleadores(grupo.id)
+        if !tabla.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Goleadores").font(.headline)
+                ForEach(Array(tabla.prefix(5).enumerated()), id: \.offset) { indice, fila in
+                    HStack {
+                        Text("\(indice + 1). \(fila.nombre)").fontWeight(indice == 0 ? .bold : .regular)
+                        Spacer()
+                        Text("\(fila.goles)").fontWeight(.bold).foregroundStyle(Tema.lima)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .padding(12)
+            .background(Tema.panel)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        if !jugados.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Últimos resultados").font(.headline)
+                ForEach(jugados.prefix(5)) { partido in
+                    if let r = tienda.resultados[partido.id]?.resultado {
+                        HStack {
+                            Text(Fechas.dia(partido.fecha)).foregroundStyle(Tema.tenue)
+                            Spacer()
+                            Text("\(EquiposParejos.nombres[0]) \(r.golesA) - \(r.golesB) \(EquiposParejos.nombres[1])").fontWeight(.semibold)
+                        }
+                        .font(.subheadline)
+                    }
+                }
+            }
         }
     }
 
