@@ -111,6 +111,25 @@ enum Fixture {
         return partidos
     }
 
+    /// Cuántas fechas y partidos tiene una liga de tantos equipos (con impar, uno descansa cada fecha).
+    static func resumen(_ cantidad: Int) -> (fechas: Int, partidos: Int, porEquipo: Int) {
+        guard cantidad >= 2 else { return (0, 0, 0) }
+        let fechas = cantidad % 2 == 0 ? cantidad - 1 : cantidad
+        return (fechas, cantidad * (cantidad - 1) / 2, cantidad - 1)
+    }
+
+    /// Día estimado de cada fecha: una por semana desde que arranca el torneo.
+    static func diaDeFecha(_ ronda: Int, inicio: Date) -> Date {
+        inicio.addingTimeInterval(Double(max(0, ronda - 1)) * 7.0 * 86400.0)
+    }
+
+    /// Llave final si la liga terminara hoy: con 4 o más, semis 1° vs 4° y 2° vs 3°; con 2 o 3, final 1° vs 2°.
+    static func llave(_ tabla: [FilaTabla]) -> [[String]] {
+        if tabla.count >= 4 { return [[tabla[0].id, tabla[3].id], [tabla[1].id, tabla[2].id]] }
+        if tabla.count >= 2 { return [[tabla[0].id, tabla[1].id]] }
+        return []
+    }
+
     /// Ordena por puntos, después diferencia de gol, goles a favor y nombre.
     static func tabla(_ equipos: [Equipo], _ partidos: [PartidoTorneo]) -> [FilaTabla] {
         var filas: [String: FilaTabla] = [:]

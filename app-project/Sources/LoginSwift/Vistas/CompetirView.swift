@@ -275,6 +275,7 @@ struct TorneoView: View {
                 }
                 BotonSecundario(texto: "Anotarme sin equipo") { tienda.sumarme(torneo.id, a: "") }
             }
+            ComoSeJuega(torneo: torneo, anotados: equipos.count)
             if tienda.esOrganizador(torneo) {
                 Text("Organizador").font(.headline).padding(.top, 8)
                 BotonPrincipal(texto: "Cerrar inscripción y armar fixture", activo: equipos.count >= 3) { tienda.empezarTorneo(torneo.id) }
@@ -373,10 +374,31 @@ struct TorneoView: View {
 
     @ViewBuilder private func juego(_ torneo: Torneo) -> some View {
         let organizo = tienda.esOrganizador(torneo) && torneo.estado == .jugando
+        let tabla = tienda.tabla(torneo)
+        let miEquipo = tienda.miInscripcion(torneo.id)?.equipo ?? ""
+        // Dónde está mi equipo, bien a la vista.
+        if let puesto = tabla.firstIndex(where: { $0.id == miEquipo }) {
+            let fila = tabla[puesto]
+            VStack(alignment: .leading, spacing: 4) {
+                Text(fila.nombre).font(.headline).foregroundStyle(Tema.barra)
+                Text("\(torneo.estado == .terminado ? "Terminaron" : "Van") \(puesto + 1)° de \(tabla.count) · \(fila.puntos) pts · \(fila.ganados)G \(fila.empatados)E \(fila.perdidos)P")
+                    .font(.subheadline).fontWeight(.semibold).foregroundStyle(Tema.barra)
+                if let proximo = torneo.partidos.filter({ !$0.jugado && ($0.local == miEquipo || $0.visitante == miEquipo) }).min(by: { $0.ronda < $1.ronda }) {
+                    let rival = proximo.local == miEquipo ? proximo.visitante : proximo.local
+                    Text("Próximo: vs \(tienda.nombreEquipo(torneo.id, rival)), fecha \(proximo.ronda) (\(Fechas.dia(Fixture.diaDeFecha(proximo.ronda, inicio: torneo.fecha))))")
+                        .font(.footnote).foregroundStyle(Tema.barra)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tema.lima)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
         VStack(alignment: .leading, spacing: 10) {
             Text("Tabla").font(.headline)
-            TablaView(filas: tienda.tabla(torneo))
+            TablaView(filas: tabla, resaltar: miEquipo)
         }
+        LlaveView(torneo: torneo, tabla: tabla, miEquipo: miEquipo)
         VStack(alignment: .leading, spacing: 10) {
             Text("Fixture").font(.headline)
             if organizo {
@@ -384,7 +406,8 @@ struct TorneoView: View {
             }
             // Agrupa los partidos por fecha.
             ForEach(rondas(torneo), id: \.self) { ronda in
-                Text("Fecha \(ronda)").font(.subheadline).fontWeight(.semibold).foregroundStyle(Tema.tenue).padding(.top, 4)
+                Text("Fecha \(ronda) · \(Fechas.dia(Fixture.diaDeFecha(ronda, inicio: torneo.fecha))) · \(torneo.zona)")
+                    .font(.subheadline).fontWeight(.semibold).foregroundStyle(Tema.tenue).padding(.top, 4)
                 ForEach(torneo.partidos.filter { $0.ronda == ronda }) { partido in
                     Button {
                         if organizo { resultado = partido }
@@ -425,6 +448,8 @@ struct TorneoView: View {
 /// Tabla de posiciones: puntos, partidos jugados y diferencia de gol.
 struct TablaView: View {
     let filas: [FilaTabla]
+    // Id de mi equipo, para marcarlo ("" si no juego).
+    var resaltar: String = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -439,7 +464,10 @@ struct TablaView: View {
             .padding(.vertical, 6)
             ForEach(Array(filas.enumerated()), id: \.element.id) { indice, fila in
                 HStack {
-                    Text("\(indice + 1). \(fila.nombre)").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("\(indice + 1). \(fila.nombre)\(fila.id == resaltar ? "  · vos" : "")")
+                        .fontWeight(fila.id == resaltar ? .bold : .regular)
+                        .foregroundStyle(fila.id == resaltar ? Tema.lima : Color.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Text("\(fila.jugados)").frame(width: 34)
                     Text(fila.diferencia > 0 ? "+\(fila.diferencia)" : "\(fila.diferencia)").frame(width: 40)
                     Text("\(fila.puntos)").fontWeight(.bold).foregroundStyle(Tema.lima).frame(width: 40)
@@ -583,3 +611,100 @@ struct RankingView: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 }
+
+/// Antes de arrancar: cómo va a ser el torneo según cuántos equipos se anoten.
+struct ComoSeJuega: View {
+    let torneo: Torneo
+    let anotados: Int
+
+    var body: some View {
+        // Con menos de 3 anotados, muestra cómo sería lleno.
+        let cantidad = anotados >= 3 ? anotados : torneo.maxEquipos
+        let r = Fixture.resumen(cantidad)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Cómo se juega").font(.headline)
+            Text("Todos contra todos. Con \(cantidad) equipos\(anotados >= 3 ? "" : " (si se llena)"): \(r.fechas) fechas y \(r.partidos) partidos, cada equipo juega \(r.porEquipo).\(cantidad % 2 == 1 ? " Como son impares, uno descansa cada fecha." : "")")
+                .font(.footnote).foregroundStyle(Tema.tenue)
+            ForEach(1...max(1, r.fechas), id: \.self) { ronda in
+                HStack {
+                    Text("Fecha \(ronda)").fontWeight(.semibold)
+                    Spacer()
+                    Text("\(Fechas.dia(Fixture.diaDeFecha(ronda, inicio: torneo.fecha))) · \(torneo.zona)").foregroundStyle(Tema.tenue)
+                }
+                .font(.footnote)
+            }
+            Text(cantidad >= 4 ? "Después, los 4 primeros juegan semifinal (1° vs 4° y 2° vs 3°) y la final." : "Después, los 2 primeros juegan la final.")
+                .font(.footnote).foregroundStyle(Tema.tenue)
+            Text("Las fechas son estimadas (una por semana) y la cancha la confirma quien organiza por el chat.")
+                .font(.caption2).foregroundStyle(Tema.tenue)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+/// Árbol de la fase final, armado con la tabla de hoy.
+struct LlaveView: View {
+    let torneo: Torneo
+    let tabla: [FilaTabla]
+    let miEquipo: String
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        let cruces = Fixture.llave(tabla)
+        if !cruces.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(torneo.estado == .terminado ? "Fase final" : "Fase final si terminara hoy").font(.headline)
+                HStack(alignment: .center, spacing: 10) {
+                    // Semis (o directamente la final con 2 o 3 equipos).
+                    VStack(spacing: 14) {
+                        ForEach(Array(cruces.enumerated()), id: \.offset) { indice, cruce in
+                            VStack(spacing: 0) {
+                                caja(cruce[0], puesto: posicion(cruce[0]))
+                                Rectangle().fill(Tema.linea).frame(height: 1)
+                                caja(cruce[1], puesto: posicion(cruce[1]))
+                            }
+                            .background(Tema.panel)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(alignment: .topLeading) {
+                                Text(cruces.count == 2 ? "Semi \(indice + 1)" : "Final").font(.caption2).foregroundStyle(Tema.tenue).offset(y: -16)
+                            }
+                        }
+                    }
+                    if cruces.count == 2 {
+                        Rectangle().fill(Tema.linea).frame(width: 16, height: 2)
+                        VStack(spacing: 4) {
+                            Text("Final").font(.caption2).foregroundStyle(Tema.tenue)
+                            Text("Ganador semi 1\nvs\nGanador semi 2")
+                                .font(.footnote)
+                                .multilineTextAlignment(.center)
+                                .padding(10)
+                                .frame(maxWidth: .infinity)
+                                .background(Tema.panel)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .frame(maxWidth: 130)
+                    }
+                }
+                .padding(.top, 12)
+            }
+        }
+    }
+
+    private func posicion(_ id: String) -> Int { (tabla.firstIndex(where: { $0.id == id }) ?? 0) + 1 }
+
+    private func caja(_ id: String, puesto: Int) -> some View {
+        HStack {
+            Text("\(puesto)°").font(.caption).foregroundStyle(Tema.tenue).frame(width: 26)
+            Text(tienda.nombreEquipo(torneo.id, id)).font(.footnote).fontWeight(id == miEquipo ? .bold : .regular)
+                .foregroundStyle(id == miEquipo ? Tema.lima : Color.white)
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 40)
+    }
+}
+
