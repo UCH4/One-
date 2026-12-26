@@ -1,0 +1,10 @@
+Guion de voz – Reel de torneos (23 s). Generar en elevenlabs.io, voz Tomás, modelo Eleven v3.
+Dejar el mp3 en marketing/video/public/voz.mp3 (el reel la sincroniza).
+
+[curioso] ¿Querés jugar un torneo... y no tenés equipo?
+[entusiasmado] Buscá uno cerca tuyo.
+Anotate solo. [pausa corta] Sí, solo.
+[cómplice] Y al equipo que le falta uno... te invita.
+Todos contra todos. Los cuatro mejores, a semis.
+[emocionado] Final con penales... ¡y campeón! [ríe]
+[relajado] Mandáselo al que siempre arma el fulbito.
