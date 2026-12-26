@@ -218,12 +218,12 @@ struct AjustesView: View {
                 Stepper("Cerca es hasta \(perfil.radioKm) km", onIncrement: { cambiarRadio(1) }, onDecrement: { cambiarRadio(-1) })
             }
             .listRowBackground(Tema.panel)
-            Section("Cobrar alquileres") {
+            Section("Cobrar refuerzos") {
                 TextField("Tu alias, CBU o CVU", text: Binding(get: { aliasCobro }, set: {
                     aliasCobro = $0
                     AliasCobro.guardado = $0
                 }))
-                Text("Cuando vas como alquilado, se lo mandamos solo a quien organiza para que te pague. Queda guardado en tu teléfono.")
+                Text("Cuando vas como refuerzo, se lo mandamos solo a quien organiza para que te pague. Queda guardado en tu teléfono.")
                     .font(.footnote)
                     .foregroundStyle(Tema.tenue)
             }
@@ -245,7 +245,7 @@ struct AjustesView: View {
                         tienda.actualizarCerca()
                     }))
                     .tint(Tema.lima)
-                    Text("Te avisamos cuando a alguien de tu zona le falta un jugador de urgencia, y cuando alquilan: pagan por ir a completar. Como mucho, un aviso por partido.")
+                    Text("Te avisamos cuando a alguien de tu zona le falta un jugador de urgencia, y cuando buscan un refuerzo pago. Como mucho, un aviso por partido.")
                         .font(.footnote)
                         .foregroundStyle(Tema.tenue)
                     Button(tienda.alertas.isEmpty ? "Crear una alerta de partido" : "Mis alertas (\(tienda.alertas.count))") { verAlertas = true }

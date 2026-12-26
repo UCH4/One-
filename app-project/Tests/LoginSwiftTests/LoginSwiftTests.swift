@@ -224,7 +224,7 @@ import Foundation
         var partido = try #require(DatosDePrueba.crear().partidos.first)
         #expect(Fichas.datos(partido)["pagoJugador"] == nil)
         partido.pagoJugador = 4000
-        #expect(partido.textoAlquiler == "Alquiler $4000")
+        #expect(partido.textoAlquiler == "Refuerzo $4000")
         #expect(partido.textoPago == "")
         #expect(Fichas.partido(partido.id, Fichas.datos(partido))?.pagoJugador == 4000)
     }

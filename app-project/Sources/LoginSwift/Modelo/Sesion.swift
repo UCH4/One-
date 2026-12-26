@@ -54,6 +54,14 @@ import FirebaseAuth
     func empezar() {
         // Si ya había empezado, no hace nada.
         guard estado == .cargando, tienda == nil, nube == nil else { return }
+        #if DEBUG && !SKIP
+        // Para grabar publicidades: datos inventados, sin tocar Firebase ni usuarios reales.
+        if ProcessInfo.processInfo.arguments.contains("-demo") {
+            tienda = Tienda(almacen: AlmacenEnMemoria(datos: DatosDePrueba.publicidad()))
+            estado = .dentro
+            return
+        }
+        #endif
         // Sin configuración de Firebase, abre la app con datos de prueba.
         guard Nube.disponible else {
             tienda = Tienda(almacen: AlmacenLocal())

@@ -537,10 +537,10 @@ struct AlquilerView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     Icono(nombre: "dollarsign.circle.fill", tamano: 22.0, color: AlquilerView.naranja)
-                    Text("Alquilar jugador").font(.headline)
+                    Text("Pedir refuerzo").font(.headline)
                 }
                 if partido.pagoJugador > 0 {
-                    Text("Ofrecés $\(partido.pagoJugador) a cada uno que venga a completar. Sus pedidos te aparecen primero, marcados como alquiler, y los aceptás vos.")
+                    Text("Ofrecés $\(partido.pagoJugador) a cada uno que venga a completar. Sus pedidos te aparecen primero, marcados como refuerzo, y los aceptás vos.")
                         .font(.footnote).foregroundStyle(Tema.tenue)
                     if tienda.puedeAlquilar(partido) {
                         Button("Dejar de ofrecer") { tienda.ofrecerPago(partido.id, monto: 0) }
@@ -580,7 +580,7 @@ struct AlquilerView: View {
                 }
                 Button("Volver", role: .cancel) { }
             } message: {
-                Text("A cada jugador que aceptes como alquiler le pagás vos $\(montoValido), por alias, después del partido. One no cobra ni maneja la plata.")
+                Text("A cada jugador que aceptes como refuerzo le pagás vos $\(montoValido), por alias, después del partido. One no cobra ni maneja la plata.")
             }
         }
     }
@@ -589,9 +589,9 @@ struct AlquilerView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 Icono(nombre: "dollarsign.circle.fill", tamano: 22.0, color: AlquilerView.naranja)
-                Text("Alquiler: te pagan $\(partido.pagoJugador)").font(.headline).foregroundStyle(AlquilerView.naranja)
+                Text("Refuerzo: te pagan $\(partido.pagoJugador)").font(.headline).foregroundStyle(AlquilerView.naranja)
             }
-            Text("Quien organiza busca un jugador de urgencia y le paga $\(partido.pagoJugador) al que venga. Tocá \"Alquilado\" en el puesto que quieras. Te paga por alias después del partido: cargá el tuyo en Configurar → Cobrar alquileres y se lo mandamos con tu pedido.")
+            Text("Quien organiza busca un jugador de urgencia y le paga $\(partido.pagoJugador) al que venga. Tocá \"Refuerzo\" en el puesto que quieras. Te paga por alias después del partido: cargá el tuyo en Configurar → Cobrar refuerzos y se lo mandamos con tu pedido.")
                 .font(.footnote).foregroundStyle(Tema.tenue)
         }
         .padding(14)

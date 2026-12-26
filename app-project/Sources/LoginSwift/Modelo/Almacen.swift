@@ -99,4 +99,18 @@ enum DatosDePrueba {
         // Junta todo y lo devuelve.
         return Datos(perfil: yo, partidos: partidos, solicitudes: solicitudes, mensajes: mensajes, jugadores: jugadores)
     }
+
+    /// Datos para grabar publicidades en el simulador (se abre con el argumento -demo, solo en Debug).
+    /// Suma un partido de hoy que busca un refuerzo pago y le pone nombre al perfil.
+    static func publicidad(ahora: Date = Date()) -> Datos {
+        var datos = crear(ahora: ahora)
+        datos.perfil.nombre = "Juan"
+        // A la hora en punto, dentro de unas 3 horas (el refuerzo pago solo se ofrece en las últimas 24 h).
+        let enTresHoras = Calendar.current.dateInterval(of: .hour, for: ahora.addingTimeInterval(3 * 3600))?.start ?? ahora.addingTimeInterval(3 * 3600)
+        datos.partidos.insert(Partido(id: "p8", formato: .cinco, direccion: "Complejo Belgrano", zona: "Belgrano", lugar: Coordenada(latitud: -34.5620, longitud: -58.4560), fecha: enTresHoras, organizadorId: "martin", organizadorNombre: "Martín V.", cupos: [Cupo(posicion: .pivot, cantidad: 1)], precio: 4500, pagoJugador: 3000), at: 0)
+        // Uno que ya se jugó hace un rato, para mostrar la calificación.
+        datos.partidos.append(Partido(id: "p9", formato: .cinco, direccion: "Canchas Pacífico", zona: "Palermo", lugar: Coordenada(latitud: -34.5822, longitud: -58.4312), fecha: ahora.addingTimeInterval(-2 * 3600), organizadorId: "martin", organizadorNombre: "Martín V.", cupos: [Cupo(posicion: .arquero, cantidad: 1), Cupo(posicion: .ala, cantidad: 1)], aceptados: ["yo": "ala", "martin": "pivot", "bruno": "arquero", "sofi": "cierre"]))
+        datos.jugadores.append(Jugador(id: "martin", nombre: "Martín V.", puestos: ["5": "pivot"], zona: "Belgrano", presentacion: "Organizo todos los jueves."))
+        return datos
+    }
 }

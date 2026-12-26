@@ -33,7 +33,7 @@ struct AvisosView: View {
             VStack(spacing: 10) {
                 // Pedidos que tengo que responder, destacados.
                 ForEach(tienda.pedidosPorResponder) { pedido in
-                    fila(pedido.alquilado ? "\(pedido.jugadorNombre) viene como alquilado" : "\(pedido.jugadorNombre) quiere sumarse", "De \(pedido.posicion.nombre.lowercased()) en \(nombre(pedido.partidoId)). Tocá para ver su perfil.", nuevo: true) {
+                    fila(pedido.alquilado ? "\(pedido.jugadorNombre) viene como refuerzo" : "\(pedido.jugadorNombre) quiere sumarse", "De \(pedido.posicion.nombre.lowercased()) en \(nombre(pedido.partidoId)). Tocá para ver su perfil.", nuevo: true) {
                         abrir(.solicitante(pedido.id))
                     }
                 }

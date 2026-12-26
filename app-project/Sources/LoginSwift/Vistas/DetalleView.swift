@@ -17,13 +17,19 @@ struct DetalleView: View {
     @State private var repitiendo: Bool = false
 
     var body: some View {
-        ScrollView {
-            // Puede haber desaparecido mientras se miraba.
-            if let partido = tienda.partido(partidoId) {
-                contenido(partido)
-            } else {
-                Vacio(titulo: "Este partido ya no existe", detalle: "El organizador lo canceló.")
+        // ScrollViewReader deja mover la pantalla hasta una parte (lo usa el recorrido de las publicidades).
+        ScrollViewReader { lector in
+            ScrollView {
+                // Puede haber desaparecido mientras se miraba.
+                if let partido = tienda.partido(partidoId) {
+                    contenido(partido)
+                } else {
+                    Vacio(titulo: "Este partido ya no existe", detalle: "El organizador lo canceló.")
+                }
             }
+            #if DEBUG && !SKIP
+            .task { await bajarEnDemo(lector) }
+            #endif
         }
         .background(Tema.fondo, ignoresSafeAreaEdges: .all)
         .navigationTitle("Partido")
@@ -43,6 +49,17 @@ struct DetalleView: View {
     }
 
     // Todo el contenido de la pantalla.
+    #if DEBUG && !SKIP
+    /// En el recorrido de las publicidades, baja solo hasta el refuerzo o la calificación.
+    private func bajarEnDemo(_ lector: ScrollViewProxy) async {
+        guard ProcessInfo.processInfo.arguments.contains("-demoGuion"), let partido = tienda.partido(partidoId) else { return }
+        try? await Task.sleep(nanoseconds: 1_300_000_000)
+        withAnimation(.easeInOut(duration: 1.2)) {
+            lector.scrollTo(partido.pagoJugador > 0 ? "demo-refuerzo" : "demo-calificar", anchor: .center)
+        }
+    }
+    #endif
+
     private func contenido(_ partido: Partido) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // Mapa fijo con el punto del partido.
@@ -70,7 +87,7 @@ struct DetalleView: View {
                     dato("Organiza", tienda.esMio(partido) ? "Vos" : partido.organizadorNombre)
                     if partido.gratis { dato("Precio", "Gratis, nadie paga") }
                     if partido.precio > 0 { dato("Precio", "$\(partido.precio) cada uno") }
-                    if partido.pagoJugador > 0 { dato("Alquiler", "$\(partido.pagoJugador) al que venga a completar") }
+                    if partido.pagoJugador > 0 { dato("Refuerzo", "$\(partido.pagoJugador) al que venga a completar") }
                 }
                 // Pronóstico para la hora del partido.
                 if let clima = tienda.climas[partido.id] {
@@ -91,7 +108,7 @@ struct DetalleView: View {
                 }
                 PagoView(partido: partido)
                 // Alquilar jugador: quien organiza ofrece plata en las últimas 24 h; el jugador lo ve en naranja.
-                AlquilerView(partido: partido)
+                AlquilerView(partido: partido).id("demo-refuerzo")
                 // Quien organiza: pedir ayuda a los de la zona y los que se anotaron por el link.
                 UrgenteView(partido: partido)
                 AnotadosWebView(partido: partido)
@@ -117,7 +134,7 @@ struct DetalleView: View {
                     ReservadosView(partido: partido)
                     EquiposView(partido: partido)
                     FiguraView(partido: partido)
-                    CalificarCompanerosView(partido: partido)
+                    CalificarCompanerosView(partido: partido).id("demo-calificar")
                     ResultadoPartidoView(partido: partido)
                     DesafioView(partido: partido, abrir: abrir)
                 }
@@ -385,7 +402,7 @@ struct DetalleView: View {
                             Button {
                                 tienda.pedirLugar(partidoId, posicion: cupo.posicion, alquilado: true)
                             } label: {
-                                Text("Alquilado")
+                                Text("Refuerzo")
                                     .font(.subheadline)
                                     .fontWeight(.semibold)
                                     .foregroundStyle(Tema.barra)
@@ -395,7 +412,7 @@ struct DetalleView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 10))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Ir como alquilado de \(cupo.posicion.nombre.lowercased()), te pagan $\(partido.pagoJugador)")
+                            .accessibilityLabel("Ir como refuerzo de \(cupo.posicion.nombre.lowercased()), te pagan $\(partido.pagoJugador)")
                         }
                     }
                 }

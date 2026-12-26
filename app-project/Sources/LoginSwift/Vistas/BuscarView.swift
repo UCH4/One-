@@ -174,7 +174,7 @@ struct BuscarView: View {
                 Button {
                     tienda.filtros.alquiler = !tienda.filtros.alquiler
                 } label: {
-                    chip("Pagan por jugar", activo: tienda.filtros.alquiler)
+                    chip("Buscan refuerzo", activo: tienda.filtros.alquiler)
                 }
                 .buttonStyle(.plain)
                 .seleccionado(tienda.filtros.alquiler)

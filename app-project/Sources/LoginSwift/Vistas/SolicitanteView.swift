@@ -41,7 +41,7 @@ struct SolicitanteView: View {
             }
             // Alquiler: si lo acepto, le debo lo que ofrecí.
             if solicitud.alquilado, let partido = tienda.partido(solicitud.partidoId), partido.pagoJugador > 0 {
-                Text("Viene como alquilado: si lo aceptás, le pagás $\(partido.pagoJugador) por alias después del partido.")
+                Text("Viene como refuerzo: si lo aceptás, le pagás $\(partido.pagoJugador) por alias después del partido.")
                     .font(.subheadline).fontWeight(.semibold)
                     .foregroundStyle(Tema.barra)
                     .padding(12)

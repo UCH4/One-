@@ -462,3 +462,71 @@ HISTORIAS = {
 }
 for nombre, cuerpo in HISTORIAS.items():
     sacar(nombre, f'<div class="historia">{cuerpo}</div>', 1080, 1920, clase="")
+
+# Post 8: carrusel de la versión 31 (alquilar jugador, calificar compañeros, chats, Google Play).
+ESTILO += """
+.naranja { display: inline-block; background: #ff8a3d; color: #2a1405; font-weight: 800; font-size: 28px; padding: 8px 22px; border-radius: 99px; }
+.nota { display: grid; grid-template-columns: 230px 1fr 90px; align-items: center; gap: 24px; font-size: 34px; padding: 14px 0; }
+.barra { height: 18px; border-radius: 99px; background: #0e3b2a; overflow: hidden; }
+.barra i { display: block; height: 100%; background: #d8f34e; border-radius: 99px; }
+.buscador { background: #0e3b2a; border: 2px solid #3b7259; border-radius: 16px; padding: 18px 24px; font-size: 30px; color: #c9ded3; margin-bottom: 14px; }
+.seccion { display: flex; justify-content: space-between; font-size: 36px; font-weight: 800; padding: 20px 0; }
+.seccion + .seccion { border-top: 2px solid #3b7259; }
+"""
+def partido_alquiler():
+    return '''<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center">
+      <b style="font-size:40px">Fútbol 5 · hoy 21:00</b><span class="naranja">Alquiler</span></div>
+      <p class="tenue" style="font-size:30px;margin-top:10px">Falta 1 · El organizador paga $3000</p>
+      <span class="boton" style="display:block;text-align:center;margin-top:26px;font-size:34px">Pedir lugar como alquilado</span></div>'''
+def notas():
+    filas = [("Ataque", 8), ("Defensa", 6.5), ("Pase", 7.5), ("Físico", 7), ("Actitud", 9.5)]
+    return '<div class="panel">' + "".join(
+        f'<div class="nota"><span>{n}</span><div class="barra"><i style="width:{v*10}%"></i></div><b class="lima" style="text-align:right">{str(v).replace(".", ",")}</b></div>'
+        for n, v in filas) + '</div>'
+def chats():
+    return '''<div class="panel"><div class="buscador">Buscar chats</div>
+      <div class="seccion"><span>Partidos</span><span class="tenue">−</span></div>
+      <div class="seccion"><span>Grupos</span><span class="tenue">+</span></div>
+      <div class="seccion"><span>Amigos</span><span class="tenue">+</span></div></div>'''
+POSTS8 = {
+  "8-novedades-v31-1": f'''{marca("Versión 31 · 1/5")}<h1 style="font-size:124px;margin-top:90px">¿Te falta<br>uno a último<br><span class="lima">momento?</span></h1>
+    <p class="texto parejo">Ahora podés ofrecer un pago para que venga un reemplazo. Y además: calificaciones y chats más ordenados.</p>
+    <div class="abajo"><span class="boton">Deslizá →</span></div>''',
+  "8-novedades-v31-2": f'''{marca("2/5")}<h1 style="font-size:110px">Alquilá un<br><span class="lima">jugador</span></h1>
+    <p class="texto parejo" style="font-size:34px">En las últimas 24 h antes del partido, el organizador ofrece un pago. El jugador pide lugar como alquilado, el organizador acepta y le paga directo.</p>
+    <div class="abajo">{partido_alquiler()}<p class="tenue" style="font-size:28px;margin-top:22px">One nunca toca la plata. En Buscar: filtro "Pagan por jugar".</p></div>''',
+  "8-novedades-v31-3": f'''{marca("3/5")}<h1 style="font-size:110px">¿Querés<br><span class="lima">cobrar</span> por<br>jugar?</h1>
+    <p class="texto parejo">Cargá tu alias y prendé "Disponible para reemplazos".</p>
+    <div class="abajo panel"><div class="fila"><span>Configurar → Cobrar alquileres</span></div>
+      <div class="fila"><span>Disponible para reemplazos</span><span class="chip si" style="margin:0">Sí</span></div></div>''',
+  "8-novedades-v31-4": f'''{marca("4/5")}<h1 style="font-size:104px">Calificá a tus<br><span class="lima">compañeros</span></h1>
+    <p class="texto parejo" style="font-size:33px">Hasta 48 h después del partido. Del 1 al 10, anónimo. Tu nota sale en el perfil con 3 calificaciones o más.</p>
+    <div class="abajo">{notas()}<div style="margin-top:22px"><span class="chip si">Re buena onda</span><span class="chip">Siempre puntual</span><span class="chip">Crack</span></div></div>''',
+  "8-novedades-v31-5": f'''{marca("5/5")}<h1 style="font-size:104px">Chats más<br><span class="lima">ordenados</span></h1>
+    <p class="texto parejo" style="font-size:33px">Buscador y secciones que se pliegan.</p>
+    <div style="margin-top:36px">{chats()}</div>
+    <div class="abajo" style="display:flex;align-items:center;gap:30px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">Ya está en Google Play, en prueba cerrada. Solo Android.</p></div>''',
+}
+for nombre, cuerpo in POSTS8.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")
+
+# Reel 8: láminas verticales (1080x1920) para animar con fuente/reel8.sh.
+REEL8 = {
+  "8-reel-1": f'''{marca()}<h1 style="font-size:170px;margin-top:180px">¿Te falta<br>uno para<br>el <span class="lima">5?</span></h1>''',
+  "8-reel-2": f'''{marca()}<h1 style="font-size:130px;margin-top:120px">Armá el<br><span class="lima">partido</span></h1>
+    <p class="texto parejo">Elegí cancha, día y qué puestos faltan.</p><div class="abajo">{cancha(2)}</div>''',
+  "8-reel-3": f'''{marca()}<h1 style="font-size:130px;margin-top:120px">O sumate<br>a uno <span class="lima">cerca</span></h1>
+    <p class="texto parejo">Buscá en el mapa y pedí tu lugar.</p><div class="abajo">{mapa()}</div>''',
+  "8-reel-4": f'''{marca("Nuevo")}<h1 style="font-size:130px;margin-top:120px">¿Último<br>momento?<br><span class="lima">Alquilá</span></h1>
+    <p class="texto parejo">Ofrecé un pago y viene un reemplazo. Le pagás directo.</p><div class="abajo">{partido_alquiler()}</div>''',
+  "8-reel-5": f'''{marca("Nuevo")}<h1 style="font-size:120px;margin-top:120px">Calificá a tus<br><span class="lima">compañeros</span></h1>
+    <p class="texto parejo">Anónimo, después del partido.</p><div class="abajo">{notas()}</div>''',
+  "8-reel-6": f'''<div style="margin:auto 0;display:flex;flex-direction:column;align-items:center;text-align:center">
+    <img src="icono.png" style="width:220px;height:220px;border-radius:50px"><h1 style="font-size:180px;margin-top:40px">One</h1>
+    <p class="texto" style="margin-top:20px">Para que nunca te falte uno.</p>
+    <h1 style="font-size:96px;margin-top:70px">Bajala en<br><span class="lima">Google Play</span></h1>
+    <span class="boton" style="margin-top:56px">Link en la bio</span></div>''',
+}
+for nombre, cuerpo in REEL8.items():
+    sacar(nombre, f'<div class="historia">{cuerpo}</div>', 1080, 1920, clase="")

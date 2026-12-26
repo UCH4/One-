@@ -106,6 +106,10 @@ struct RaizView: View {
         }
         // Sin cuenta se arranca en el mapa.
         .onAppear { if tienda.esVisitante { pestana = .mapa } }
+        #if DEBUG && !SKIP
+        // Recorrido automático para grabar publicidades (argumento -demoGuion).
+        .task { await guionDemo() }
+        #endif
         // Llegó un enlace de invitación: agrega a ese amigo.
         .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
         // Llegó el enlace de un partido: lo abre.
@@ -130,6 +134,28 @@ struct RaizView: View {
             Text(tienda.aviso)
         }
     }
+
+    #if DEBUG && !SKIP
+    /// Pasea por las pantallas solo, con pausas, para grabar el simulador sin tocar nada.
+    private func guionDemo() async {
+        let argumentos = ProcessInfo.processInfo.arguments
+        guard argumentos.contains("-demo") else { return }
+        tienda.mostrarBienvenida = false
+        tienda.novedades = []
+        guard argumentos.contains("-demoGuion") else { return }
+        func esperar(_ segundos: Double) async { try? await Task.sleep(nanoseconds: UInt64(segundos * 1_000_000_000)) }
+        await esperar(4)
+        pestana = .mapa; await esperar(4)
+        pestana = .crear; await esperar(4)
+        pestana = .mapa; await esperar(1)
+        camino.append(Ruta.detalle("p8")); await esperar(5)
+        camino = []; await esperar(1)
+        camino.append(Ruta.detalle("p9")); await esperar(5)
+        camino = []
+        pestana = .avisos; await esperar(4)
+        pestana = .perfil
+    }
+    #endif
 
     // Abre una pantalla: la agrega al final de la pila.
     private func abrir(_ ruta: Ruta) {

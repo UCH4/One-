@@ -1,2 +1,5 @@
 node_modules/
 out/
+public/app.mp4
+public/musica.wav
+.env

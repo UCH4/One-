@@ -274,7 +274,7 @@ struct Partido: Identifiable, Codable, Hashable {
     /// Lo que se paga, corto: "$3000 c/u", "Gratis" o "" si no dice.
     var textoPago: String { gratis ? "Gratis" : (precio > 0 ? "$\(precio) c/u" : "") }
     /// Alquiler de jugador, aparte de lo que paga cada uno: "Alquiler $3000" o "".
-    var textoAlquiler: String { pagoJugador > 0 ? "Alquiler $\(pagoJugador)" : "" }
+    var textoAlquiler: String { pagoJugador > 0 ? "Refuerzo $\(pagoJugador)" : "" }
     /// Si alguien se baja, el primero de la lista de espera entra solo (lo hace el servidor de avisos).
     var esperaAutomatica: Bool = false
     /// Partido fijo: cuando termina, el servidor de avisos arma solo el de la semana siguiente,
