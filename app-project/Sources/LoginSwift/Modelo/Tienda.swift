@@ -1083,11 +1083,24 @@ import Observation
             ultima.golesVisitante = 1
             final.partidos.append(ultima)
         }
-        torneos = [semis, final]
+        // Uno con inscripción abierta: dos equipos, a uno le faltan jugadores, y yo anotado sin equipo.
+        let abierto = Torneo(id: "demo-abierto", nombre: "Copa Palermo", formato: .cinco, zona: "Palermo", lugar: lugar, fecha: Date().addingTimeInterval(5 * 86400), organizadorId: "martin", organizadorNombre: "Martín V.", maxEquipos: 6)
+        torneos = [abierto, semis, final]
         for t in [semis, final] {
             equiposPorTorneo[t.id] = ids.map { Equipo(id: $0, torneoId: t.id, nombre: nombres[$0] ?? "") }
             inscriptosPorTorneo[t.id] = [Inscripto(id: perfil.id, torneoId: t.id, nombre: perfil.nombre, equipo: "yo")]
         }
+        equiposPorTorneo[abierto.id] = [Equipo(id: "lp", torneoId: abierto.id, nombre: "Los Pibes"), Equipo(id: "am", torneoId: abierto.id, nombre: "Atlético Martes")]
+        let gente: [(String, String, String)] = [("lp", "Fede", "lp"), ("lp1", "Santi", "lp"), ("lp2", "Gonza", "lp"), ("lp3", "Mati", "lp"), ("lp4", "Leo", "lp"), ("lp5", "Rodri", "lp"),
+                                                 ("am", "Caro", "am"), ("am1", "Pablo", "am"), ("am2", "Ezequiel", "am"),
+                                                 ("s1", "Nico", ""), ("s2", "Lucía", "")]
+        inscriptosPorTorneo[abierto.id] = gente.map { Inscripto(id: $0.0, torneoId: abierto.id, nombre: $0.1, equipo: $0.2) }
+            + [Inscripto(id: perfil.id, torneoId: abierto.id, nombre: perfil.nombre, equipo: "")]
+    }
+
+    /// Para grabar: el capitán de Atlético Martes me invita.
+    func demoInvitar() {
+        invitacionesRecibidas["demo-abierto"] = [Invitacion(torneoId: "demo-abierto", equipo: "am", jugador: perfil.id, nombreEquipo: "Atlético Martes")]
     }
     #endif
 

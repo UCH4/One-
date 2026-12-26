@@ -1,6 +1,6 @@
 // Base musical propia (sin copyright): 120 bpm, bombo, hi-hat, bajo y acorde. Sale public/musica.wav
 import fs from "node:fs";
-const sr = 44100, dur = 22, n = sr * dur, bpm = 120, beat = 60 / bpm;
+const sr = 44100, dur = 24, n = sr * dur, bpm = 120, beat = 60 / bpm;
 const out = new Float32Array(n);
 const bajo = [55, 55, 65.41, 49]; // La, La, Do, Sol (por compás)
 const acorde = [[220, 261.6, 329.6], [220, 261.6, 329.6], [261.6, 329.6, 392], [196, 246.9, 293.7]];

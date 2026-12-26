@@ -44,7 +44,7 @@ const Pasto: React.FC = () => {
 
 // ---------- Celular con la grabación real del simulador ----------
 // public/app.mp4 sale de marketing/grabar-app.sh (la app de verdad, en modo demo).
-const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string; src?: string }> = ({ desde, inclinar = 0, titulo, src = "app.mp4" }) => {
+const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string; src?: string; sub?: string }> = ({ desde, inclinar = 0, titulo, src = "app.mp4", sub }) => {
   const e = useEntrada(0, 120);
   const e2 = useEntrada(6, 180);
   const f = useCurrentFrame();
@@ -70,6 +70,11 @@ const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string; src?
           <OffthreadVideo src={staticFile(src)} startFrom={Math.round(desde * 30)} muted style={{ width: W, height: H }} />
         </div>
       </div>
+      {sub ? (
+        <div style={{ position: "absolute", bottom: 90, width: "100%", textAlign: "center", transform: `scale(${e2})` }}>
+          <span style={{ fontFamily: fuente, fontWeight: 800, fontSize: 54, color: C.blanco, background: "rgba(10,44,31,.88)", padding: "16px 30px", borderRadius: R, border: `3px solid ${C.lima}` }}>{sub}</span>
+        </div>
+      ) : null}
     </AbsoluteFill>
   );
 };
@@ -186,35 +191,53 @@ export const Reel: React.FC = () => (
 // public/torneo.mp4 sale de `marketing/grabar-app.sh torneo` (app real, torneos inventados).
 const GanchoTorneo: React.FC = () => {
   const f = useCurrentFrame();
-  const e = useEntrada(0, 160);
-  const e2 = useEntrada(22, 160);
+  const e = useEntrada(0, 200);
+  const e2 = useEntrada(12, 200);
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
       <Pasto />
-      <div style={{ ...titular, fontSize: 130, color: C.blanco, textAlign: "center", lineHeight: 1.02, transform: `scale(${e})`, textShadow: "0 10px 0 rgba(0,0,0,.3)" }}>
-        ¿Y si el fulbito<br />de los jueves
+      <div style={{ ...titular, fontSize: 120, color: C.blanco, textAlign: "center", lineHeight: 1.02, transform: `scale(${e})`, textShadow: "0 10px 0 rgba(0,0,0,.3)" }}>
+        ¿Querés jugar<br />un torneo y
       </div>
-      <div style={{ ...titular, fontSize: 120, color: C.barra, background: C.lima, padding: "6px 40px", whiteSpace: "nowrap", borderRadius: R, marginTop: 30, transform: `scale(${e2}) rotate(${Math.sin(f / 5) * 1.5}deg)` }}>
-        tuviera campeón?
+      <div style={{ ...titular, fontSize: 116, color: C.barra, background: C.lima, padding: "6px 36px", borderRadius: R, marginTop: 26, whiteSpace: "nowrap", transform: `scale(${e2}) rotate(${Math.sin(f / 5) * 1.5}deg)` }}>
+        no tenés equipo?
       </div>
-      <div style={{ fontSize: 180, marginTop: 40, transform: `scale(${e2})` }}>🏆</div>
     </AbsoluteFill>
   );
 };
 
-const TT = { lista: 6.2, semis: 10.8, campeon: 19.8 };
+const CierreTorneo: React.FC = () => {
+  const e = useEntrada(0, 120);
+  const e2 = useEntrada(20, 140);
+  const f = useCurrentFrame();
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      <Pasto />
+      <div style={{ ...titular, fontSize: 96, color: C.blanco, textAlign: "center", lineHeight: 1.05, padding: "0 60px", transform: `scale(${e})`, textShadow: "0 8px 0 rgba(0,0,0,.3)" }}>
+        Mandáselo al que<br />siempre arma<br />el fulbito 👇
+      </div>
+      <Img src={staticFile("icono.png")} style={{ width: 200, height: 200, borderRadius: 48, marginTop: 60, transform: `scale(${e2})` }} />
+      <div style={{
+        marginTop: 36, background: C.lima, color: C.barra, fontFamily: fuente, fontWeight: 800, fontSize: 52,
+        padding: "28px 60px", borderRadius: R * 2, transform: `scale(${e2 * (1 + Math.sin(f / 6) * 0.03)})`,
+      }}>Gratis en Google Play</div>
+      <div style={{ marginTop: 28, fontFamily: fuente, fontSize: 38, color: C.blanco, opacity: e2 }}>Link en la bio · @ucha.lab</div>
+    </AbsoluteFill>
+  );
+};
+
+// Segundo de public/torneo.mp4 donde arranca cada pantalla.
+const TT = { lista: 12.2, abierto: 15.2, invitacion: 17.8, semis: 27.6, campeon: 34 };
 
 export const ReelTorneo: React.FC = () => (
   <AbsoluteFill style={{ background: C.fondo }}>
-    <Sequence durationInFrames={s(3.3)}><GanchoTorneo /></Sequence>
-    <Sequence from={s(3.3)} durationInFrames={s(3.3)}><Celular src="torneo.mp4" desde={TT.lista} inclinar={-1.5} titulo="Armá el torneo" /></Sequence>
-    <Sequence from={s(6.6)} durationInFrames={s(3.6)}><Celular src="torneo.mp4" desde={TT.semis} inclinar={1.5} titulo="Tabla y semis" /></Sequence>
-    <Sequence from={s(10.2)} durationInFrames={s(3.8)}><Celular src="torneo.mp4" desde={TT.campeon} inclinar={-1} titulo="¡Y hay campeón!" /></Sequence>
-    <Sequence from={s(14)}><Cierre /></Sequence>
-    {/* Voz: es-AR-TomasNeural (edge-tts, gratis), una frase por escena. */}
-    {[0.2, 3.4, 6.8, 10.4, 14.3].map((t, i) => (
-      <Sequence key={i} from={s(t)}><Audio src={staticFile(`voz-torneo-${i}.mp3`)} /></Sequence>
-    ))}
-    <Audio src={staticFile("musica.wav")} volume={0.2} />
+    <Sequence durationInFrames={s(2.2)}><GanchoTorneo /></Sequence>
+    <Sequence from={s(2.2)} durationInFrames={s(2.4)}><Celular src="torneo.mp4" desde={TT.lista} inclinar={-1.5} titulo="Buscá un torneo" sub="De 3 a 8 equipos, cerca tuyo" /></Sequence>
+    <Sequence from={s(4.6)} durationInFrames={s(3.6)}><Celular src="torneo.mp4" desde={TT.abierto} inclinar={1.5} titulo="Anotate solo" sub="Aunque no tengas equipo" /></Sequence>
+    <Sequence from={s(8.2)} durationInFrames={s(3.8)}><Celular src="torneo.mp4" desde={TT.invitacion} inclinar={-1} titulo="Te invitan" sub="Al equipo que le falta uno" /></Sequence>
+    <Sequence from={s(12)} durationInFrames={s(3.6)}><Celular src="torneo.mp4" desde={TT.semis} inclinar={1} titulo="Todos contra todos" sub="Los 4 mejores, a semis" /></Sequence>
+    <Sequence from={s(15.6)} durationInFrames={s(3.4)}><Celular src="torneo.mp4" desde={TT.campeon} inclinar={-1} titulo="¡Y hay campeón!" sub="Final con penales si empatan" /></Sequence>
+    <Sequence from={s(19)}><CierreTorneo /></Sequence>
+    <Audio src={staticFile("musica.wav")} volume={0.6} />
   </AbsoluteFill>
 );

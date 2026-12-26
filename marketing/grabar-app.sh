@@ -37,7 +37,7 @@ fi
 SALIDA="marketing/video/public/app.mp4"
 ARGS="-demoGuion"; DURA=34
 # ./grabar-app.sh torneo → recorrido de torneos (semis y campeón) en marketing/video/public/torneo.mp4
-if [ "${1:-}" = "torneo" ]; then SALIDA="marketing/video/public/torneo.mp4"; ARGS="-demoTorneo"; DURA=36; fi
+if [ "${1:-}" = "torneo" ]; then SALIDA="marketing/video/public/torneo.mp4"; ARGS="-demoTorneo"; DURA=42; fi
 xcrun simctl io "$U" recordVideo --codec=h264 --force "$SALIDA" > /dev/null 2>&1 &
 GRABADOR=$!
 sleep 2

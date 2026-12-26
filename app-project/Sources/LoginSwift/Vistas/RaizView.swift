@@ -148,10 +148,15 @@ struct RaizView: View {
         if argumentos.contains("-demoTorneo") {
             tienda.cargarTorneosDemo()
             await esperar(3)
-            pestana = .competir; await esperar(4)
-            camino.append(Ruta.torneo("demo-semis")); await esperar(6)
-            camino = []; await esperar(2)
-            camino.append(Ruta.torneo("demo-final")); await esperar(8)
+            pestana = .competir; await esperar(3.5)
+            camino.append(Ruta.torneo("demo-abierto")); await esperar(4.5)
+            tienda.demoInvitar(); await esperar(3)
+            if let invitacion = tienda.invitacionesParaMi("demo-abierto").first { tienda.responderInvitacion(invitacion, aceptar: true) }
+            await esperar(3.5)
+            camino = []; await esperar(1.5)
+            camino.append(Ruta.torneo("demo-semis")); await esperar(5)
+            camino = []; await esperar(1.5)
+            camino.append(Ruta.torneo("demo-final")); await esperar(6)
             return
         }
         guard argumentos.contains("-demoGuion") else { return }
