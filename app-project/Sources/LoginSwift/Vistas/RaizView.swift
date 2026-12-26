@@ -144,9 +144,18 @@ struct RaizView: View {
         guard argumentos.contains("-demo") else { return }
         tienda.mostrarBienvenida = false
         tienda.novedades = []
-        guard argumentos.contains("-demoGuion") else { return }
         func esperar(_ segundos: Double) async { try? await Task.sleep(nanoseconds: UInt64(segundos * 1_000_000_000)) }
-        await esperar(4)
+        if argumentos.contains("-demoTorneo") {
+            tienda.cargarTorneosDemo()
+            await esperar(3)
+            pestana = .competir; await esperar(4)
+            camino.append(Ruta.torneo("demo-semis")); await esperar(6)
+            camino = []; await esperar(2)
+            camino.append(Ruta.torneo("demo-final")); await esperar(8)
+            return
+        }
+        guard argumentos.contains("-demoGuion") else { return }
+                await esperar(4)
         pestana = .mapa; await esperar(4)
         pestana = .crear; await esperar(4)
         pestana = .mapa; await esperar(1)

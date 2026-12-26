@@ -44,7 +44,7 @@ const Pasto: React.FC = () => {
 
 // ---------- Celular con la grabación real del simulador ----------
 // public/app.mp4 sale de marketing/grabar-app.sh (la app de verdad, en modo demo).
-const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string }> = ({ desde, inclinar = 0, titulo }) => {
+const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string; src?: string }> = ({ desde, inclinar = 0, titulo, src = "app.mp4" }) => {
   const e = useEntrada(0, 120);
   const e2 = useEntrada(6, 180);
   const f = useCurrentFrame();
@@ -67,7 +67,7 @@ const Celular: React.FC<{ desde: number; inclinar?: number; titulo: string }> = 
         boxShadow: "0 60px 120px rgba(0,0,0,.6), 0 0 0 4px #2a2a2a",
       }}>
         <div style={{ width: W, height: H, borderRadius: 80, overflow: "hidden" }}>
-          <OffthreadVideo src={staticFile("app.mp4")} startFrom={Math.round(desde * 30)} muted style={{ width: W, height: H }} />
+          <OffthreadVideo src={staticFile(src)} startFrom={Math.round(desde * 30)} muted style={{ width: W, height: H }} />
         </div>
       </div>
     </AbsoluteFill>
@@ -179,5 +179,38 @@ export const Reel: React.FC = () => (
     <Subtitulos />
     <Audio src={staticFile("voz.mp3")} />
     <Audio src={staticFile("musica.wav")} volume={0.22} />
+  </AbsoluteFill>
+);
+
+// ---------- Reel de torneos (versión 34) ----------
+// public/torneo.mp4 sale de `marketing/grabar-app.sh torneo` (app real, torneos inventados).
+const GanchoTorneo: React.FC = () => {
+  const f = useCurrentFrame();
+  const e = useEntrada(0, 160);
+  const e2 = useEntrada(22, 160);
+  return (
+    <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+      <Pasto />
+      <div style={{ ...titular, fontSize: 130, color: C.blanco, textAlign: "center", lineHeight: 1.02, transform: `scale(${e})`, textShadow: "0 10px 0 rgba(0,0,0,.3)" }}>
+        ¿Y si el fulbito<br />de los jueves
+      </div>
+      <div style={{ ...titular, fontSize: 120, color: C.barra, background: C.lima, padding: "6px 40px", whiteSpace: "nowrap", borderRadius: R, marginTop: 30, transform: `scale(${e2}) rotate(${Math.sin(f / 5) * 1.5}deg)` }}>
+        tuviera campeón?
+      </div>
+      <div style={{ fontSize: 180, marginTop: 40, transform: `scale(${e2})` }}>🏆</div>
+    </AbsoluteFill>
+  );
+};
+
+const TT = { lista: 6.2, semis: 10.8, campeon: 19.8 };
+
+export const ReelTorneo: React.FC = () => (
+  <AbsoluteFill style={{ background: C.fondo }}>
+    <Sequence durationInFrames={s(2.6)}><GanchoTorneo /></Sequence>
+    <Sequence from={s(2.6)} durationInFrames={s(2.6)}><Celular src="torneo.mp4" desde={TT.lista} inclinar={-1.5} titulo="Armá el torneo" /></Sequence>
+    <Sequence from={s(5.2)} durationInFrames={s(4)}><Celular src="torneo.mp4" desde={TT.semis} inclinar={1.5} titulo="Tabla y semis" /></Sequence>
+    <Sequence from={s(9.2)} durationInFrames={s(4)}><Celular src="torneo.mp4" desde={TT.campeon} inclinar={-1} titulo="¡Y hay campeón!" /></Sequence>
+    <Sequence from={s(13.2)}><Cierre /></Sequence>
+    <Audio src={staticFile("musica.wav")} volume={0.5} />
   </AbsoluteFill>
 );

@@ -1047,6 +1047,50 @@ import Observation
         torneos.filter { ($0.estado != .cancelado || $0.organizadorId == perfil.id) && !bloqueado($0.organizadorId) }.sorted { $0.fecha < $1.fecha }
     }
 
+    #if DEBUG && !SKIP
+    /// Para grabar publicidades: dos torneos inventados, uno en semis y otro con campeón.
+    func cargarTorneosDemo() {
+        let nombres = ["yo": "Los Pibes", "b": "Atlético Martes", "c": "Villa Pelota", "d": "Deportivo Asado"]
+        let ids = ["yo", "b", "c", "d"]
+        func liga() -> [PartidoTorneo] {
+            var lista = Fixture.armar(ids)
+            let orden = ["yo": 0, "b": 1, "c": 2, "d": 3]
+            for i in lista.indices {
+                let gana = (orden[lista[i].local] ?? 0) < (orden[lista[i].visitante] ?? 0)
+                lista[i].golesLocal = gana ? 3 : 1
+                lista[i].golesVisitante = gana ? 1 : 3
+            }
+            return lista
+        }
+        let lugar = Coordenada(latitud: -34.5822, longitud: -58.4312)
+        let inicio = Date().addingTimeInterval(-28 * 86400)
+        var semis = Torneo(id: "demo-semis", nombre: "Copa de los Jueves", formato: .cinco, zona: "Palermo", lugar: lugar, fecha: inicio, organizadorId: "martin", organizadorNombre: "Martín V.", maxEquipos: 4, estado: .jugando)
+        semis.partidos = liga()
+        var semisJugadas = Fixture.faseFinal(Fixture.tabla(ids.map { Equipo(id: $0, torneoId: "demo-semis", nombre: nombres[$0] ?? "") }, semis.partidos))
+        semisJugadas[0].golesLocal = 2
+        semisJugadas[0].golesVisitante = 0
+        semis.partidos += semisJugadas
+        var final = semis
+        final.id = "demo-final"
+        final.nombre = "Liga de Verano"
+        final.estado = .terminado
+        final.partidos[final.partidos.count - 1].golesLocal = 2
+        final.partidos[final.partidos.count - 1].golesVisitante = 2
+        final.partidos[final.partidos.count - 1].golesLocal = 5
+        final.partidos[final.partidos.count - 1].golesVisitante = 4
+        if var ultima = Fixture.finalPendiente(final.partidos) {
+            ultima.golesLocal = 3
+            ultima.golesVisitante = 1
+            final.partidos.append(ultima)
+        }
+        torneos = [semis, final]
+        for t in [semis, final] {
+            equiposPorTorneo[t.id] = ids.map { Equipo(id: $0, torneoId: t.id, nombre: nombres[$0] ?? "") }
+            inscriptosPorTorneo[t.id] = [Inscripto(id: perfil.id, torneoId: t.id, nombre: perfil.nombre, equipo: "yo")]
+        }
+    }
+    #endif
+
     func esOrganizador(_ torneo: Torneo) -> Bool { torneo.organizadorId == perfil.id }
 
     func equipos(_ torneoId: String) -> [Equipo] {
