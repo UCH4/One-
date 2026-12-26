@@ -530,3 +530,33 @@ REEL8 = {
 }
 for nombre, cuerpo in REEL8.items():
     sacar(nombre, f'<div class="historia">{cuerpo}</div>', 1080, 1920, clase="")
+
+# Versión 34: torneos con semis, final y campeón. Equipos y resultados de ejemplo.
+def llave(final=True):
+    def cruce(etq, a, b, ga, gb, pen=""):
+        ca, cb = ("lima", "tenue") if ga > gb or pen.startswith("a") else ("tenue", "lima")
+        p = f'<p class="tenue" style="font-size:24px;margin:8px 0 0">Penales {pen[1:]}</p>' if pen else ""
+        return (f'<div class="panel" style="padding:22px 28px;margin-bottom:16px"><div class="tenue" style="font-size:24px">{etq}</div>'
+                f'<div class="fila"><span class="{ca}">{a}</span><b>{ga}</b></div><div class="fila"><span class="{cb}">{b}</span><b>{gb}</b></div>{p}</div>')
+    s = cruce("Semi · 1° vs 4°", "Los Pibes", "La Scaloneta", 3, 1) + cruce("Semi · 2° vs 3°", "Atlético Martes", "Villa Pelota", 2, 2, "a4-3")
+    if final:
+        s += cruce("Final", "Los Pibes", "Atlético Martes", 1, 2)
+    return s
+POSTS9 = {
+  "9-torneos-v34-1": f'''{marca("Versión 34 · 1/4")}<h1 style="font-size:132px;margin-top:90px">Ahora el<br>torneo tiene<br><span class="lima">campeón</span></h1>
+    <p class="texto parejo">Termina la liga y se juegan semis y final. Con los resultados de verdad.</p>
+    <div class="abajo"><span class="boton">Deslizá →</span></div>''',
+  "9-torneos-v34-2": f'''{marca("2/4")}<h1 style="font-size:110px">Semis:<br>1° vs 4°,<br><span class="lima">2° vs 3°</span></h1>
+    <p class="texto parejo" style="font-size:34px">Cuando termina la liga, el organizador arma la fase final. La final se arma sola con los ganadores.</p>
+    <div class="abajo">{llave(False)}</div>''',
+  "9-torneos-v34-3": f'''{marca("3/4")}<h1 style="font-size:110px">Acá no hay<br><span class="lima">empate</span></h1>
+    <p class="texto parejo" style="font-size:34px">En la fase final, si terminan iguales, se cargan los penales y pasa el que ganó.</p>
+    <div class="abajo">{llave()}</div>''',
+  "9-torneos-v34-4": f'''{marca("4/4")}<h1 style="font-size:110px">El campeón,<br><span class="lima">arriba de todo</span></h1>
+    <div class="panel" style="margin-top:50px;text-align:center;padding:50px"><div class="tenue" style="font-size:30px">CAMPEÓN</div>
+      <div style="font-size:84px;font-weight:900" class="lima">Atlético Martes</div><p class="tenue" style="font-size:28px">Ganó la final 2 a 1</p></div>
+    <div class="abajo" style="display:flex;align-items:center;gap:30px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">Prueba cerrada en Google Play. Si tenés Android y jugás con amigos, anotate.</p></div>''',
+}
+for nombre, cuerpo in POSTS9.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")

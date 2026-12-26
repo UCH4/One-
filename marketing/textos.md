@@ -313,3 +313,8 @@ El carrusel de la 20 va en lugar del de la 18: el link y la insignia de fundador
 
 Las historias v18-1 y v18-2 quedan de reserva. La v18-2 muestra el link sin el formulario: si la usás, mejor después de la placa 5/7.
 El carrusel de la 18 también queda de reserva, para empujar la insignia antes de salir en las tiendas (sacale "Versión 18" de la tapa).
+
+## Versión 34 (26/12/2026): torneos con semis, final y campeón
+
+Carrusel de 4 placas: `posts/9-torneos-v34-1.png` a `-4.png` (equipos y resultados de ejemplo). Texto en `textos/9-torneos-v34.txt`.
+Propuesta: martes 29/12 a las 20:00. Sin publicar: esperar el ok de Ucha.
