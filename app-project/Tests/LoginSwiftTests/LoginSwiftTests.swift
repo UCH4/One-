@@ -67,11 +67,10 @@ import Foundation
     }
 
     @Test func laListaDeLocalidadesSeFiltraEscribiendo() throws {
-        #expect(Localidades.partidos(con: "").count == Localidades.partidos.count)
-        #expect(Localidades.partidos(con: "almirante") == ["Almirante Brown"])
-        #expect(Localidades.partidos(con: "zzqq").isEmpty)
-        #expect(Localidades.de("Almirante Brown", con: "burz").map { $0.nombre } == ["Burzaco"])
-        #expect(Localidades.de("Almirante Brown", con: "palermo").isEmpty)
+        #expect(Localidades.partidos(de: "Buenos Aires", con: "almirante") == ["Almirante Brown"])
+        #expect(Localidades.partidos(de: "Buenos Aires", con: "zzqq").isEmpty)
+        #expect(Localidades.de("Almirante Brown", en: "Buenos Aires", con: "burz").map { $0.nombre } == ["Burzaco"])
+        #expect(Localidades.de("Almirante Brown", en: "Buenos Aires", con: "palermo").isEmpty)
     }
 
     @Test func sinConexionSoloSePuedeMirar() throws {
@@ -115,18 +114,22 @@ import Foundation
     }
 
     @Test func estaTodaLaProvincia() throws {
-        #expect(Localidades.partidos.count == 136)
-        #expect(Localidades.partidos.first == "Capital Federal")
+        // Todo el país: la Ciudad y Buenos Aires primero, y las 24 jurisdicciones.
+        #expect(Localidades.provincias.count == 24)
+        #expect(Localidades.provincias.first == "Ciudad de Buenos Aires")
+        #expect(Localidades.partidos(de: "Buenos Aires").count == 135)
+        #expect(Localidades.buscar("villa carlos paz").first?.provincia == "Córdoba")
         #expect(Localidades.buscar("llavallol").first?.partido == "Lomas de Zamora")
         #expect(Localidades.buscar("turde").first?.nombre == "Turdera")
         #expect(Localidades.buscar("nunez").first?.nombre == "Núñez")
-        #expect(Localidades.de("Lomas de Zamora").contains(where: { $0.nombre == "Banfield" }))
+        #expect(Localidades.de("Lomas de Zamora", en: "Buenos Aires").contains(where: { $0.nombre == "Banfield" }))
         #expect(Localidades.buscar("x").isEmpty)
         let adrogue = Coordenada(latitud: -34.7985, longitud: -58.3920)
         #expect(Localidades.precisar("Almirante Brown", en: adrogue) == "Adrogué")
         #expect(Localidades.precisar("Palermo", en: adrogue) == "Palermo")
         #expect(Localidades.precisar("Gran Buenos Aires", en: adrogue) == "Adrogué")
-        #expect(Localidades.precisar("", en: Coordenada(latitud: -31.4, longitud: -64.2)) == "")
+        // Ahora también hay localidades de Córdoba: ya no queda vacío.
+        #expect(!Localidades.precisar("", en: Coordenada(latitud: -31.4, longitud: -64.2)).isEmpty)
         #expect(Localidades.precisar("Malvinas Argentinas", en: adrogue) == "Malvinas Argentinas")
     }
 

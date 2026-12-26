@@ -3,6 +3,12 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
+## En preparación (versión 39)
+
+- **Toda la Argentina**: al elegir zona, primero la provincia (24), después partido o departamento y localidad. 3930 localidades de Georef (datos.gob.ar). Buscar por nombre encuentra en todo el país.
+- Búsqueda de localidades más rápida (nombres sin acentos calculados una sola vez).
+- Android más fluido en chats largos: la lista de mensajes se dibuja a medida que se ve.
+
 ## Versión 38 (26/12/2026, en revisión en Play)
 
 - **Administrar → Cuentas y bots**: lista de cuentas con señales de bot (sin zona, sin puestos, sin @usuario, nombre al azar o con números, sin ubicación) y botón para marcarlas (`one_sospechas`). Solo para `one_admins`.

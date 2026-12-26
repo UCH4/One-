@@ -199,7 +199,8 @@ struct ChatView: View {
             // Permite mover la lista hasta un mensaje.
             ScrollViewReader { lector in
                 ScrollView {
-                    VStack(spacing: 10) {
+                    // Lazy: dibuja solo los mensajes que se ven (en Android, chats largos andan mucho más fluidos).
+                    LazyVStack(spacing: 10) {
                         if mensajes.isEmpty {
                             Vacio(titulo: "Sin mensajes todavía", detalle: esGrupo ? "Lo ven todos los del grupo." : esAmigo ? "Solo lo ven ustedes dos." : (esTorneo ? "Escribí el primero: armá equipo o coordiná las fechas." : "Escribí el primero para coordinar el partido."))
                         }
