@@ -3,7 +3,16 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
-## Versión 33 (26/12/2026, en revisión en Play)
+## Versión 34 (26/12/2026, en revisión en Play)
+**Para quien juega**
+- **Torneos con semis, final y campeón**: cuando termina la liga, el organizador arma la fase final (1° vs 4° y 2° vs 3°; con 3 equipos, final directa). La final se arma sola con los ganadores de las semis. En fase final no hay empate: se suman los penales. La llave muestra goles reales y arriba aparece el campeón.
+
+**Interno**
+- App Check en Android con Play Integrity (todavía no exigido).
+- Reglas: hasta 31 partidos por torneo (28 de liga + 2 semis + final). Publicadas.
+- Claves de Firebase limitadas a la app y a 5 APIs.
+
+## Versión 33 (26/12/2026, aprobada en Play)
 **Para quien juega**
 - **Partido fijo con repetición a medida**: cada 3 días, todas las semanas, cada 2 semanas o una vez por mes,
   y cuántos partidos en total (o sin fin). Se elige al crear y al editar; el detalle muestra "Se repite: …".
