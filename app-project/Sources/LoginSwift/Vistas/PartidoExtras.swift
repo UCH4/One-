@@ -229,6 +229,8 @@ struct DesafioView: View {
                         TextField("Nombre de tu equipo", text: $equipo, prompt: Text("Nombre de tu equipo").foregroundStyle(Tema.tenue))
                             .textFieldStyle(.plain)
                             .enCampo(fondo: Tema.fondo)
+                            // En una revancha ya viene con el nombre del equipo.
+                            .onAppear { if equipo.isEmpty { equipo = partido.equipo } }
                         BotonSecundario(texto: "Desafiar a otro partido", fondo: Tema.fondo) { eligiendo = true }
                     }
                 }

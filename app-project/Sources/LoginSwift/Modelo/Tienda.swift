@@ -1108,6 +1108,14 @@ import Observation
     /// Para grabar publicidades: dos torneos inventados, uno en semis y otro con campeón.
     /// Resultado del vs de la publicidad: perdimos 2 a 3.
     func cargarRevanchaDemo() {
+        grupos = [Grupo(id: "g-pibes", nombre: "Los Pibes", duenoId: "yo", miembros: ["yo": "Juan", "bruno": "Bruno D.", "sofi": "Sofi A.", "nico": "Nico R.", "lucia": "Lucía M."])]
+        rankingGrupos = [
+            FilaRanking(id: "g-martes", nombre: "Atlético Martes", zona: "Palermo", puntos: 1086, jugados: 6, ganados: 5, empatados: 0, perdidos: 1),
+            FilaRanking(id: "g-villa", nombre: "Villa Pelota", zona: "Villa Crespo", puntos: 1047, jugados: 5, ganados: 3, empatados: 1, perdidos: 1),
+            FilaRanking(id: "g-pibes", nombre: "Los Pibes", zona: "Palermo", puntos: 1012, jugados: 4, ganados: 2, empatados: 0, perdidos: 2),
+            FilaRanking(id: "g-asado", nombre: "Deportivo Asado", zona: "Belgrano", puntos: 978, jugados: 4, ganados: 1, empatados: 1, perdidos: 2),
+            FilaRanking(id: "g-jueves", nombre: "Los del Jueves", zona: "Colegiales", puntos: 951, jugados: 3, ganados: 0, empatados: 1, perdidos: 2),
+        ]
         resultados["rv1"] = ResultadoCargado(resultado: Resultado(partidoId: "rv1", golesA: 2, golesB: 3, goles: ["yo": 1, "nico": 1], comentario: "", version: 1), validaciones: [])
     }
 
@@ -2366,7 +2374,7 @@ import Observation
     private(set) var rankingGrupos: [FilaRanking] = []
 
     func cargarRankingGrupos() async {
-        guard let nube, let lista = try? await nube.traerRankingGrupos() else { return }
+        guard let nube, let lista = try? await nube.traerRankingGrupos(), !lista.isEmpty || rankingGrupos.isEmpty else { return }
         rankingGrupos = lista
     }
 

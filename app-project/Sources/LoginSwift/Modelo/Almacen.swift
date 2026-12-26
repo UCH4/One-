@@ -116,6 +116,7 @@ enum DatosDePrueba {
         mio.puestoOrganizador = "pivot"
         mio.vsId = "rv2"
         mio.equipo = "Los Pibes"
+        mio.grupoId = "g-pibes"
         var rival = Partido(id: "rv2", formato: .cinco, direccion: "Canchas Pacífico", zona: "Palermo", lugar: Coordenada(latitud: -34.5822, longitud: -58.4312), fecha: ayer, organizadorId: "martin", organizadorNombre: "Martín V.", cupos: [Cupo(posicion: .arquero, cantidad: 1), Cupo(posicion: .ala, cantidad: 3)], aceptados: ["t1": "arquero", "t2": "ala", "t3": "ala", "t4": "ala"])
         rival.puestoOrganizador = "pivot"
         rival.vsId = "rv1"

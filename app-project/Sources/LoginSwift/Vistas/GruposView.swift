@@ -224,7 +224,10 @@ struct GrupoView: View {
                         HStack {
                             Text(Fechas.dia(partido.fecha)).foregroundStyle(Tema.tenue)
                             Spacer()
-                            Text("\(EquiposParejos.nombres[0]) \(r.golesA) - \(r.golesB) \(EquiposParejos.nombres[1])").fontWeight(.semibold)
+                            // En un vs: nuestro equipo contra el rival; si no, Claros contra Oscuros.
+                            let rival = partido.esVs ? (tienda.partido(partido.vsId)?.equipo ?? "Rival") : EquiposParejos.nombres[1]
+                            let nuestro = partido.esVs ? (partido.equipo.isEmpty ? grupo.nombre : partido.equipo) : EquiposParejos.nombres[0]
+                            Text("\(nuestro) \(r.golesA) - \(r.golesB) \(rival)").fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.7)
                         }
                         .font(.subheadline)
                     }

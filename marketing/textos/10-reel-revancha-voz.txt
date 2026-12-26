@@ -1,9 +1,14 @@
-# Reel 10: revancha (versión 37). Una línea por escena, en orden. Generar en ElevenLabs v3 con la voz de Tomás.
-# Guardar el mp3 como marketing/video/public/voz.mp3 y correr:
+# Reel 10: revancha (versión 37). Una línea por escena, en orden (11). ElevenLabs v3, voz Tomás.
+# Guardar como marketing/video/public/voz.mp3 y correr:
 # node marketing/video/armar-reel.mjs ReelRevancha marketing/textos/10-reel-revancha-voz.txt posts/10-reel-revancha.mp4
-[desafiante] ¿Te ganaron el partido del jueves... y no te lo sacás de la cabeza?
-En One el resultado queda cargado. Dos a tres. [suspira] Duele.
-Pero tocás "Armar la revancha"...
-y se arma el mismo partido: misma cancha, misma hora, y tu equipo con el lugar guardado.
-Después los desafiás... [ríe] y si ganás, sumás al ranking de grupos.
+[desafiante] ¿Te ganaron el jueves... y no te lo sacás de la cabeza?
+En One armás tu grupo fijo, con los de siempre.
+Y jugás grupo contra grupo: cada uno arma su equipo.
+Al final, los dos organizadores cargan el resultado. Sin discusión.
+¿Perdiste? Tocás "Armar la revancha"...
+y queda el mismo partido, misma cancha y hora, con tu equipo con el lugar guardado.
+[emocionado] ¡Y esta vez ganaste!
+[risa nerviosa] Uno a uno... ¿y el desempate?
+Los desafiás otra vez. Al mejor de tres.
+Y cada victoria suma en el ranking de grupos: ganarle a uno de arriba vale más.
 [emocionado] Bajate One gratis en Google Play... y mandáselo al que te ganó.

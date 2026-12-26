@@ -12,31 +12,60 @@ const aclarar = (hex: string, k: number) => {
   return `rgb(${c(n >> 16)}, ${c((n >> 8) & 255)}, ${c(n & 255)})`;
 };
 
-export const Cubo: React.FC<{ x: number; y: number; z: number; color: string; s?: number }> = ({ x, y, z, color, s = 1 }) => {
-  const l = U * s;
-  const cara = (t: string, k: number): React.CSSProperties => ({
-    position: "absolute", width: l, height: l, background: aclarar(color, k), transform: t,
-    boxShadow: "inset 0 0 0 2px rgba(0,0,0,.12)",
+// Bloque de w x d x h cubos (no hace falta que sea cúbico): sirve para piernas, brazos, pelo.
+export const Bloque: React.FC<{ x: number; y: number; z: number; color: string; w?: number; d?: number; h?: number }> = ({ x, y, z, color, w = 1, d = 1, h = 1 }) => {
+  const W = w * U, D = d * U, H = h * U;
+  const cara = (ancho: number, alto: number, t: string, k: number): React.CSSProperties => ({
+    position: "absolute", left: 0, top: 0, width: ancho, height: alto, background: aclarar(color, k), transform: t,
+    transformOrigin: "0 0", boxShadow: "inset 0 0 0 1.5px rgba(0,0,0,.14)",
   });
   return (
-    <div style={{ position: "absolute", width: l, height: l, transformStyle: "preserve-3d", transform: `translate3d(${x * U}px, ${y * U}px, ${z * U}px)` }}>
-      <div style={cara(`translateZ(${l}px)`, 1.15)} />
-      <div style={cara(`rotateX(90deg) translateZ(${0}px)`, 0.8)} />
-      <div style={cara(`rotateX(-90deg) translateZ(${-l}px) translateY(${0}px)`, 0.8)} />
-      <div style={cara(`rotateY(90deg) translateZ(${l}px) translateX(${0}px)`, 0.65)} />
-      <div style={cara(`rotateY(-90deg)`, 0.65)} />
+    <div style={{ position: "absolute", left: 0, top: 0, transformStyle: "preserve-3d", transform: `translate3d(${x * U}px, ${y * U}px, ${z * U}px)` }}>
+      {/* arriba */}
+      <div style={cara(W, D, `translateZ(${H}px)`, 1.18)} />
+      {/* frente (mira a la cámara) y atrás */}
+      <div style={cara(W, H, `translateY(${D}px) rotateX(90deg)`, 0.9)} />
+      <div style={cara(W, H, `rotateX(90deg)`, 0.7)} />
+      {/* costados */}
+      <div style={cara(H, D, `translateX(${W}px) rotateY(-90deg)`, 0.75)} />
+      <div style={cara(H, D, `rotateY(-90deg)`, 0.6)} />
     </div>
   );
 };
 
-// Un jugador: piernas, cuerpo con la camiseta y cabeza. salto en cubos.
-const Jugador: React.FC<{ x: number; y: number; camiseta: string; salto?: number }> = ({ x, y, camiseta, salto = 0 }) => (
-  <>
-    <Cubo x={x} y={y} z={salto} color="#2a2a2a" s={0.9} />
-    <Cubo x={x} y={y} z={0.9 + salto} color={camiseta} s={0.9} />
-    <Cubo x={x + 0.1} y={y + 0.1} z={1.8 + salto} color="#e8b98a" s={0.7} />
-  </>
+export const Cubo: React.FC<{ x: number; y: number; z: number; color: string; s?: number }> = ({ x, y, z, color, s = 1 }) => (
+  <Bloque x={x} y={y} z={z} color={color} w={s} d={s} h={s} />
 );
+
+// Un jugador de bloques: botines, piernas, short, camiseta con número, brazos, cara y pelo.
+// salto: cuánto se eleva; brazos arriba al festejar.
+const PIEL = ["#e8b98a", "#c98d5e", "#f1cba5", "#8d5a3b"];
+const PELO = ["#2b1d12", "#5a3a1e", "#111111", "#c9a24a"];
+const Jugador: React.FC<{ x: number; y: number; camiseta: string; short?: string; salto?: number; festeja?: boolean; n?: number }> = ({ x, y, camiseta, short = "#1b1b1b", salto = 0, festeja = false, n = 0 }) => {
+  const z = salto;
+  const piel = PIEL[n % PIEL.length];
+  const pelo = PELO[(n * 3) % PELO.length];
+  return (
+    <>
+      {/* sombra en el pasto */}
+      <div style={{ position: "absolute", left: (x - 0.1) * U, top: (y - 0.1) * U, width: 0.9 * U, height: 0.7 * U, borderRadius: "50%", background: `rgba(0,0,0,${0.3 - salto * 0.15})`, transform: "translateZ(1px)" }} />
+      <Bloque x={x} y={y} z={z} color="#f4f4f4" w={0.3} d={0.45} h={0.15} />
+      <Bloque x={x + 0.4} y={y} z={z} color="#f4f4f4" w={0.3} d={0.45} h={0.15} />
+      <Bloque x={x} y={y + 0.05} z={z + 0.15} color={piel} w={0.3} d={0.3} h={0.5} />
+      <Bloque x={x + 0.4} y={y + 0.05} z={z + 0.15} color={piel} w={0.3} d={0.3} h={0.5} />
+      <Bloque x={x - 0.02} y={y} z={z + 0.6} color={short} w={0.74} d={0.42} h={0.3} />
+      <Bloque x={x - 0.02} y={y} z={z + 0.9} color={camiseta} w={0.74} d={0.42} h={0.6} />
+      {/* brazos: al costado, o arriba si festeja */}
+      <Bloque x={x - 0.27} y={y + 0.06} z={z + (festeja ? 1.3 : 0.85)} color={festeja ? piel : camiseta} w={0.25} d={0.3} h={festeja ? 0.65 : 0.6} />
+      <Bloque x={x + 0.74} y={y + 0.06} z={z + (festeja ? 1.3 : 0.85)} color={festeja ? piel : camiseta} w={0.25} d={0.3} h={festeja ? 0.65 : 0.6} />
+      <Bloque x={x + 0.07} y={y + 0.0} z={z + 1.5} color={piel} w={0.6} d={0.5} h={0.5} />
+      <Bloque x={x + 0.05} y={y - 0.02} z={z + 1.92} color={pelo} w={0.64} d={0.54} h={0.16} />
+      {/* ojos */}
+      <Bloque x={x + 0.2} y={y + 0.48} z={z + 1.72} color="#111111" w={0.08} d={0.04} h={0.08} />
+      <Bloque x={x + 0.45} y={y + 0.48} z={z + 1.72} color="#111111" w={0.08} d={0.04} h={0.08} />
+    </>
+  );
+};
 
 // La cancha: 16 x 10 cubos, con franjas, líneas y arcos.
 const ANCHO = 16, LARGO = 10;
@@ -102,8 +131,8 @@ export const GanchoVoxel: React.FC = () => {
     <AbsoluteFill>
       <Fondo />
       <Cancha giro={giro} zoom={1.3} inclinacion={55}>
-        {nuestros.map(([x, y], i) => <Jugador key={`n${i}`} x={x} y={y} camiseta={C.lima} />)}
-        {rivales.map(([x, y], i) => <Jugador key={`r${i}`} x={x} y={y} camiseta="#e04848" salto={f > 40 ? Math.abs(Math.sin((f + i * 4) / 5)) * 0.8 : 0} />)}
+        {nuestros.map(([x, y], i) => <Jugador key={`n${i}`} n={i} x={x} y={y} camiseta={C.lima} />)}
+        {rivales.map(([x, y], i) => <Jugador key={`r${i}`} n={i + 2} x={x} y={y} camiseta="#e04848" short="#f4f4f4" festeja={f > 40} salto={f > 40 ? Math.abs(Math.sin((f + i * 4) / 5)) * 0.8 : 0} />)}
         <Cubo x={bx} y={by} z={bz} color="#ffffff" s={0.45} />
       </Cancha>
       <Marcador texto="2 - 3" color={C.blanco} e={gol} />
@@ -125,12 +154,12 @@ export const CierreVoxel: React.FC = () => {
       <Fondo />
       <AbsoluteFill style={{ transform: "translateY(-120px)" }}>
         <Cancha giro={giro} zoom={1.35} inclinacion={55}>
-          {nuestros.map(([x, y], i) => <Jugador key={`n${i}`} x={x + 2} y={y} camiseta={C.lima} salto={Math.abs(Math.sin((f + i * 6) / 6)) * 1.1} />)}
-          {rivales.map(([x, y], i) => <Jugador key={`r${i}`} x={x - 1} y={y} camiseta="#e04848" />)}
+          {nuestros.map(([x, y], i) => <Jugador key={`n${i}`} n={i} x={x + 2} y={y} camiseta={C.lima} festeja salto={Math.abs(Math.sin((f + i * 6) / 6)) * 1.1} />)}
+          {rivales.map(([x, y], i) => <Jugador key={`r${i}`} n={i + 2} x={x - 1} y={y} camiseta="#e04848" short="#f4f4f4" />)}
           <Cubo x={7.6} y={4.6} z={0.1} color="#ffffff" s={0.45} />
         </Cancha>
       </AbsoluteFill>
-      <Marcador texto="REVANCHA" color={C.lima} e={e} />
+      <Marcador texto="SERIE 2-1" color={C.lima} e={e} />
       <div style={{ position: "absolute", bottom: 170, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", transform: `scale(${e2})` }}>
         <div style={{ ...titular, fontSize: 78, color: C.blanco, textAlign: "center", lineHeight: 1.05, textShadow: "0 6px 0 rgba(0,0,0,.3)" }}>Mandáselo al que<br />te ganó 👇</div>
         <div style={{ display: "flex", alignItems: "center", gap: 28, marginTop: 34 }}>
@@ -138,6 +167,60 @@ export const CierreVoxel: React.FC = () => {
           <div style={{ background: C.lima, color: C.barra, fontFamily: fuente, fontWeight: 800, fontSize: 46, padding: "24px 44px", borderRadius: R * 2, transform: `scale(${1 + Math.sin(f / 6) * 0.03})` }}>Gratis en Google Play</div>
         </div>
       </div>
+    </AbsoluteFill>
+  );
+};
+
+// Texto de abajo, en la franja lima o blanco.
+const Cartel: React.FC<{ texto: string; e: number; lima?: boolean }> = ({ texto, e, lima = true }) => (
+  <div style={{ position: "absolute", bottom: 300, left: 0, right: 0, textAlign: "center", transform: `scale(${e})` }}>
+    <span style={{ ...titular, fontSize: 96, color: lima ? C.barra : C.blanco, background: lima ? C.lima : "transparent", padding: "6px 34px", borderRadius: R, whiteSpace: "nowrap", textShadow: lima ? "none" : "0 6px 0 rgba(0,0,0,.35)" }}>{texto}</span>
+  </div>
+);
+
+// ---------- La revancha jugada: ahora el gol es nuestro ----------
+export const RevanchaVoxel: React.FC = () => {
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const giro = interpolate(f, [0, 150], [12, -6]);
+  const t = Math.min(1, Math.max(0, (f - 8) / 36));
+  const bx = interpolate(t, [0, 1], [6.8, 16.4]);
+  const by = interpolate(t, [0, 1], [3.9, 4.4]);
+  const bz = Math.sin(t * Math.PI) * 2.4 + 0.2;
+  const gol = f > 44;
+  const e = spring({ frame: f - 44, fps, config: { damping: 10, stiffness: 160 } });
+  const e2 = useEntrada(56, 180);
+  return (
+    <AbsoluteFill>
+      <Fondo />
+      <Cancha giro={giro} zoom={1.3} inclinacion={55}>
+        {nuestros.map(([x, y], i) => <Jugador key={`n${i}`} n={i} x={x + (gol ? 3 : 0)} y={y} camiseta={C.lima} festeja={gol} salto={gol ? Math.abs(Math.sin((f + i * 5) / 5)) * 1 : 0} />)}
+        {rivales.map(([x, y], i) => <Jugador key={`r${i}`} n={i + 2} x={x} y={y} camiseta="#e04848" short="#f4f4f4" />)}
+        <Cubo x={bx} y={by} z={bz} color="#ffffff" s={0.45} />
+      </Cancha>
+      <Marcador texto={gol ? "3 - 1" : "2 - 1"} color={gol ? C.lima : C.blanco} e={gol ? e : 1} />
+      <Cartel texto="¡Revancha ganada!" e={e2} />
+    </AbsoluteFill>
+  );
+};
+
+// ---------- El desempate: serie 1 a 1, al mejor de 3 ----------
+export const DesempateVoxel: React.FC = () => {
+  const f = useCurrentFrame();
+  const giro = interpolate(f, [0, 150], [-20, -4]);
+  const e = useEntrada(0, 160);
+  const e2 = useEntrada(22, 170);
+  // Los dos equipos frente a frente en el medio, mirándose.
+  return (
+    <AbsoluteFill>
+      <Fondo />
+      <Cancha giro={giro} zoom={1.3} inclinacion={55}>
+        {nuestros.map(([x, y], i) => <Jugador key={`n${i}`} n={i} x={5.4 + (i % 2) * 0.9} y={1.6 + i * 1.5} camiseta={C.lima} salto={Math.abs(Math.sin((f + i * 7) / 9)) * 0.25} />)}
+        {rivales.map(([x, y], i) => <Jugador key={`r${i}`} n={i + 2} x={9.4 - (i % 2) * 0.9} y={1.6 + i * 1.5} camiseta="#e04848" short="#f4f4f4" salto={Math.abs(Math.sin((f + i * 5) / 9)) * 0.25} />)}
+        <Cubo x={7.75} y={4.7} z={0.1 + Math.abs(Math.sin(f / 6)) * 1.2} color="#ffffff" s={0.45} />
+      </Cancha>
+      <Marcador texto="SERIE 1-1" color={C.blanco} e={e} />
+      <Cartel texto="¿Y el desempate?" e={e2} />
     </AbsoluteFill>
   );
 };

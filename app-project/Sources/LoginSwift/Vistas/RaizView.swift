@@ -42,6 +42,7 @@ enum Ruta: Hashable {
     case chatAmigo(String)
     case grupos
     case grupo(String)
+    case rankingGrupos
     case chatGrupo(String)
     /// Perfil público de otro jugador (id y nombre, que se muestra mientras carga el resto).
     case jugador(String, String)
@@ -87,6 +88,7 @@ struct RaizView: View {
                 case .amigos: AmigosView()
                 case .chatAmigo(let id): ChatView(partidoId: id, esTorneo: false, esAmigo: true)
                 case .grupos: GruposView(abrir: abrir)
+                case .rankingGrupos: RankingGruposView()
                 case .grupo(let id): GrupoView(grupoId: id, abrir: abrir)
                 case .chatGrupo(let id): ChatView(partidoId: id, esTorneo: false, esAmigo: false, esGrupo: true)
                 case .jugador(let id, let nombre): JugadorView(jugadorId: id, nombreConocido: nombre)
@@ -148,11 +150,19 @@ struct RaizView: View {
         if argumentos.contains("-demoRevancha") {
             tienda.cargarRevanchaDemo()
             await esperar(2.5)
+            // 1. Tu grupo fijo.
+            camino.append(Ruta.grupo("g-pibes")); await esperar(5)
+            camino = []; await esperar(0.8)
+            // 2. El vs de ayer: perdimos 2 a 3, y el botón de la revancha.
             camino.append(Ruta.detalle("rv1")); await esperar(7)
+            // 3. La revancha armada, con lugar guardado y para desafiar.
             if let nuevo = tienda.repetir("rv1") {
                 camino = []; await esperar(0.8)
-                camino.append(Ruta.detalle(nuevo)); await esperar(8)
+                camino.append(Ruta.detalle(nuevo)); await esperar(6)
             }
+            // 4. El ranking de grupos.
+            camino = []; await esperar(0.8)
+            camino.append(Ruta.rankingGrupos); await esperar(6)
             return
         }
         if argumentos.contains("-demoTorneo") {
