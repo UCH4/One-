@@ -79,9 +79,12 @@ export const ReelFalta1: React.FC = () => {
   const escenas = [
     <ChatMuerto />,
     <FaltaUno />,
-    <Celular desde={8} titulo="Abrí One" sub="Partidos y jugadores cerca tuyo" />,
-    <Celular desde={18.5} titulo="Publicá «Falta 1»" sub="Le avisa a los de tu zona y tu puesto" />,
-    <Celular desde={26} titulo="Y se suman solos" sub="Aceptás y listo" />,
+    <Celular desde={6.6} titulo="Abrí One" sub="Partidos y jugadores cerca tuyo" />,
+    <Celular desde={12} titulo="Armalo en segundos" sub="Cancha, hora, formato y cuántos faltan" />,
+    <Celular desde={9.8} titulo="Publicá «Falta 1»" sub="Le avisa a los de tu zona y tu puesto" />,
+    <Celular desde={18.5} titulo="¿Urgente? Ofrecé refuerzo" sub="Pagás unos pesos y viene seguro" />,
+    <Celular desde={30} titulo="Y se suman solos" sub="Ves su perfil y aceptás" />,
+    <Celular desde={26} titulo="Después del partido" sub="Resultado, figura y notas" />,
     <FaltaUno llega />,
     <Cierre />,
   ];

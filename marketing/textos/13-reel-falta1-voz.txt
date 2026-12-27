@@ -1,9 +1,12 @@
-# Reel 13: "Falta 1". Una línea por escena (7). ElevenLabs v3, voz Tomás.
+# Reel 13: "Falta 1". Una línea por escena (10). ElevenLabs v3, voz Tomás.
 # Guardar como marketing/video/public/voz-falta1.mp3 y avisar.
 [frustrado] Falta uno para hoy... y en el grupo, visto por ocho y nadie contesta.
 Nueve de diez. Y el partido en dos horas.
-[entusiasmado] Abrí One: ves partidos y jugadores cerca tuyo.
+[entusiasmado] Abrí One: ves partidos y jugadores cerca tuyo, en el mapa.
+Armás el partido en segundos: cancha, hora, formato y cuántos te faltan.
 Publicás "falta uno", y le avisa a los de tu zona que juegan en ese puesto.
-Se suman solos. Vos aceptás y listo.
+¿Es urgente? Ofrecé un refuerzo: pagás unos pesos y viene seguro.
+Se suman solos: ves su perfil, su reputación, y aceptás.
+Y después del partido, cargás el resultado, votás la figura y calificás a tus compañeros.
 [emocionado] Equipo completo, en dos minutos... ¡y sin rogarle a nadie!
 Mandáselo al amigo que siempre falta. Link en la bio.
