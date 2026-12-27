@@ -63,6 +63,7 @@ struct CrearView: View {
     @State private var vecesFijo: Int = 0
 
     var body: some View {
+        ScrollViewReader { lector in
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(solapa == 0 ? "Armá un partido" : "Mis partidos").font(Tema.titular(36))
@@ -75,6 +76,10 @@ struct CrearView: View {
             }
             .foregroundStyle(Color.white)
             .padding(20)
+        }
+        #if DEBUG && !SKIP
+        .task { await completarDemo(lector) }
+        #endif
         }
         .background(Tema.fondo)
         .sheet(item: $paraCompartir) { partido in
@@ -129,7 +134,7 @@ struct CrearView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("¿Dónde se juega?").font(.headline)
+                Text("¿Dónde se juega?").font(.headline).id("demo-donde")
                 // Buscador y mapa. exacto: pide el punto justo.
                 SelectorLugar(lugar: $lugar, cerca: tienda.perfil.punto, sugerencia: "Dirección, cancha o enlace", marcador: "Cancha", exacto: true)
                     // Al cambiar el id, la vista se crea de nuevo y queda vacía.
@@ -147,7 +152,7 @@ struct CrearView: View {
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Cuándo").font(.headline)
+                Text("Cuándo").font(.headline).id("demo-cuando")
                 // Selector de fecha y hora del sistema.
                 DatePicker("Fecha y hora", selection: $fecha, displayedComponents: [.date, .hourAndMinute])
             }
@@ -208,7 +213,7 @@ struct CrearView: View {
             }
             jugadoresSumados
             VStack(alignment: .leading, spacing: 8) {
-                Text(vs ? "¿A quién busca cada equipo?" : "¿A quién buscás?").font(.headline)
+                Text(vs ? "¿A quién busca cada equipo?" : "¿A quién buscás?").font(.headline).id("demo-busco")
                 Toggle("Estoy solo yo", isOn: $soloYo).tint(Tema.lima)
                 Text(soloYo ? "Se busca todo el equipo menos tu puesto. Bajá lo que ya tengas cubierto." : "Sumá los puestos que te faltan, o tocá \"Estoy solo yo\" para buscar el equipo entero.")
                     .font(.footnote)
@@ -279,7 +284,7 @@ struct CrearView: View {
                 Text(pendiente).font(.footnote).foregroundStyle(Tema.tenue)
             }
             // Se habilita cuando no falta nada.
-            BotonPrincipal(texto: "Publicar partido", activo: pendiente == nil) { publicar() }
+            BotonPrincipal(texto: "Publicar partido", activo: pendiente == nil) { publicar() }.id("demo-publicar")
         }
     }
 
@@ -393,6 +398,36 @@ struct CrearView: View {
         .buttonStyle(.plain)
         .seleccionado(elegido)
     }
+
+    #if DEBUG && !SKIP
+    /// Reel "Falta 1": completa el formulario solo, despacio, y lo publica (argumento -demoFalta1).
+    private func completarDemo(_ lector: ScrollViewProxy) async {
+        guard ProcessInfo.processInfo.arguments.contains("-demoFalta1"), publicados == 0 else { return }
+        func esperar(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        await esperar(1.2)
+        withAnimation { lector.scrollTo("demo-donde", anchor: .top) }
+        await esperar(0.8)
+        direccion = "La Canchita"
+        lugar = Lugar(nombre: "La Canchita", detalle: "Palermo", zona: "Palermo", punto: Coordenada(latitud: -34.5880, longitud: -58.4260))
+        await esperar(1.6)
+        withAnimation(.easeInOut(duration: 0.8)) { lector.scrollTo("demo-cuando", anchor: .top) }
+        await esperar(0.6)
+        fecha = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 3600.0).rounded(.down) * 3600.0 + 2 * 3600.0)
+        await esperar(1.6)
+        withAnimation(.easeInOut(duration: 0.9)) { lector.scrollTo("demo-busco", anchor: .top) }
+        await esperar(1.0)
+        tocoCantidades = true
+        var una: [Posicion: Int] = [:]
+        una[.arquero] = 1
+        cantidades = una
+        await esperar(2.2)
+        withAnimation(.easeInOut(duration: 0.9)) { lector.scrollTo("demo-publicar", anchor: .bottom) }
+        await esperar(1.6)
+        publicar()
+        await esperar(2.6)
+        paraCompartir = nil
+    }
+    #endif
 
     // Publica el partido.
     private func publicar() {

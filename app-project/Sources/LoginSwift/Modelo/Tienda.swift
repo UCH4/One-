@@ -1171,6 +1171,20 @@ import Observation
             + [Inscripto(id: perfil.id, torneoId: abierto.id, nombre: perfil.nombre, equipo: "")]
     }
 
+    /// Para grabar el reel "Falta 1": mi partido de hoy en 2 horas, con un solo lugar libre (arquero).
+    func cargarFalta1Demo() {
+        let hora = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 3600.0).rounded(.down) * 3600.0 + 2 * 3600.0)
+        let partido = Partido(id: "f1", formato: .cinco, direccion: "La Canchita", zona: "Palermo", lugar: Coordenada(latitud: -34.5880, longitud: -58.4260), fecha: hora, organizadorId: perfil.id, organizadorNombre: perfil.nombre,
+                              cupos: [Cupo(posicion: .arquero, cantidad: 1)], aceptados: ["martin": "pivot", "sofi": "cierre", "nico": "ala", "bruno": "ala"], precio: 4500)
+        datos.partidos.removeAll { $0.id == "f1" }
+        datos.partidos.insert(partido, at: 0)
+    }
+
+    /// Para grabar: un arquero pide entrar como refuerzo.
+    func demoPedidoFalta1(_ partidoId: String) {
+        datos.solicitudes.append(Solicitud(id: "f1_tomi", partidoId: partidoId, organizadorId: perfil.id, jugadorId: "tomi", jugadorNombre: "Tomi G.", posicion: .arquero, estado: .pendiente, alquilado: true))
+    }
+
     /// Para grabar: el capitán de Atlético Martes me invita.
     func demoInvitar() {
         invitacionesRecibidas["demo-abierto"] = [Invitacion(torneoId: "demo-abierto", equipo: "am", jugador: perfil.id, nombreEquipo: "Atlético Martes")]

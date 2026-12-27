@@ -63,6 +63,13 @@ struct DetalleView: View {
             }
             return
         }
+        if argumentos.contains("-demoFalta1") {
+            // Primera vez: baja hasta "Pedir refuerzo". Con el equipo completo, se queda arriba.
+            guard let partido = tienda.partido(partidoId), tienda.lugaresLibres(partido) > 0 else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            withAnimation(.easeInOut(duration: 1.4)) { lector.scrollTo("demo-refuerzo", anchor: .center) }
+            return
+        }
         guard argumentos.contains("-demoGuion"), let partido = tienda.partido(partidoId) else { return }
         try? await Task.sleep(nanoseconds: 1_300_000_000)
         withAnimation(.easeInOut(duration: 1.2)) {

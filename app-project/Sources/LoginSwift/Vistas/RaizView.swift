@@ -165,6 +165,28 @@ struct RaizView: View {
             camino.append(Ruta.rankingGrupos); await esperar(6)
             return
         }
+        if argumentos.contains("-demoFalta1") {
+            await esperar(2.5)
+            // 1. Armás el partido: la pantalla Crear se completa sola y lo publica (CrearView).
+            pestana = .crear; await esperar(15.5)
+            let id = tienda.ultimoCreado?.id ?? "f1"
+            if tienda.ultimoCreado == nil { tienda.cargarFalta1Demo() }
+            // 2. Tu partido: falta 1 (arquero). Baja solo hasta "Pedir refuerzo" y "Avisar a la zona".
+            camino.append(Ruta.detalle(id)); await esperar(4.5)
+            // Avisa a los de la zona.
+            tienda.avisarUrgente(id); await esperar(2.5)
+            // 3. Opcional: ofrecés un refuerzo.
+            tienda.ofrecerPago(id, monto: 3000); await esperar(4)
+            // 4. Te llega el pedido de un arquero.
+            tienda.demoPedidoFalta1(id)
+            camino = []; pestana = .avisos; await esperar(4)
+            camino.append(Ruta.solicitante("f1_tomi")); await esperar(4)
+            // 5. Lo aceptás: equipo completo.
+            tienda.responder("f1_tomi", aceptar: true)
+            camino = []; await esperar(0.8)
+            camino.append(Ruta.detalle(id)); await esperar(5)
+            return
+        }
         if argumentos.contains("-demoTorneo") {
             tienda.cargarTorneosDemo()
             await esperar(3)
