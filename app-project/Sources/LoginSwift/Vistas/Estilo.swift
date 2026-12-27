@@ -26,6 +26,8 @@ enum Tema {
     static let cespedClaro = Color(red: 0.125, green: 0.463, blue: 0.325)
     // Color de lo importante y lo elegido.
     static let lima = Color(red: 0.847, green: 0.953, blue: 0.306)
+    /// Premio de la carta dorada (Embajador).
+    static let dorado = Color(red: 0.95, green: 0.77, blue: 0.25)
     // Texto secundario.
     static let tenue = Color(red: 0.788, green: 0.871, blue: 0.827)
     // Errores y avisos.

@@ -309,6 +309,18 @@ struct ResultadoPartidoView: View {
         }
     }
 
+    /// El cartel para mandar al grupo: "5 - 3", quién ganó y los goleadores.
+    private func cartelResultado(_ r: Resultado) -> CartelMes {
+        let goleadores = r.goles.keys.sorted { (r.goles[$0] ?? 0) > (r.goles[$1] ?? 0) }
+        var renglones = ["\(nombres[0]) \(r.golesA) - \(r.golesB) \(nombres[1])"]
+        renglones.append(r.golesA == r.golesB ? "Empate" : "Ganó " + (r.golesA > r.golesB ? nombres[0] : nombres[1]))
+        for id in goleadores.prefix(3) {
+            let n = r.goles[id] ?? 0
+            renglones.append("⚽ \(tienda.nombreEn(partido, id))" + (n > 1 ? " x\(n)" : ""))
+        }
+        return CartelMes(nombre: partido.direccion, numeros: renglones, companero: Fechas.dia(partido.fecha), titulo: "RESULTADO")
+    }
+
     private var nombres: [String] {
         partido.esVs ? [partido.equipo, tienda.rival(partido)?.equipo ?? "Rival"] : EquiposParejos.nombres
     }
@@ -328,6 +340,7 @@ struct ResultadoPartidoView: View {
         if !r.comentario.isEmpty {
             Text(r.comentario).font(.footnote).foregroundStyle(Tema.tenue)
         }
+        CompartirResultado(cartel: cartelResultado(r))
         HStack(spacing: 6) {
             Image(systemName: cargado.validado ? "checkmark.circle.fill" : "info.circle.fill").foregroundStyle(cargado.validado ? Tema.lima : Tema.tenue)
             Text(cargado.validado ? "Validado por los que jugaron" : "Falta que lo validen \(Resultado.validacionesNecesarias) de los que jugaron")
@@ -796,5 +809,31 @@ struct DeudoresView: View {
                 .disabled(listo)
             }
         }
+    }
+}
+
+/// Botón para mandar el resultado como imagen (al grupo, a historias). En Android se dibuja en CampeonAndroid.kt.
+struct CompartirResultado: View {
+    let cartel: CartelMes
+    #if !SKIP && canImport(UIKit)
+    @State private var imagen: URL? = nil
+    #endif
+
+    var body: some View {
+        #if SKIP
+        BotonSecundario(texto: "Compartir resultado", fondo: Tema.fondo) {
+            compartirMesAndroid(nombre: cartel.nombre, numeros: cartel.numeros.joined(separator: "\n"), companero: cartel.companero, titulo: cartel.titulo, archivo: "resultado-one.png", aviso: "Compartir resultado")
+        }
+        #elseif canImport(UIKit)
+        Group {
+            if let imagen {
+                ShareLink(item: imagen) {
+                    Label("Compartir resultado", systemImage: "square.and.arrow.up").fontWeight(.semibold).foregroundStyle(Tema.lima)
+                        .frame(maxWidth: .infinity).frame(minHeight: 44)
+                }
+            }
+        }
+        .task(id: cartel.numeros) { imagen = CartelMes.guardar(cartel, archivo: "resultado-one.png") }
+        #endif
     }
 }

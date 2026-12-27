@@ -24,7 +24,8 @@ struct BuscarView: View {
         // Partidos que pasan los filtros, del más cercano al más lejano.
         let partidos = tienda.enMapa()
         // El tocado o, si no hay, el más cercano.
-        let elegido = partidos.first(where: { $0.id == elegidoId }) ?? partidos.first
+        // Si no tocó ninguno: primero uno de mis canchas favoritas, si hay.
+        let elegido = partidos.first(where: { $0.id == elegidoId }) ?? partidos.first(where: { tienda.esFavorita($0) }) ?? partidos.first
         VStack(spacing: 0) {
             VStack(spacing: 10) {
                 // Al elegir un lugar, el mapa va hasta ahí.
@@ -295,6 +296,7 @@ struct BuscarView: View {
         if let partido {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
+                    if tienda.esFavorita(partido) { Icono(nombre: "star.fill", tamano: 18.0, color: Tema.dorado) }
                     Text(tienda.esMio(partido) ? "Tu partido" : tienda.titulo(partido)).font(Tema.titular(28)).lineLimit(1)
                     // Se paga o es gratis, de un vistazo.
                     if !partido.textoPago.isEmpty { EtiquetaPago(texto: partido.textoPago, gratis: partido.gratis) }

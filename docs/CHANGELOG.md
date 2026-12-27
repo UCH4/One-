@@ -3,6 +3,13 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
+## En preparación (versión 41)
+
+- **Compartir resultado**: en el partido, el resultado sale como imagen ("RESULTADO", marcador, quién ganó y goleadores) para mandar al grupo o a historias. iPhone y Android.
+- **Carta dorada**: invitá 3 amigos con tu link (logro Embajador) y tu carta de jugador pasa a dorada. En el perfil se ve el avance (0 de 3) y el botón "Mandar mi link".
+- **¿Jugás esta semana?**: el jueves a las 12, si no tenés partido esa semana y hay partidos cerca, te avisa cuántos hay (si estás en racha, sigue el aviso de la racha).
+- **Canchas favoritas**: ⭐ en el partido guarda la cancha; al buscar, sus partidos salen primero y con estrella.
+
 ## Versión 40
 
 - **Toda la Argentina**: al elegir zona, primero la provincia (24), después partido o departamento y localidad. 3930 localidades de Georef (datos.gob.ar). Buscar por nombre encuentra en todo el país.

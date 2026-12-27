@@ -16,7 +16,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 /// Dibuja la tarjeta de jugador (la misma de TarjetaView) y abre "Compartir" de Android con la imagen.
-internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, media: Int, nivel: String, rep: Int, tester: Boolean, foto: String, nota: String = "") {
+internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: Int, organizados: Int, figura: Int, media: Int, nivel: String, rep: Int, tester: Boolean, foto: String, nota: String = "", dorada: Boolean = false) {
     val actividad = PermisoAvisos.actividadActual?.get() ?: return
     val ancho = 1080
     val alto = 1600
@@ -28,7 +28,7 @@ internal fun compartirTarjetaAndroid(nombre: String, puesto: String, jugados: In
     val lima = Color.rgb(216, 243, 78)
     val tenue = Color.rgb(201, 222, 211)
     // El color del nivel: más brillante cuanto más alto (igual que en la app).
-    val acento = when (nivel) {
+    val acento = if (dorada) Color.rgb(242, 196, 64) else when (nivel) {
         "Crack" -> lima
         "Titular" -> Color.WHITE
         else -> tenue

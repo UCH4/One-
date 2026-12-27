@@ -95,6 +95,19 @@ enum Recordatorios {
         return Recordatorio(id: "racha-\(semana)", titulo: "🔥 \(e.racha) semanas seguidas", texto: "Esta semana todavía no jugaste. Buscá un partido y no pierdas la racha.", fecha: jueves)
     }
 
+    /// Los partidos de la semana en mi zona: jueves a las 12, si esta semana todavía no tengo partido y hay alguno cerca.
+    static func semana(cerca: Int, partidos: [Partido], yo: String, ahora: Date = Date()) -> Recordatorio? {
+        guard cerca > 0 else { return nil }
+        let semana = Estadisticas.semana(ahora)
+        let tiene = partidos.contains { !$0.cancelado && $0.fecha > ahora && Estadisticas.semana($0.fecha) == semana && ($0.aceptados[yo] != nil || $0.organizadorId == yo) }
+        guard !tiene else { return nil }
+        let lunes = Double(semana) * 7.0 * 86400.0 - 3.0 * 86400.0 + 3.0 * 3600.0
+        let jueves = Date(timeIntervalSince1970: lunes + 3.0 * 86400.0 + 12.0 * 3600.0)
+        guard jueves > ahora else { return nil }
+        let texto = cerca == 1 ? "Hay 1 partido cerca tuyo que busca gente. ¿Te sumás?" : "Hay \(cerca) partidos cerca tuyo que buscan gente. ¿Te sumás?"
+        return Recordatorio(id: "semana-\(semana)", titulo: "⚽ ¿Jugás esta semana?", texto: texto, fecha: jueves)
+    }
+
     /// La persona los puede apagar en Configurar perfil. Arrancan prendidos.
     static var activados: Bool {
         get { !UserDefaults.standard.bool(forKey: "one_sin_recordatorios") }

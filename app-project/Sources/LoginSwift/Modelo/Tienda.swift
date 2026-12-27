@@ -1775,7 +1775,14 @@ import Observation
     /// Vuelve a agendar los recordatorios si cambiaron mis partidos.
     func agendarRecordatorios(forzar: Bool = false) {
         var nuevos = Recordatorios.para(datos.partidos, yo: perfil.id)
-        if let racha = Recordatorios.racha(estadisticas, partidos: datos.partidos, yo: perfil.id) { nuevos.append(racha) }
+        if let racha = Recordatorios.racha(estadisticas, partidos: datos.partidos, yo: perfil.id) {
+            nuevos.append(racha)
+        } else {
+            // Sin racha que cuidar: los partidos de esta semana en mi zona, el jueves al mediodía.
+            let semana = Estadisticas.semana(Date())
+            let cerca = disponibles().filter { Estadisticas.semana($0.fecha) == semana && distancia($0) <= Double(perfil.radioKm) }.count
+            if let aviso = Recordatorios.semana(cerca: cerca, partidos: datos.partidos, yo: perfil.id) { nuevos.append(aviso) }
+        }
         guard forzar || nuevos != agendados else { return }
         agendados = nuevos
         Task { @MainActor in await Recordatorios.programar(nuevos) }
@@ -2177,6 +2184,34 @@ import Observation
 
     /// Cuántos entraron a One con mi link (para el logro Embajador).
     private(set) var traidos: Int = 0
+
+    // MARK: Canchas favoritas (se guardan en el teléfono)
+
+    /// Las canchas guardadas, por nombre simplificado ("la canchita palermo").
+    private(set) var favoritas: Set<String> = Set((UserDefaults.standard.string(forKey: "one_canchas_favoritas") ?? "").split(separator: "|").map { String($0) })
+
+    static func claveCancha(_ direccion: String) -> String {
+        Localidades.simple(direccion).trimmingCharacters(in: .whitespaces)
+    }
+
+    func esFavorita(_ partido: Partido) -> Bool {
+        favoritas.contains(Tienda.claveCancha(partido.direccion))
+    }
+
+    func cambiarFavorita(_ partido: Partido) {
+        let clave = Tienda.claveCancha(partido.direccion)
+        guard !clave.isEmpty else { return }
+        var nuevas = favoritas
+        if nuevas.contains(clave) { nuevas.remove(clave) } else { nuevas.insert(clave) }
+        favoritas = nuevas
+        UserDefaults.standard.set(nuevas.sorted().joined(separator: "|"), forKey: "one_canchas_favoritas")
+    }
+
+    /// Amigos que hay que traer para el premio.
+    static let metaInvitados = 3
+
+    /// Premio de Embajador: con 3 amigos que entraron por mi link, mi carta es dorada.
+    var cartaDorada: Bool { traidos >= Tienda.metaInvitados }
 
     func actualizarTraidos() async {
         guard let nube else { return }

@@ -645,6 +645,26 @@ import Foundation
         #expect(tarde.filter { $0.id.hasPrefix("p1-") }.map { $0.id } == ["p1-hora", "p1-llegada"])
     }
 
+    @Test func elAvisoDeLaSemanaSaleElJuevesSiNoTengoPartido() {
+        // Lunes 4/1/2027 a las 10 (Argentina): el jueves 7 a las 12 avisa.
+        let lunes = Date(timeIntervalSince1970: 1799067600.0 + 10.0 * 3600.0)
+        let aviso = Recordatorios.semana(cerca: 3, partidos: [Partido](), yo: "yo", ahora: lunes)
+        #expect(aviso != nil)
+        #expect(aviso?.texto.contains("3 partidos") == true)
+        if let aviso {
+            let horas = aviso.fecha.timeIntervalSince(lunes) / 3600.0
+            let enRango: Bool = horas > 60.0 && horas < 90.0
+            #expect(enRango)
+        }
+        // Sin partidos cerca, no molesta.
+        #expect(Recordatorios.semana(cerca: 0, partidos: [Partido](), yo: "yo", ahora: lunes) == nil)
+    }
+
+    @Test func laCanchaFavoritaSeGuardaSinAcentosNiMayusculas() {
+        #expect(Tienda.claveCancha("La Canchita Ñuñoa") == Tienda.claveCancha("la canchita ñuñoa"))
+        #expect(Tienda.claveCancha("Complejo Belgrano") != Tienda.claveCancha("Complejo Palermo"))
+    }
+
     @Test func elEnlaceDeInvitacionTraeElCodigo() {
         #expect(Tienda.codigoDeEnlace("https://one-avisos.almacena-gemini.workers.dev/amigo/k7p2qx") == "K7P2QX")
         #expect(Tienda.codigoDeEnlace("onefutbol://amigo/K7P2QX") == "K7P2QX")

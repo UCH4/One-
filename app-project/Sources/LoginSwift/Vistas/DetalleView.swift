@@ -81,7 +81,17 @@ struct DetalleView: View {
             .frame(height: 230)
             VStack(alignment: .leading, spacing: 14) {
                 Text(estado(partido)).font(.headline).foregroundStyle(Tema.lima)
-                Text(partido.direccion).font(Tema.titular(36))
+                HStack(alignment: .top) {
+                    Text(partido.direccion).font(Tema.titular(36))
+                    Spacer()
+                    // Guardar la cancha: sus partidos salen primero al buscar.
+                    Button { tienda.cambiarFavorita(partido) } label: {
+                        Icono(nombre: tienda.esFavorita(partido) ? "star.fill" : "star", tamano: 24.0, color: tienda.esFavorita(partido) ? Tema.dorado : Tema.tenue)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tienda.esFavorita(partido) ? "Sacar de mis canchas" : "Guardar en mis canchas")
+                }
                 if partido.esVs { versus(partido) }
                 // ¿Venís? y lugar guardado por un amigo.
                 ConfirmarView(partido: partido) { confirmar = true }

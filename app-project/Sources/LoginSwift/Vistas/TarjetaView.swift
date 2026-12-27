@@ -20,9 +20,12 @@ struct TarjetaJugador: View {
     var foto: Data? = nil
     /// Lo que le pusieron sus compañeros: "NOTA 7,5 · Crack". Vacío si todavía no tiene.
     var nota: String = ""
+    /// Premio por traer 3 amigos (logro Embajador): la carta pasa a dorada.
+    var dorada: Bool = false
 
-    /// Color del nivel: más brillante cuanto más alto.
+    /// Color del nivel: más brillante cuanto más alto. Dorada le gana a todo.
     private var acento: Color {
+        if dorada { return Tema.dorado }
         switch carta.nivel {
         case .debut: return Tema.tenue
         case .titular: return Color.white
@@ -194,14 +197,15 @@ struct MiTarjetaView: View {
             uid: tienda.perfil.id,
             version: tienda.versionFoto,
             foto: foto,
-            nota: tienda.notasPorJugador[tienda.perfil.id]?.textoCarta ?? ""
+            nota: tienda.notasPorJugador[tienda.perfil.id]?.textoCarta ?? "",
+            dorada: tienda.cartaDorada
         )
     }
 
     @ViewBuilder private func botonCompartir(_ tarjeta: TarjetaJugador) -> some View {
         #if SKIP
         BotonPrincipal(texto: fotoLista ? "Compartir" : "Preparando…", activo: fotoLista) {
-            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, media: tarjeta.carta.media, nivel: tarjeta.carta.nivel.rawValue, rep: tarjeta.carta.rep, tester: tarjeta.tester, foto: Fotos.archivoTemporal(foto), nota: tarjeta.nota)
+            compartirTarjetaAndroid(nombre: tarjeta.nombre, puesto: tarjeta.puesto, jugados: tarjeta.jugados, organizados: tarjeta.organizados, figura: tarjeta.figura, media: tarjeta.carta.media, nivel: tarjeta.carta.nivel.rawValue, rep: tarjeta.carta.rep, tester: tarjeta.tester, foto: Fotos.archivoTemporal(foto), nota: tarjeta.nota, dorada: tarjeta.dorada)
         }
         #elseif canImport(UIKit)
         if let imagen {

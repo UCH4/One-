@@ -68,7 +68,7 @@ internal fun compartirCampeonAndroid(torneo: String, campeon: String, final: Str
 }
 
 /// "Tu mes en One": el mismo cartel de ResumenMesView, dibujado para compartir en Android.
-internal fun compartirMesAndroid(nombre: String, numeros: String, companero: String) {
+internal fun compartirMesAndroid(nombre: String, numeros: String, companero: String, titulo: String = "MI MES EN ONE", archivo: String = "mes-one.png", aviso: String = "Compartir mi mes") {
     val actividad = PermisoAvisos.actividadActual?.get() ?: return
     val ancho = 1080
     val alto = 1350
@@ -100,7 +100,7 @@ internal fun compartirMesAndroid(nombre: String, numeros: String, companero: Str
         if (medida > 860f) p.textSize = tamano * 860f / medida
         lienzo.drawText(t, ancho / 2f, y, p)
     }
-    texto("MI MES EN ONE", 260f, 64f, tenue)
+    texto(titulo, 260f, 64f, tenue)
     texto(nombre.uppercase(), 380f, 96f, Color.WHITE)
     // Cada número en su renglón: "12 partidos", "5 goles"...
     var y = 560f
@@ -114,13 +114,13 @@ internal fun compartirMesAndroid(nombre: String, numeros: String, companero: Str
 
     val carpeta = File(actividad.cacheDir, "tarjetas")
     carpeta.mkdirs()
-    val archivo = File(carpeta, "mes-one.png")
-    archivo.outputStream().use { imagen.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    val uri = FileProvider.getUriForFile(actividad, actividad.packageName + ".tarjetas", archivo)
+    val salida = File(carpeta, archivo)
+    salida.outputStream().use { imagen.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val uri = FileProvider.getUriForFile(actividad, actividad.packageName + ".tarjetas", salida)
     val compartir = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    actividad.startActivity(Intent.createChooser(compartir, "Compartir mi mes"))
+    actividad.startActivity(Intent.createChooser(compartir, aviso))
 }

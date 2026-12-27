@@ -56,6 +56,7 @@ struct PerfilView: View {
                 // Mis números y mi tarjeta para compartir.
                 EstadisticasView()
                 BotonSecundario(texto: "Ver mi tarjeta de jugador") { viendoTarjeta = true }
+                InvitarPremioView()
                 ResumenLogros()
                 ResumenMesView()
                     .task { await tienda.cargarResultadosDelMes() }
@@ -565,10 +566,11 @@ struct CartelMes: View {
     let nombre: String
     let numeros: [String]
     let companero: String
+    var titulo: String = "MI MES EN ONE"
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("MI MES EN ONE").font(.caption).fontWeight(.bold).foregroundStyle(Tema.tenue).padding(.top, 30)
+            Text(titulo).font(.caption).fontWeight(.bold).foregroundStyle(Tema.tenue).padding(.top, 30)
             Text(nombre.uppercased()).font(Tema.titular(32)).foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.5)
             Spacer()
             ForEach(numeros, id: \.self) { Text($0).font(Tema.titular(30)).foregroundStyle(Tema.lima) }
@@ -584,11 +586,11 @@ struct CartelMes: View {
     }
 
     #if !SKIP && canImport(UIKit)
-    @MainActor static func guardar(_ cartel: CartelMes) -> URL? {
+    @MainActor static func guardar(_ cartel: CartelMes, archivo: String = "mes-one.png") -> URL? {
         let renderer = ImageRenderer(content: cartel.padding(30).background(Tema.barra))
         renderer.scale = 3.0
         guard let datos = renderer.uiImage?.pngData() else { return nil }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mes-one.png")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(archivo)
         try? datos.write(to: url)
         return url
     }
@@ -650,5 +652,40 @@ struct AdminCuentasView: View {
             await tienda.cargarCuentas()
             cargando = false
         }
+    }
+}
+
+/// "Invitá 3 amigos y tu carta pasa a dorada": cuántos entraron con mi link y el botón para mandarlo.
+struct InvitarPremioView: View {
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+        let traidos = min(tienda.traidos, Tienda.metaInvitados)
+        let listo = tienda.cartaDorada
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: listo ? "star.fill" : "person.2.fill").foregroundStyle(Tema.dorado)
+                Text(listo ? "¡Tu carta es dorada!" : "Invitá amigos, ganá la carta dorada").font(.headline)
+            }
+            Text(listo ? "Gracias por traer gente a One. Seguí invitando: más jugadores, más partidos cerca." : "Cuando \(Tienda.metaInvitados) amigos entren a One con tu link, tu carta de jugador pasa a dorada.")
+                .font(.footnote).foregroundStyle(Tema.tenue)
+            if !listo {
+                HStack(spacing: 6) {
+                    ForEach(0..<Tienda.metaInvitados, id: \.self) { i in
+                        Capsule().fill(i < traidos ? Tema.dorado : Tema.fondo).frame(height: 8)
+                    }
+                }
+                Text("\(traidos) de \(Tienda.metaInvitados)").font(.caption).foregroundStyle(Tema.tenue)
+            }
+            ShareLink(item: tienda.invitacion) {
+                Text("Mandar mi link").fontWeight(.semibold).foregroundStyle(Tema.barra)
+                    .frame(maxWidth: .infinity).frame(height: Tema.altoCampo)
+                    .background(Tema.dorado).clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .padding(16)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .task { await tienda.actualizarTraidos() }
     }
 }
