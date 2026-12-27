@@ -61,6 +61,9 @@ struct CrearView: View {
     // Partido fijo: cada cuántos días y cuántas veces en total (0 es sin fin).
     @State private var cadaDias: Int = 7
     @State private var vecesFijo: Int = 0
+    /// Solo para grabar el reel: el puesto que se resalta mientras se suma.
+    @State private var demoFoco: Posicion? = nil
+    @State private var demoToque: Bool = false
 
     var body: some View {
         ScrollViewReader { lector in
@@ -304,7 +307,11 @@ struct CrearView: View {
                 tocoCantidades = true
                 cantidades[posicion] = cantidad + 1
             }
+            .scaleEffect(demoFoco == posicion && demoToque ? 0.8 : 1.0)
+            .background(Circle().fill(Tema.lima.opacity(demoFoco == posicion && demoToque ? 0.6 : 0.0)))
         }
+        .padding(demoFoco == posicion ? 6.0 : 0.0)
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Tema.lima, lineWidth: demoFoco == posicion ? 4.0 : 0.0))
     }
 
     // Botón de + o -.
@@ -416,11 +423,19 @@ struct CrearView: View {
         await esperar(1.6)
         withAnimation(.easeInOut(duration: 0.9)) { lector.scrollTo("demo-busco", anchor: .top) }
         await esperar(1.0)
+        // Resalta "Arquero" y "toca" el +.
+        withAnimation { demoFoco = .arquero }
+        await esperar(1.4)
+        withAnimation(.easeOut(duration: 0.15)) { demoToque = true }
+        await esperar(0.25)
         tocoCantidades = true
         var una: [Posicion: Int] = [:]
         una[.arquero] = 1
         cantidades = una
-        await esperar(2.2)
+        withAnimation(.easeOut(duration: 0.2)) { demoToque = false }
+        await esperar(2.0)
+        withAnimation { demoFoco = nil }
+        await esperar(0.4)
         withAnimation(.easeInOut(duration: 0.9)) { lector.scrollTo("demo-publicar", anchor: .bottom) }
         await esperar(1.6)
         publicar()

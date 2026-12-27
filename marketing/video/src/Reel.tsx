@@ -73,7 +73,7 @@ export const Celular: React.FC<{ desde: number; inclinar?: number; titulo: strin
       </div>
       {sub ? (
         <div style={{ position: "absolute", bottom: 90, width: "100%", textAlign: "center", transform: `scale(${e2})` }}>
-          <span style={{ fontFamily: fuente, fontWeight: 800, fontSize: 54, color: C.blanco, background: "rgba(10,44,31,.88)", padding: "16px 30px", borderRadius: R, border: `3px solid ${C.lima}` }}>{sub}</span>
+          <div style={{ display: "inline-block", maxWidth: 940, fontFamily: fuente, fontWeight: 800, fontSize: 48, lineHeight: 1.22, color: C.blanco, background: "rgba(10,44,31,.92)", padding: "18px 34px", borderRadius: R, border: `3px solid ${C.lima}` }}>{sub}</div>
         </div>
       ) : null}
     </AbsoluteFill>

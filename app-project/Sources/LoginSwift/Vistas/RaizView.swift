@@ -168,7 +168,7 @@ struct RaizView: View {
         if argumentos.contains("-demoFalta1") {
             await esperar(2.5)
             // 1. Armás el partido: la pantalla Crear se completa sola y lo publica (CrearView).
-            pestana = .crear; await esperar(15.5)
+            pestana = .crear; await esperar(17.5)
             let id = tienda.ultimoCreado?.id ?? "f1"
             if tienda.ultimoCreado == nil { tienda.cargarFalta1Demo() }
             // 2. Tu partido: falta 1 (arquero). Baja solo hasta "Pedir refuerzo" y "Avisar a la zona".
