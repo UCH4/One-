@@ -184,7 +184,13 @@ struct Solapas: View {
     var body: some View {
         VStack(spacing: 0) {
             if muchas {
-                ScrollView(.horizontal, showsIndicators: false) { fila }
+                // Un degradé en el borde derecho avisa que hay más solapas deslizando.
+                ScrollView(.horizontal, showsIndicators: false) { fila.padding(.trailing, 28) }
+                    .overlay(alignment: .trailing) {
+                        LinearGradient(colors: [Tema.fondo.opacity(0.0), Tema.fondo], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 28)
+                            .allowsHitTesting(false)
+                    }
             } else {
                 fila
             }

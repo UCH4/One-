@@ -468,14 +468,26 @@ struct TarjetaEncuesta: View {
     var body: some View {
     let total = encuesta.votos.count
     let mio = encuesta.votos[tienda.perfil.id]
+    let abierta = encuesta.abierta()
+    let esMia = encuesta.autorId == tienda.perfil.id
     VStack(alignment: .leading, spacing: 8) {
-        Text(encuesta.pregunta).fontWeight(.semibold)
+        HStack {
+            Text(encuesta.pregunta).fontWeight(.semibold)
+            Spacer()
+            if !abierta {
+                Text("Cerrada").font(.caption).fontWeight(.bold).foregroundStyle(Tema.barra)
+                    .padding(.horizontal, 8).padding(.vertical, 3).background(Tema.tenue).clipShape(Capsule())
+            }
+        }
         Text("\(encuesta.autorNombre) · \(total == 1 ? "1 voto" : "\(total) votos")").font(.caption).foregroundStyle(Tema.tenue)
         ForEach(0..<encuesta.opciones.count, id: \.self) { i in
             let n = encuesta.cuantos(i)
+            let paso = encuesta.vencida(i)
             Button { tienda.votar(i, en: encuesta) } label: {
                 HStack {
                     Text(encuesta.opciones[i]).fontWeight(mio == i ? .bold : .regular)
+                        .strikethrough(paso)
+                    if paso { Text("ya pasó").font(.caption).foregroundStyle(Tema.tenue) }
                     Spacer()
                     Text("\(n)").fontWeight(.bold)
                 }
@@ -486,10 +498,16 @@ struct TarjetaEncuesta: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             .buttonStyle(.plain)
+            .disabled(!abierta || paso)
+            .opacity(paso ? 0.5 : 1.0)
         }
-        // Votación de horario: quien la armó crea el partido con el que más votos tiene.
-        if encuesta.esHorario && encuesta.autorId == tienda.perfil.id, let gana = encuesta.ganadora() {
+        // Votación de horario: quien la armó crea el partido con el que más votos tiene (si ese horario no pasó).
+        if encuesta.esHorario && esMia, let gana = encuesta.ganadoraVigente() {
             BotonPrincipal(texto: "Armar el partido: \(encuesta.opciones[gana])") { tienda.armarDesdeVotacion(encuesta, opcion: gana) }
+        }
+        if esMia && abierta {
+            Button("Cerrar encuesta") { tienda.cerrarEncuesta(encuesta) }
+                .font(.footnote).foregroundStyle(Tema.tenue)
         }
     }
     .padding(12)

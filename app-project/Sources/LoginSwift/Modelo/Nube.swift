@@ -312,6 +312,11 @@ enum Cambio {
         #endif
     }
 
+    /// Quien creó la encuesta la cierra.
+    func cerrarEncuesta(_ grupoId: String, _ encuestaId: String) async {
+        do { try await grupos.document(grupoId).collection("encuestas").document(encuestaId).updateData(["cerrada": true]) } catch { logger.error("No se pudo cerrar la encuesta: \(error)") }
+    }
+
     // MARK: Fotos del partido
 
     /// Las fichas de las fotos (solo las ven los que jugaron).
@@ -1763,6 +1768,7 @@ enum Fichas {
         }
         var e = Encuesta(id: id, grupoId: grupoId, autorId: autorId, autorNombre: texto(datos["autorNombre"]), pregunta: texto(datos["pregunta"]), opciones: opciones, fecha: Date(timeIntervalSince1970: fecha))
         e.votos = votos
+        e.cerrada = datos["cerrada"] as? Bool ?? false
         if let lista = datos["horarios"] as? [Any] {
             e.horarios = lista.compactMap { numero($0) }.map { Date(timeIntervalSince1970: $0) }
         }

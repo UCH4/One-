@@ -301,6 +301,26 @@ struct Encuesta: Identifiable, Hashable {
     var fecha: Date
     /// Votación de día y hora: un horario por opción (vacío en las encuestas comunes).
     var horarios: [Date] = []
+    /// La cerró quien la creó: ya no se vota.
+    var cerrada: Bool = false
+
+    /// Un horario que ya pasó no sirve: no se puede votar ni armar.
+    func vencida(_ opcion: Int, ahora: Date = Date()) -> Bool {
+        esHorario && opcion >= 0 && opcion < horarios.count && horarios[opcion] <= ahora
+    }
+
+    /// Se puede votar: no la cerraron, no pasaron los 7 días y (si es de horario) queda algún horario por delante.
+    func abierta(ahora: Date = Date()) -> Bool {
+        if cerrada || ahora > fecha.addingTimeInterval(Encuesta.dias * 86400.0) { return false }
+        if esHorario { return horarios.contains(where: { $0 > ahora }) }
+        return true
+    }
+
+    /// La ganadora que todavía sirve para armar el partido (horario por delante). Nil si no hay.
+    func ganadoraVigente(ahora: Date = Date()) -> Int? {
+        guard let g = ganadora(), !vencida(g, ahora: ahora) else { return nil }
+        return g
+    }
 
     /// Es una votación para elegir cuándo jugar.
     var esHorario: Bool { !horarios.isEmpty && horarios.count == opciones.count }

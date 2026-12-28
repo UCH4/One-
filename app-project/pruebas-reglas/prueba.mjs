@@ -643,6 +643,19 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('horario que no es número no', no(setDoc(doc(vota, 'one_grupos/gv/encuestas/h4'), { ...base, horarios: ['mañana', ahora + 172800] })));
   await t('encuesta común sigue andando', si(setDoc(doc(vota, 'one_grupos/gv/encuestas/h5'), base)));
   await t('votar un horario', si(updateDoc(doc(vota, 'one_grupos/gv/encuestas/h1'), { 'votos.vota': 1 })));
+  // Vencimiento y cierre.
+  await env.withSecurityRulesDisabled(async (c) => {
+    const f = c.firestore();
+    await setDoc(doc(f, 'one_grupos/gv'), { nombre: 'G', duenoId: 'vota', ids: ['vota', 'beto'], miembros: { vota: 'Vota', beto: 'Beto' } });
+    await setDoc(doc(f, 'one_grupos/gv/encuestas/v1'), { ...base, horarios: [ahora - 3600, ahora + 86400] });
+  });
+  await t('horario que ya pasó no se vota', no(updateDoc(doc(beto, 'one_grupos/gv/encuestas/v1'), { 'votos.beto': 0 })));
+  await t('horario que viene sí', si(updateDoc(doc(beto, 'one_grupos/gv/encuestas/v1'), { 'votos.beto': 1 })));
+  await t('otro no la cierra', no(updateDoc(doc(beto, 'one_grupos/gv/encuestas/h5'), { cerrada: true })));
+  await t('quien la creó la cierra', si(updateDoc(doc(vota, 'one_grupos/gv/encuestas/h5'), { cerrada: true })));
+  await t('cerrar y votar a la vez no', no(updateDoc(doc(vota, 'one_grupos/gv/encuestas/h1'), { cerrada: true, 'votos.vota': 0 })));
+  await t('cerrada no se vota', no(updateDoc(doc(beto, 'one_grupos/gv/encuestas/h5'), { 'votos.beto': 0 })));
+  await t('no se reabre', no(updateDoc(doc(vota, 'one_grupos/gv/encuestas/h5'), { cerrada: false })));
 }
 
 // Feed de amigos.

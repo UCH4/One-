@@ -5,6 +5,7 @@
 
 ## En preparación (versión 42)
 
+- **Encuestas que vencen** (spec 007): los horarios que ya pasaron no se votan, se cierran solas y el autor puede cerrarlas.
 - **Fotos del partido** (spec 006): en el partido, los que jugaron suben hasta 5 fotos cada uno (30 por partido), desde que empieza hasta 7 días después; la IA las revisa; se pueden compartir, el autor u organizador las borra y con 2 reportes se ocultan.
 - **Feed de amigos** (spec 001): solapa "Amigos" en Avisos con lo que hicieron tus amigos en 2 semanas (armó un partido, se sumó, logro) y reacciones; en Configurar "Mostrar mi actividad" y "Ver el feed". Nueva colección `one_actividad`.
 - **Votación de día y hora en grupos** (spec 005): en el grupo, "Nueva" → "Día y hora" con 2 a 4 horarios; cada uno vota el que le queda; quien la armó toca "Armar el partido" y se abre Crear con esa fecha y el grupo. También desde el chat del grupo: botón de calendario al lado de escribir, y la encuesta más nueva queda en una barra fija arriba (no se mezcla con los mensajes); al tocarla se vota. En Chats hay un atajo a "Mis grupos".

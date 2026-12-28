@@ -2724,8 +2724,18 @@ import Observation
         return true
     }
 
+    func cerrarEncuesta(_ encuesta: Encuesta) {
+        guard puedeCambiar(), encuesta.autorId == perfil.id, let nube else { return }
+        var lista = encuestasPorGrupo[encuesta.grupoId] ?? []
+        if let i = lista.firstIndex(where: { $0.id == encuesta.id }) {
+            lista[i].cerrada = true
+            encuestasPorGrupo[encuesta.grupoId] = lista
+        }
+        Task { @MainActor in await nube.cerrarEncuesta(encuesta.grupoId, encuesta.id) }
+    }
+
     func votar(_ opcion: Int, en encuesta: Encuesta) {
-        guard puedeCambiar(), opcion >= 0, opcion < encuesta.opciones.count else { return }
+        guard puedeCambiar(), opcion >= 0, opcion < encuesta.opciones.count, encuesta.abierta(), !encuesta.vencida(opcion) else { return }
         var lista = encuestasPorGrupo[encuesta.grupoId] ?? []
         if let i = lista.firstIndex(where: { $0.id == encuesta.id }) {
             lista[i].votos[perfil.id] = opcion

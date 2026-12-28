@@ -406,7 +406,16 @@ service cloud.firestore {
           && (request.resource.data.opciones.size() < 4 || opcionValida(request.resource.data.opciones[3]))
           && request.resource.data.votos == {}
           && fechaReciente(request.resource.data.fecha);
+        // Votar: solo si no está cerrada, y en las de horario, solo un horario que no pasó.
+        // Cerrarla: solo quien la creó (pone "cerrada" en true y nada más).
         allow update: if isAuthenticated() && dentro()
+          && resource.data.autorId == currentUID()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cerrada'])
+          && request.resource.data.cerrada == true;
+        allow update: if isAuthenticated() && dentro()
+          && resource.data.get('cerrada', false) == false
+          && (resource.data.get('horarios', []).size() == 0
+              || resource.data.horarios[request.resource.data.votos[currentUID()]] > request.time.toMillis() / 1000)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votos'])
           && request.resource.data.votos.diff(resource.data.votos).affectedKeys().hasOnly([currentUID()])
           && request.resource.data.votos[currentUID()] is int

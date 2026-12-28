@@ -1271,4 +1271,22 @@ import Foundation
         #expect(!FotoPartido.puedeSubir(partido, ahora: ahora.addingTimeInterval(8.0 * 86400.0)))
     }
 
+    // Encuestas: un horario que pasó no sirve; se cierran solas o las cierra el autor.
+    @Test func encuestasVencenYSeCierran() {
+        let ahora = Date()
+        var e = Encuesta(id: "e", grupoId: "g", autorId: "ana", autorNombre: "Ana", pregunta: "¿Cuándo?", opciones: ["a", "b"], fecha: ahora)
+        e.horarios = [ahora.addingTimeInterval(-3600.0), ahora.addingTimeInterval(86400.0)]
+        e.votos = ["x": 0, "y": 0, "z": 1]
+        #expect(e.vencida(0, ahora: ahora))
+        #expect(!e.vencida(1, ahora: ahora))
+        #expect(e.abierta(ahora: ahora))
+        #expect(e.ganadoraVigente(ahora: ahora) == nil)
+        #expect(!e.abierta(ahora: ahora.addingTimeInterval(2.0 * 86400.0)))
+        var comun = Encuesta(id: "c", grupoId: "g", autorId: "ana", autorNombre: "Ana", pregunta: "¿Pizza?", opciones: ["sí", "no"], fecha: ahora)
+        #expect(comun.abierta(ahora: ahora))
+        #expect(!comun.abierta(ahora: ahora.addingTimeInterval(8.0 * 86400.0)))
+        comun.cerrada = true
+        #expect(!comun.abierta(ahora: ahora))
+    }
+
 }
