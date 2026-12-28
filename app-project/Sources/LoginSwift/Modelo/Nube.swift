@@ -312,6 +312,75 @@ enum Cambio {
         #endif
     }
 
+    // MARK: Buscar jugadores
+
+    private var disponibles: CollectionReference { base.collection("one_disponibles") }
+
+    /// Aparezco en "Buscar jugadores": solo mi casilla aproximada y mis puestos (nunca la ubicación exacta).
+    func publicarDisponible(celda: String, puestos: [String]) async {
+        let datos: [String: Any] = ["celda": celda, "puestos": Array(puestos.prefix(3)), "desde": Date().timeIntervalSince1970]
+        do { try await disponibles.document(uid).setData(datos) } catch { logger.error("No se pudo aparecer en la búsqueda: \(error)") }
+    }
+
+    /// Dejo de aparecer.
+    func quitarDisponible() async {
+        do { try await disponibles.document(uid).delete() } catch { logger.error("No se pudo dejar de aparecer: \(error)") }
+    }
+
+    /// Los que aparecen en estas casillas: id -> puestos.
+    func buscarDisponibles(celdas: [String]) async -> [String: [String]] {
+        var lista: [Any] = []
+        for celda in celdas.prefix(10) { lista.append(celda) }
+        guard let encontrados = try? await disponibles.whereField("celda", in: lista).limit(to: 100).getDocuments() else { return [:] }
+        var resultado: [String: [String]] = [:]
+        for documento in encontrados.documents {
+            let puestos: [String] = (documento.data()["puestos"] as? [Any] ?? []).compactMap { $0 as? String }
+            resultado[documento.documentID] = puestos
+        }
+        return resultado
+    }
+
+    /// Perfiles por id, de a 30 (el máximo que acepta Firestore por consulta).
+    func traerPerfiles(ids: [String]) async -> [Perfil] {
+        var lista: [Perfil] = []
+        var desde = 0
+        while desde < ids.count {
+            var tanda: [Any] = []
+            var i = desde
+            while i < ids.count && i < desde + 30 {
+                tanda.append(ids[i])
+                i += 1
+            }
+            desde = i
+            if let encontrados = try? await perfiles.whereField(FieldPath.documentID(), in: tanda).getDocuments() {
+                for documento in encontrados.documents {
+                    if let perfil = Fichas.perfil(documento.documentID, documento.data()) { lista.append(perfil) }
+                }
+            }
+        }
+        return lista
+    }
+
+    /// Invita a un jugador: lo anota como invitado y suma 1 a su contador del día, todo junto.
+    /// Nadie puede leer el contador, así que prueba con 1, 2 y 3: entra el que corresponde.
+    func invitarCerca(partidoId: String, jugadorId: String, puesto: String) async -> Bool {
+        let dia = Int(Date().timeIntervalSince1970 / 86400.0)
+        for cuenta in 1...Disponibles.porDia {
+            let lote = base.batch()
+            lote.updateData(["invitados.\(jugadorId)": puesto, "ultimoInvitado": jugadorId], forDocument: partidos.document(partidoId))
+            let limite: [String: Any] = ["cuenta": cuenta, "partidoId": partidoId, "jugadorId": jugadorId]
+            lote.setData(limite, forDocument: base.collection("one_limite_invitaciones").document("\(jugadorId)_\(dia)"))
+            do {
+                try await lote.commit()
+                await avisarEvento(["tipo": "invitacionCerca", "partidoId": partidoId, "jugadorId": jugadorId])
+                return true
+            } catch {
+                logger.error("Invitación \(cuenta) rechazada: \(error)")
+            }
+        }
+        return false
+    }
+
     /// Le pide al servidor que avise a los demás de lo que acabo de hacer. Si falla, no pasa nada grave.
     /// Qué le cuenta al servidor cada cambio. Puede ser más de una cosa (sacar a alguien también libera su lugar).
     static func eventos(_ cambio: Cambio, uid: String) -> [[String: String]] {
@@ -376,20 +445,25 @@ enum Cambio {
 
     /// Le pide al servidor que avise a los demás de lo que acabo de hacer. Si falla, no pasa nada grave.
     private func avisarServidor(_ cambio: Cambio) async {
-        guard !Nube.servidorAvisos.isEmpty, let url = URL(string: Nube.servidorAvisos) else { return }
         for evento in Nube.eventos(cambio, uid: uid) {
-            do {
-                guard let usuario = Auth.auth().currentUser else { return }
-                let token = try await usuario.getIDToken()
-                var pedido = URLRequest(url: url)
-                pedido.httpMethod = "POST"
-                pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
-                pedido.httpBody = try JSONEncoder().encode(evento)
-                _ = try await URLSession.shared.data(for: pedido)
-            } catch {
-                logger.error("No se pudo avisar al servidor: \(error)")
-            }
+            await avisarEvento(evento)
+        }
+    }
+
+    /// Manda un solo evento al servidor de avisos.
+    private func avisarEvento(_ evento: [String: String]) async {
+        guard !Nube.servidorAvisos.isEmpty, let url = URL(string: Nube.servidorAvisos) else { return }
+        do {
+            guard let usuario = Auth.auth().currentUser else { return }
+            let token = try await usuario.getIDToken()
+            var pedido = URLRequest(url: url)
+            pedido.httpMethod = "POST"
+            pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            pedido.httpBody = try JSONEncoder().encode(evento)
+            _ = try await URLSession.shared.data(for: pedido)
+        } catch {
+            logger.error("No se pudo avisar al servidor: \(error)")
         }
     }
     private func invitaciones(_ torneoId: String) -> CollectionReference { torneos.document(torneoId).collection("invitaciones") }

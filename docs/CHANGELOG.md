@@ -8,6 +8,7 @@
 - **Compartir resultado**: en el partido, el resultado sale como imagen ("RESULTADO", marcador, quién ganó y goleadores) para mandar al grupo o a historias. iPhone y Android.
 - **Carta dorada**: invitá 3 amigos con tu link (logro Embajador) y tu carta de jugador pasa a dorada. En el perfil se ve el avance (0 de 3) y el botón "Mandar mi link".
 - **¿Jugás esta semana?**: el jueves a las 12, si no tenés partido esa semana y hay partidos cerca, te avisa cuántos hay (si estás en racha, sigue el aviso de la racha).
+- **Buscar jugadores** (spec 002): quien organiza un partido abierto ve los jugadores cerca de la cancha que juegan de lo que falta (nombre, foto, puesto, "a N km", nunca la ubicación) y los invita con un toque; al invitado le llega un aviso y en Avisos "te invita a jugar" para sumarse. En Configurar, "Aparecer en Buscar jugadores" (arranca igual que "Disponible para reemplazos"). Máximo 3 invitaciones por día por jugador, controlado por las reglas. Nuevas colecciones `one_disponibles` y `one_limite_invitaciones`; evento `invitacionCerca` en el servidor de avisos.
 - **Canchas favoritas**: ⭐ en el partido guarda la cancha; al buscar, sus partidos salen primero y con estrella.
 
 ## Versión 40

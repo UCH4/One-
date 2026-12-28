@@ -159,6 +159,7 @@ struct AjustesView: View {
     @State private var elegirZona: Bool = false
     @State private var recordatorios: Bool = Recordatorios.activados
     @State private var cerca: Bool = Cerca.activado
+    @State private var aparecer: Bool = false
     @State private var aliasCobro: String = AliasCobro.guardado
     @State private var verAlertas: Bool = false
     // Ventana para borrar la cuenta abierta.
@@ -267,6 +268,19 @@ struct AjustesView: View {
                 }
             }
             .listRowBackground(Tema.panel)
+            Section("Buscar jugadores") {
+                // Aparecer en la lista que ven los organizadores cerca. Se puede apagar cuando quieras.
+                Toggle("Aparecer en Buscar jugadores", isOn: Binding(get: { aparecer }, set: {
+                    aparecer = $0
+                    tienda.cambiarApareceEnBusqueda($0)
+                }))
+                .tint(Tema.lima)
+                Text("Los que organizan partidos cerca te pueden ver e invitar. Ven tu nombre, tu foto, tu puesto y a cuántos km estás, nunca dónde vivís. Como mucho \(Disponibles.porDia) invitaciones por día.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+            }
+            .listRowBackground(Tema.panel)
+            .onAppear { aparecer = tienda.apareceEnBusqueda }
             Section("Cómo llegar") {
                 // Lista para elegir una opción.
                 Picker("Abrir con", selection: Binding(get: { perfil.appMapas }, set: { var p = perfil; p.appMapas = $0; borrador = p })) {

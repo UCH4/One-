@@ -1189,4 +1189,36 @@ import Foundation
         #expect(Admin.senales(bot).isEmpty)
     }
 
+    // "Buscar jugadores": muestra solo a los que sirven, del más cerca al más lejos, sin ubicación exacta.
+    @Test func buscarJugadoresFiltraYOrdena() {
+        let cancha = Coordenada(latitud: -34.60, longitud: -58.40)
+        let partido = Partido(id: "p", formato: Formato.cinco, direccion: "", zona: "", lugar: cancha, fecha: Date().addingTimeInterval(86400.0), organizadorId: "ana", organizadorNombre: "Ana", cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1), Cupo(posicion: Posicion.ala, cantidad: 2)], aceptados: ["beto": "ala"])
+        func jugador(_ id: String, _ lat: Double, radio: Int = 10) -> Perfil {
+            Perfil(id: id, nombre: id, puestos: [:], zona: "", punto: Coordenada(latitud: lat, longitud: -58.40), radioKm: radio, appMapas: AppMapas.sistema)
+        }
+        let perfiles: [Perfil] = [jugador("lejos", -34.65), jugador("cerca", -34.61), jugador("chico", -34.65, radio: 2), jugador("bloq", -34.61), jugador("beto", -34.61), jugador("pivot", -34.61), jugador("ana", -34.60)]
+        let puestos: [String: [String]] = ["lejos": ["arquero"], "cerca": ["ala"], "chico": ["arquero"], "bloq": ["arquero"], "beto": ["ala"], "pivot": ["pivot"], "ana": ["arquero"]]
+        let lista = Disponibles.filtrar(perfiles: perfiles, puestos: puestos, partido: partido, bloqueados: Set(["bloq"]))
+        let ids: [String] = lista.map { $0.id }
+        #expect(ids == ["cerca", "lejos"])
+        #expect(lista[0].puesto == Posicion.ala)
+        #expect(lista[0].km == 1)
+        #expect(lista[1].km == 6)
+    }
+
+    @Test func buscarJugadoresNoRepiteInvitadosNiPuestosLlenos() {
+        var partido = Partido(id: "p", formato: Formato.cinco, direccion: "", zona: "", lugar: Coordenada.inicial, fecha: Date(), organizadorId: "ana", organizadorNombre: "Ana", cupos: [Cupo(posicion: Posicion.arquero, cantidad: 1)], aceptados: [:])
+        #expect(Disponibles.faltan(partido) == [Posicion.arquero])
+        partido.invitados["gabi"] = "arquero"
+        let gabi = Perfil(id: "gabi", nombre: "Gabi", puestos: [:], zona: "", punto: Coordenada.inicial, radioKm: 5, appMapas: AppMapas.sistema)
+        let lista = Disponibles.filtrar(perfiles: [gabi], puestos: ["gabi": ["arquero"]], partido: partido, bloqueados: Set<String>())
+        #expect(lista.isEmpty)
+        partido.aceptados["caro"] = "arquero"
+        #expect(Disponibles.faltan(partido).isEmpty)
+        #expect(Disponibles.distanciaRedondeada(0.2) == 1)
+        #expect(Disponibles.celdasAlrededor(Coordenada.inicial).count == 9)
+        let celda: String = Disponibles.celda(Coordenada(latitud: -34.61, longitud: -58.41))
+        #expect(celda == "1107_2431")
+    }
+
 }

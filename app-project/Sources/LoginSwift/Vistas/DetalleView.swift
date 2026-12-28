@@ -151,6 +151,7 @@ struct DetalleView: View {
                 // Alquilar jugador: quien organiza ofrece plata en las últimas 24 h; el jugador lo ve en naranja.
                 AlquilerView(partido: partido).id("demo-refuerzo")
                 // Quien organiza: pedir ayuda a los de la zona y los que se anotaron por el link.
+                BuscarJugadoresBoton(partido: partido)
                 UrgenteView(partido: partido)
                 AnotadosWebView(partido: partido)
                 if !tienda.esVisitante {

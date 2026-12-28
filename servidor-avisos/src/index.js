@@ -123,7 +123,7 @@ async function atender(pedido, entorno) {
       const evento = await pedido.json();
       // Límites por cuenta: nadie puede usar la app para llenar de avisos a otros.
       const tipo = String(evento?.tipo ?? '').slice(0, 20);
-      const porTipo = { partidoNuevo: [10, 3600], urgente: [5, 3600], desafio: [10, 3600] }[tipo] ?? [120, 3600];
+      const porTipo = { partidoNuevo: [10, 3600], urgente: [5, 3600], desafio: [10, 3600], invitacionCerca: [10, 3600] }[tipo] ?? [120, 3600];
       if (!(await dentroDelLimite(`${uid}-${tipo}`, porTipo[0], porTipo[1]))) return new Response('Demasiados avisos', { status: 429 });
       const cuenta = JSON.parse(entorno.CUENTA_SERVICIO);
       const acceso = await tokenDeGoogle(cuenta);

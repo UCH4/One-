@@ -79,4 +79,5 @@
 - Nivel por resultados (1 a 7, estilo Playtomic): hoy existe nivel de carta (Debut/Titular/Crack) y ranking; ampliar más adelante.
 
 ## Para especificar con Spec Kit (27/12)
+Especificadas en `specs/001`–`006`. **002 Jugadores cerca: hecha** (v41, falta publicar reglas y servidor y probar en el simulador). Las demás: falta plan, tareas e implementación.
 1. Feed de amigos (con opción para apagarlo). 2. Jugadores cerca para invitar (con opción para no aparecer). 3. Widget del próximo partido. 4. Perfil verificado por teléfono. 6. Votación de día y hora en grupos. 8. Fotos del partido.

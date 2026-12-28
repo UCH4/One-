@@ -169,6 +169,17 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const otro = miembros[0] === uid ? miembros[1] : miembros[0];
       return { para: [otro], titulo: m.autorNombre, texto: corto(m.texto, 180) };
     }
+    // Invitación de "Buscar jugadores": solo a quien eligió aparecer, y si sigue invitado en un partido mío.
+    case 'invitacionCerca': {
+      if (!idValido(evento.partidoId) || !idValido(evento.jugadorId) || evento.jugadorId === uid) return null;
+      const p = await leer(`one_partidos/${evento.partidoId}`);
+      if (!p || p.organizadorId !== uid || p.cancelado || p.fecha < ahora) return null;
+      const puesto = (p.invitados ?? {})[evento.jugadorId];
+      if (!puesto || !(await leer(`one_disponibles/${evento.jugadorId}`))) return null;
+      const privado = await leer(`one_privados/${evento.jugadorId}`);
+      if (Object.keys(privado?.bloqueados ?? {}).includes(uid)) return null;
+      return { para: [evento.jugadorId], titulo: `${p.organizadorNombre} te invita a jugar de ${POSICIONES[puesto] ?? puesto}`, texto: `${p.direccion}, ${cuando(p.fecha)}. Tocá para ver el partido y sumarte.`, unaVez: `cerca-${evento.partidoId}-${evento.jugadorId}`, partidoId: evento.partidoId };
+    }
     case 'partidoNuevo': {
       if (!idValido(evento.partidoId)) return null;
       const p = await leer(`one_partidos/${evento.partidoId}`);

@@ -27,7 +27,7 @@ struct AvisosView: View {
 
     @ViewBuilder private var avisos: some View {
         // Sin nada para mostrar.
-        if tienda.pedidosPorResponder.isEmpty && tienda.respuestas.isEmpty && tienda.cancelados.isEmpty && tienda.cambiados.isEmpty {
+        if tienda.pedidosPorResponder.isEmpty && tienda.invitacionesAPartidos.isEmpty && tienda.respuestas.isEmpty && tienda.cancelados.isEmpty && tienda.cambiados.isEmpty {
             Vacio(titulo: "No hay avisos", detalle: "Acá vas a ver los pedidos para sumarse y las respuestas.")
         } else {
             VStack(spacing: 10) {
@@ -35,6 +35,12 @@ struct AvisosView: View {
                 ForEach(tienda.pedidosPorResponder) { pedido in
                     fila(pedido.alquilado ? "\(pedido.jugadorNombre) viene como refuerzo" : "\(pedido.jugadorNombre) quiere sumarse", "De \(pedido.posicion.nombre.lowercased()) en \(nombre(pedido.partidoId)). Tocá para ver su perfil.", nuevo: true) {
                         abrir(.solicitante(pedido.id))
+                    }
+                }
+                // Me invitaron a un partido (desde "Buscar jugadores" o un amigo) y todavía hay lugar.
+                ForEach(tienda.invitacionesAPartidos) { partido in
+                    fila("\(partido.organizadorNombre) te invita a jugar", "De \(Posicion(rawValue: partido.invitados[tienda.perfil.id] ?? "")?.nombre.lowercased() ?? "jugador") en \(partido.direccion), \(Fechas.dia(partido.fecha)) a las \(Fechas.hora(partido.fecha)). Tocá para sumarte.", nuevo: true) {
+                        abrir(.detalle(partido.id))
                     }
                 }
                 // Partidos a los que les cambiaron la fecha o la cancha.

@@ -24,6 +24,10 @@ const docs = {
   'one_grupos/g1/mensajes/mg': { autorId: 'dani', autorNombre: 'Dani', texto: '¿Quién trae pelota?', fecha: ahora },
   'one_partidos/mio': { direccion: 'Cancha 4', fecha: ahora + 86400, organizadorId: 'ana', equipo: 'Los Pibes', vsId: 'suyo', aceptados: {}, cancelado: false },
   'one_partidos/suyo': { direccion: 'Cancha 4', fecha: ahora + 86400, organizadorId: 'beto', equipo: 'Los del Barrio', vsId: '', aceptados: {}, cancelado: false },
+  'one_partidos/pc': { direccion: 'Cancha 5', fecha: ahora + 86400, organizadorId: 'ana', organizadorNombre: 'Ana', aceptados: {}, cancelado: false, invitados: { gabi: 'arquero', hugo: 'ala' } },
+  'one_disponibles/gabi': { celda: '2349_2132', puestos: ['arquero'] },
+  'one_disponibles/hugo': { celda: '2349_2132', puestos: ['ala'] },
+  'one_privados/hugo': { bloqueados: { ana: 'Ana' } },
   'one_torneos/t': { nombre: 'Copa', organizadorId: 'ana' },
   'one_torneos/t/invitaciones/beto_caro': { equipo: 'beto', jugador: 'caro', nombreEquipo: 'Los Pibes' },
   'one_torneos/t/mensajes/m2': { autorId: 'beto', autorNombre: 'Beto', texto: '¿Quién juega?', fecha: ahora },
@@ -112,6 +116,14 @@ await t('partido de grupo avisa al grupo', async () => {
   assert.deepEqual(lista[0].para, ['dani']);
   assert.equal(lista[0].titulo, 'Los del martes: nuevo partido');
 });
+await t('invitación de jugadores cerca llega al invitado', async () => {
+  const a = await aviso({ tipo: 'invitacionCerca', partidoId: 'pc', jugadorId: 'gabi' }, 'ana');
+  assert.deepEqual(a.para, ['gabi']);
+  assert.equal(a.titulo, 'Ana te invita a jugar de arquero');
+});
+await t('invitación cerca: no si no es el organizador', async () => assert.equal(await aviso({ tipo: 'invitacionCerca', partidoId: 'pc', jugadorId: 'gabi' }, 'beto'), null));
+await t('invitación cerca: no si no está invitado', async () => assert.equal(await aviso({ tipo: 'invitacionCerca', partidoId: 'pc', jugadorId: 'caro' }, 'ana'), null));
+await t('invitación cerca: no si me bloqueó', async () => assert.equal(await aviso({ tipo: 'invitacionCerca', partidoId: 'pc', jugadorId: 'hugo' }, 'ana'), null));
 await t('mensaje de grupo', async () => {
   const a = await aviso({ tipo: 'mensajeGrupo', grupoId: 'g1', mensajeId: 'mg' }, 'dani');
   assert.deepEqual(a.para, ['ana']);

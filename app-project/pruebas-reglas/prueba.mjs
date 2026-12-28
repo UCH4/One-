@@ -580,6 +580,54 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('sin cuenta no ve anotados', no(getDocs(query(collection(anon, 'one_anotados_web'), where('organizadorId', '==', 'anon2')))));
 }
 
+// "Buscar jugadores": aparecer, invitar con límite diario y sumarse.
+{
+  const gabi = db('gabi'), hugo = db('hugo');
+  const disponible = { celda: '2349_2132', puestos: ['arquero'], desde: ahora };
+  await t('aparezco en buscar jugadores', si(setDoc(doc(gabi, 'one_disponibles/gabi'), disponible)));
+  await t('no aparezco por otro', no(setDoc(doc(gabi, 'one_disponibles/hugo'), disponible)));
+  await t('disponible sin ubicación exacta', no(setDoc(doc(gabi, 'one_disponibles/gabi'), { ...disponible, latitud: -34.5 })));
+  await t('disponible con más de 3 puestos', no(setDoc(doc(gabi, 'one_disponibles/gabi'), { ...disponible, puestos: ['a', 'b', 'c', 'd'] })));
+  await t('cualquiera con cuenta ve los disponibles', si(getDocs(collection(beto, 'one_disponibles'))));
+  await t('sin cuenta no los ve', no(getDocs(collection(nadie, 'one_disponibles'))));
+  await env.withSecurityRulesDisabled(async (c) => {
+    const f = c.firestore();
+    await setDoc(doc(f, 'one_disponibles/hugo'), disponible);
+    await setDoc(doc(f, 'one_privados/hugo'), { amigos: {}, bloqueados: { ana: 'Ana' } });
+    for (const id of ['pc1', 'pc2', 'pc3', 'pc4', 'pcp']) {
+      await setDoc(doc(f, 'one_partidos/' + id), { organizadorId: 'ana', organizadorNombre: 'Ana', direccion: 'Cancha', fecha: ahora + 86400, cupos: { arquero: 1, ala: 2 }, aceptados: {}, cancelado: false, privado: id === 'pcp', grupoId: '', invitados: {} });
+    }
+  });
+  const hoy = 'gabi_' + Math.floor(Date.now() / 86400000);
+  const invitar = (quien, partido, jugador, cuenta, puesto = 'arquero', limiteId = null) => {
+    const lote = writeBatch(quien);
+    lote.update(doc(quien, 'one_partidos/' + partido), { ['invitados.' + jugador]: puesto, ultimoInvitado: jugador });
+    lote.set(doc(quien, 'one_limite_invitaciones/' + (limiteId ?? jugador + '_' + Math.floor(Date.now() / 86400000))), { cuenta, partidoId: partido, jugadorId: jugador });
+    return lote.commit();
+  };
+  await t('invito sin contador no', no(updateDoc(doc(ana, 'one_partidos/pc1'), { 'invitados.gabi': 'arquero', ultimoInvitado: 'gabi' })));
+  await t('invito a uno que aparece', si(invitar(ana, 'pc1', 'gabi', 1)));
+  await t('invito a uno que no aparece', no(invitar(ana, 'pc2', 'caro', 1)));
+  await t('invito a uno que me bloqueó', no(invitar(ana, 'pc2', 'hugo', 1)));
+  await t('invito en partido ajeno', no(invitar(beto, 'pc2', 'gabi', 2)));
+  await t('invito a un puesto que no existe', no(invitar(ana, 'pc2', 'gabi', 2, 'delantero')));
+  await t('invito en partido privado', no(invitar(ana, 'pcp', 'gabi', 2)));
+  await t('el contador no salta', no(invitar(ana, 'pc2', 'gabi', 3)));
+  await t('contador de otro día no', no(invitar(ana, 'pc2', 'gabi', 1, 'arquero', 'gabi_1')));
+  await t('segunda invitación del día', si(invitar(ana, 'pc2', 'gabi', 2)));
+  await t('tercera invitación del día', si(invitar(ana, 'pc3', 'gabi', 3)));
+  await t('cuarta invitación del día no', no(invitar(ana, 'pc4', 'gabi', 4)));
+  await t('nadie lee el contador', no(getDoc(doc(ana, 'one_limite_invitaciones/' + hoy))));
+  const sumarme = () => {
+    const lote = writeBatch(gabi);
+    lote.set(doc(gabi, 'one_solicitudes/pc1_gabi'), { partidoId: 'pc1', organizadorId: 'ana', jugadorId: 'gabi', jugadorNombre: 'Gabi', posicion: 'arquero', estado: 'aceptada' });
+    lote.update(doc(gabi, 'one_partidos/pc1'), { 'aceptados.gabi': 'arquero' });
+    return lote.commit();
+  };
+  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), 'one_perfiles/gabi'), { ...perfil, nombre: 'Gabi' }));
+  await t('el invitado se suma solo', si(sumarme()));
+}
+
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();
 process.exit(mal ? 1 : 0);

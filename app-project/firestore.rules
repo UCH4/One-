@@ -159,6 +159,38 @@ service cloud.firestore {
     // ONE: lo privado de cada uno. Amigos (lista de ids) y bloqueados (id -> nombre).
     // Solo lo lee y escribe su dueño; las reglas lo consultan para frenar a los bloqueados.
     // ==========================================================
+    // "Buscar jugadores": los que eligieron aparecer. Solo la casilla aproximada (unos 5 km) y sus puestos.
+    match /one_disponibles/{uid} {
+      allow read: if isAuthenticated();
+      allow delete: if isAuthenticated() && uid == currentUID();
+      allow create, update: if isAuthenticated() && uid == currentUID()
+        && request.resource.data.keys().hasOnly(['celda', 'puestos', 'desde'])
+        && request.resource.data.celda is string && request.resource.data.celda.matches('^[0-9]{1,4}_[0-9]{1,4}$')
+        && request.resource.data.puestos is list
+        && request.resource.data.puestos.size() >= 1 && request.resource.data.puestos.size() <= 3
+        && fechaReciente(request.resource.data.desde);
+    }
+
+    // Cuántas invitaciones de "Buscar jugadores" recibió cada uno en el día (máximo 3). Nadie las lee.
+    // Solo se escribe junto con la invitación, sumando de a 1.
+    match /one_limite_invitaciones/{id} {
+      function delLote() {
+        let d = request.resource.data;
+        let antes = get(/databases/$(database)/documents/one_partidos/$(d.partidoId)).data;
+        let despues = getAfter(/databases/$(database)/documents/one_partidos/$(d.partidoId)).data;
+        return d.keys().hasOnly(['cuenta', 'partidoId', 'jugadorId'])
+          && d.partidoId is string && d.jugadorId is string
+          && id == d.jugadorId + '_' + string(int(request.time.toMillis() / 86400000))
+          && antes.organizadorId == currentUID()
+          && antes.get('invitados', {}).get(d.jugadorId, '') == ''
+          && despues.get('invitados', {}).get(d.jugadorId, '') != '';
+      }
+      allow read, delete: if false;
+      allow create: if isAuthenticated() && delLote() && request.resource.data.cuenta == 1;
+      allow update: if isAuthenticated() && delLote()
+        && request.resource.data.cuenta == resource.data.cuenta + 1 && request.resource.data.cuenta <= 3;
+    }
+
     match /one_privados/{uid} {
       allow read, delete: if isAuthenticated() && uid == currentUID();
       allow create, update: if isAuthenticated() && uid == currentUID()
@@ -645,6 +677,28 @@ service cloud.firestore {
           && ahora[currentUID()] == true
           && segundos >= resource.data.fecha - 2700 && segundos <= resource.data.fecha + 3600;
       }
+      // "Buscar jugadores": quien organiza un partido abierto invita a alguien que eligió aparecer,
+      // que no lo bloqueó y que hoy recibió menos de 4 invitaciones (el contador va en el mismo lote).
+      function invitoCerca() {
+        let jugador = request.resource.data.get('ultimoInvitado', '');
+        let antes = resource.data.get('invitados', {});
+        let ahora = request.resource.data.get('invitados', {});
+        let cambio = ahora.diff(antes);
+        let privado = /databases/$(database)/documents/one_privados/$(jugador);
+        let limite = /databases/$(database)/documents/one_limite_invitaciones/$(jugador + '_' + string(int(request.time.toMillis() / 86400000)));
+        return cambios().hasOnly(['invitados', 'ultimoInvitado'])
+          && jugador is string && jugador != '' && jugador != currentUID()
+          && cambio.addedKeys() == [jugador].toSet()
+          && cambio.changedKeys().size() == 0 && cambio.removedKeys().size() == 0
+          && ahora.size() <= 22
+          && ahora[jugador] in resource.data.cupos
+          && resource.data.privado == false && resource.data.grupoId == ''
+          && resource.data.fecha > request.time.toMillis() / 1000
+          && resource.data.aceptados.get(jugador, '') == ''
+          && exists(/databases/$(database)/documents/one_disponibles/$(jugador))
+          && (!exists(privado) || !(currentUID() in get(privado).data.get('bloqueados', {})))
+          && existsAfter(limite) && getAfter(limite).data.cuenta <= 3;
+      }
       // Un amigo reservado o invitado se suma solo, en el puesto que le guardaron, junto con su pedido ya aceptado.
       function meSumo() {
         let antes = resource.data.aceptados;
@@ -760,7 +814,7 @@ service cloud.firestore {
       }
       // Primero se fija quién es: así Firestore no evalúa las reglas del otro (tiene un tope de 1000 cuentas por pedido).
       allow update: if isAuthenticated() && (resource.data.organizadorId == currentUID()
-        ? (borroMiCuenta() || corto() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || guardo() || edito() || anoto() || vinculo() || llegoYo())))
+        ? (borroMiCuenta() || corto() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || guardo() || edito() || anoto() || vinculo() || llegoYo() || invitoCerca())))
         : (meBajo() || (resource.data.cancelado == false && (confirmoYo() || meSumo() || llegoYo()))));
 
       // Chat: solo quien organiza y los aceptados.

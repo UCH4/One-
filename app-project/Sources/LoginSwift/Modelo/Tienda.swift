@@ -1620,6 +1620,64 @@ import Observation
         let nuevos = Cerca.activado ? Cerca.temas(perfil.punto, puestos: Cerca.puestos) : [String]()
         Cerca.anotados = nuevos
         Task { @MainActor in await nube.anotarCerca(nuevos, antes: antes) }
+        sincronizarDisponible()
+    }
+
+    // MARK: Buscar jugadores
+
+    /// Si aparezco en "Buscar jugadores". Si nunca lo elegí, sigue a "Disponible para reemplazos".
+    var apareceEnBusqueda: Bool {
+        UserDefaults.standard.object(forKey: "one_aparecer_busqueda") == nil ? Cerca.activado : UserDefaults.standard.bool(forKey: "one_aparecer_busqueda")
+    }
+
+    /// Lo prendo o apago desde Configurar.
+    func cambiarApareceEnBusqueda(_ si: Bool) {
+        UserDefaults.standard.set(si, forKey: "one_aparecer_busqueda")
+        sincronizarDisponible()
+    }
+
+    /// Los puestos con los que aparezco: los de "Disponible para reemplazos" o, si no elegí, los de mi perfil.
+    var puestosDisponible: [String] {
+        let elegidos: [String] = Cerca.puestos.map { $0.rawValue }
+        if !elegidos.isEmpty { return Array(elegidos.prefix(3)) }
+        return Array(Set(perfil.puestos.values)).sorted().prefix(3).map { $0 }
+    }
+
+    /// Deja la nube igual que lo que elegí: aparezco (con mi casilla de hoy) o no.
+    func sincronizarDisponible() {
+        guard let nube, !esVisitante, !perfil.id.isEmpty else { return }
+        let puestos = puestosDisponible
+        let celda = Disponibles.celda(perfil.punto)
+        let aparece = apareceEnBusqueda && !puestos.isEmpty
+        Task { @MainActor in
+            if aparece { await nube.publicarDisponible(celda: celda, puestos: puestos) } else { await nube.quitarDisponible() }
+        }
+    }
+
+    /// Jugadores cerca de la cancha que juegan de lo que le falta al partido.
+    func jugadoresCerca(_ partido: Partido) async -> [JugadorCerca] {
+        guard let nube else { return [] }
+        let puestos = await nube.buscarDisponibles(celdas: Disponibles.celdasAlrededor(partido.lugar))
+        let ids: [String] = Array(puestos.keys).filter { $0 != perfil.id && !bloqueado($0) }
+        let perfiles = await nube.traerPerfiles(ids: ids)
+        let bloqueadosIds = Set((perfil.bloqueados ?? [:]).keys)
+        return Disponibles.filtrar(perfiles: perfiles, puestos: puestos, partido: partido, bloqueados: bloqueadosIds)
+    }
+
+    /// Invita a un jugador al partido. Devuelve nil si salió, o el motivo si no.
+    func invitarCerca(_ partido: Partido, _ jugador: JugadorCerca) async -> String? {
+        guard puedeCambiar(), let nube else { return "Necesitás una cuenta con internet para invitar." }
+        let ok = await nube.invitarCerca(partidoId: partido.id, jugadorId: jugador.id, puesto: jugador.puesto.rawValue)
+        guard ok else { return "No se pudo invitar a \(jugador.perfil.nombre). Puede que hoy ya haya recibido \(Disponibles.porDia) invitaciones o que haya dejado de aparecer." }
+        if let indice = datos.partidos.firstIndex(where: { $0.id == partido.id }) {
+            datos.partidos[indice].invitados[jugador.id] = jugador.puesto.rawValue
+        }
+        return nil
+    }
+
+    /// Partidos a los que me invitaron y todavía me puedo sumar.
+    var invitacionesAPartidos: [Partido] {
+        datos.partidos.filter { lugarParaMi($0) != nil && $0.invitados[perfil.id] != nil }.sorted { $0.fecha < $1.fecha }
     }
 
     /// Al cerrar sesión, este teléfono deja de recibir los avisos de la zona y los de sus alertas.
