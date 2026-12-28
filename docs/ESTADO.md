@@ -70,3 +70,13 @@
 
 ## Ideas pendientes
 - Canchas con teléfono y precio (necesita datos reales).
+
+## Ideas anotadas para cuando se hable de ingresos (27/12)
+- Sin planes pagos para jugadores (a Ucha no le gusta): preferir **publicidad** (ver un anuncio en vez de pagar).
+- Perfil de complejos/canchas con horario, precio y reservar (publicidad paga para el complejo).
+- "One Pro" para organizadores: descartado como pago; si vuelve, que sea a cambio de ver anuncios.
+- Cobro con link de Mercado Pago: necesita la API de Mercado Pago (cada organizador conecta su cuenta + servidor). Por ahora alcanza con alias + deudores.
+- Nivel por resultados (1 a 7, estilo Playtomic): hoy existe nivel de carta (Debut/Titular/Crack) y ranking; ampliar más adelante.
+
+## Para especificar con Spec Kit (27/12)
+1. Feed de amigos (con opción para apagarlo). 2. Jugadores cerca para invitar (con opción para no aparecer). 3. Widget del próximo partido. 4. Perfil verificado por teléfono. 6. Votación de día y hora en grupos. 8. Fotos del partido.
