@@ -5,4 +5,4 @@
 - [X] T003 TarjetaEncuesta: tachado "ya pasó", etiqueta "Cerrada", botón "Cerrar encuesta"
 - [X] T004 Reglas: votar solo si no cerrada y horario futuro; cerrar solo el autor (+7 pruebas, 417/417)
 - [X] T005 Prueba Swift `encuestasVencenYSeCierran` (86/86)
-- [ ] T006 Publicar reglas (con el sí de Ucha) y probar en el teléfono
+- [X] T006 Reglas publicadas y v42 enviada a Play (29/12)

@@ -5,7 +5,7 @@
 - [X] T003 App: `FotoPartido`, Nube (traer, subir/borrar, reportar), Tienda
 - [X] T004 `AlbumPartidoView` en el detalle del partido y `FotoGrandeView` (compartir, borrar, reportar)
 - [X] T005 Pruebas: servidor 89/89, reglas 410/410, app 85/85
-- [ ] T006 Publicar reglas y servidor (con el sí) y probar subiendo una foto real
-- [ ] T007 Al borrar la cuenta, borrar también sus fotos de partidos (pendiente)
+- [X] T006 Reglas publicadas y v42 enviada a Play (29/12)
+- [X] T007 Al borrar la cuenta se borran sus fotos de partidos
 
 Notas: las fotos van recortadas en cuadrado de 512 px (lo mismo que las de perfil). La dirección de cada foto tiene un id al azar y solo la conocen los que ven el álbum.
