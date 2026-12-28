@@ -312,6 +312,47 @@ enum Cambio {
         #endif
     }
 
+    // MARK: Fotos del partido
+
+    /// Las fichas de las fotos (solo las ven los que jugaron).
+    func traerFotos(_ partidoId: String) async -> [FotoPartido] {
+        guard let lista = try? await partidos.document(partidoId).collection("fotos").limit(to: 60).getDocuments() else { return [] }
+        return lista.documents.compactMap { d in
+            let datos = d.data()
+            guard let autorId = datos["autorId"] as? String, let fecha = Fichas.numeroPublico(datos["fecha"]) else { return nil }
+            let reportes: [String] = (datos["reportes"] as? [Any] ?? []).compactMap { $0 as? String }
+            return FotoPartido(id: d.documentID, autorId: autorId, autorNombre: datos["autorNombre"] as? String ?? "", fecha: Date(timeIntervalSince1970: fecha), reportes: reportes)
+        }.sorted { $0.fecha < $1.fecha }
+    }
+
+    /// Sube (con datos) o borra (con fotoId) una foto del partido. nil si salió bien, o el motivo.
+    func fotoPartido(_ partidoId: String, datos: Data?, borrar fotoId: String = "") async -> String? {
+        let camino = datos == nil ? "\(partidoId)/\(fotoId)" : partidoId
+        guard let url = URL(string: "https://uchalabs.pages.dev/foto-partido/\(camino)"), let usuario = Auth.auth().currentUser else { return "Tenés que entrar con tu cuenta." }
+        do {
+            let token = try await usuario.getIDToken()
+            var pedido = URLRequest(url: url)
+            pedido.httpMethod = datos == nil ? "DELETE" : "POST"
+            pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            if let datos {
+                pedido.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+                pedido.httpBody = datos
+            }
+            let (cuerpo, respuesta) = try await URLSession.shared.data(for: pedido)
+            if (respuesta as? HTTPURLResponse)?.statusCode == 200 { return nil }
+            let json = try? JSONSerialization.jsonObject(with: cuerpo) as? [String: Any]
+            return (json?["error"] as? String) ?? "No se pudo. Probá de nuevo."
+        } catch {
+            logger.error("Falló la foto del partido: \(error)")
+            return "Revisá tu conexión y probá de nuevo."
+        }
+    }
+
+    /// Reporto una foto: me sumo a sus reportes.
+    func reportarFoto(_ partidoId: String, fotoId: String) async {
+        do { try await partidos.document(partidoId).collection("fotos").document(fotoId).updateData(["reportes": FieldValue.arrayUnion([uid])]) } catch { logger.error("No se pudo reportar: \(error)") }
+    }
+
     // MARK: Feed de amigos
 
     private var actividades: CollectionReference { base.collection("one_actividad") }

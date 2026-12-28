@@ -1255,4 +1255,20 @@ import Foundation
         #expect(Actividad.hace(ahora.addingTimeInterval(-90000.0), ahora: ahora) == "ayer")
     }
 
+    // Fotos del partido: se ocultan con 2 reportes o si las reporté yo; se suben de -30 min a +7 días.
+    @Test func fotosDelPartidoVisibilidadYVentana() {
+        var foto = FotoPartido(id: "beto_1", autorId: "beto", autorNombre: "Beto", fecha: Date())
+        #expect(foto.visible(para: "ana"))
+        foto.reportes = ["ana"]
+        #expect(!foto.visible(para: "ana"))
+        #expect(foto.visible(para: "caro"))
+        foto.reportes = ["ana", "dani"]
+        #expect(!foto.visible(para: "caro"))
+        let ahora = Date()
+        let partido = Partido(id: "p", formato: Formato.cinco, direccion: "", zona: "", lugar: Coordenada.inicial, fecha: ahora, organizadorId: "ana", organizadorNombre: "Ana", cupos: [], aceptados: [:])
+        #expect(FotoPartido.puedeSubir(partido, ahora: ahora.addingTimeInterval(3600.0)))
+        #expect(!FotoPartido.puedeSubir(partido, ahora: ahora.addingTimeInterval(-7200.0)))
+        #expect(!FotoPartido.puedeSubir(partido, ahora: ahora.addingTimeInterval(8.0 * 86400.0)))
+    }
+
 }

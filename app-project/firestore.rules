@@ -214,6 +214,11 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
     }
 
+    // Bytes de las fotos de partidos: solo el servidor.
+    match /one_fotos_partido/{id} {
+      allow read, write: if false;
+    }
+
     match /one_privados/{uid} {
       allow read, delete: if isAuthenticated() && uid == currentUID();
       allow create, update: if isAuthenticated() && uid == currentUID()
@@ -850,6 +855,21 @@ service cloud.firestore {
       allow update: if isAuthenticated() && (resource.data.organizadorId == currentUID()
         ? (borroMiCuenta() || corto() || (resource.data.cancelado == false && (acepto() || cancelo() || saco() || guardo() || edito() || anoto() || vinculo() || llegoYo() || invitoCerca())))
         : (meBajo() || (resource.data.cancelado == false && (confirmoYo() || meSumo() || llegoYo()))));
+
+      // Fotos del partido: las sube el servidor (revisadas por la IA). Las ven solo los que jugaron,
+      // y cualquiera de ellos puede reportar una (se suma a sí mismo a "reportes"; con 2, se oculta).
+      match /fotos/{fotoId} {
+        function jugue() {
+          let partido = get(/databases/$(database)/documents/one_partidos/$(partidoId)).data;
+          return partido.organizadorId == currentUID() || partido.aceptados.get(currentUID(), '') != '';
+        }
+        allow read: if isAuthenticated() && jugue();
+        allow update: if isAuthenticated() && jugue()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reportes'])
+          && request.resource.data.reportes.toSet().difference(resource.data.reportes.toSet()) == [currentUID()].toSet()
+          && request.resource.data.reportes.size() == resource.data.reportes.size() + 1;
+        allow create, delete: if false;
+      }
 
       // Chat: solo quien organiza y los aceptados.
       match /mensajes/{mensajeId} {

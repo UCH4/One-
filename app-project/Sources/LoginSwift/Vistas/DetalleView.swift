@@ -44,6 +44,7 @@ struct DetalleView: View {
             tienda.marcarVisto(partidoId)
             if tienda.puedoMarcarFaltas(partido) { await tienda.cargarFaltasDe(partidoId) }
             await tienda.cargarClima(partido)
+            await tienda.cargarFotos(partido)
         }
         .sheet(isPresented: $editando) {
             if let partido = tienda.partido(partidoId) { EditarPartidoView(partido: partido) }
@@ -176,6 +177,7 @@ struct DetalleView: View {
                 // Alquilar jugador: quien organiza ofrece plata en las últimas 24 h; el jugador lo ve en naranja.
                 AlquilerView(partido: partido).id("demo-refuerzo")
                 // Quien organiza: pedir ayuda a los de la zona y los que se anotaron por el link.
+                AlbumPartidoView(partido: partido)
                 BuscarJugadoresBoton(partido: partido)
                 UrgenteView(partido: partido)
                 AnotadosWebView(partido: partido)

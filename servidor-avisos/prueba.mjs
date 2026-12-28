@@ -136,6 +136,18 @@ await t('desafío llega al otro organizador', async () => {
 });
 await t('desafío ajeno', async () => assert.equal(await aviso({ tipo: 'desafio', partidoId: 'mio', rivalId: 'suyo' }, 'beto'), null));
 
+const { problemaParaSubir, puedeBorrar } = await import('./src/fotos.js');
+await t('fotos: el que jugó sube después de empezar', () => assert.equal(problemaParaSubir({ organizadorId: 'ana', aceptados: { beto: 'ala' }, fecha: ahora - 3600 }, 'beto', [], ahora), null));
+await t('fotos: el que no jugó no', () => assert.match(problemaParaSubir({ organizadorId: 'ana', aceptados: {}, fecha: ahora - 3600 }, 'caro', [], ahora), /jugaron/));
+await t('fotos: antes de empezar no', () => assert.match(problemaParaSubir({ organizadorId: 'ana', aceptados: {}, fecha: ahora + 7200 }, 'ana', [], ahora), /empieza/));
+await t('fotos: después de 7 días no', () => assert.match(problemaParaSubir({ organizadorId: 'ana', aceptados: {}, fecha: ahora - 8 * 86400 }, 'ana', [], ahora), /7 días/));
+await t('fotos: 5 por persona', () => assert.match(problemaParaSubir({ organizadorId: 'ana', aceptados: {}, fecha: ahora - 60 }, 'ana', ['ana_1', 'ana_2', 'ana_3', 'ana_4', 'ana_5'], ahora), /hasta 5/));
+await t('fotos: 30 por partido', () => assert.match(problemaParaSubir({ organizadorId: 'ana', aceptados: {}, fecha: ahora - 60 }, 'ana', Array.from({ length: 30 }, (_, i) => `x_${i}`), ahora), /30/));
+await t('fotos: borra el autor o el organizador', () => {
+  assert.ok(puedeBorrar({ organizadorId: 'ana' }, 'beto', 'beto_1'));
+  assert.ok(puedeBorrar({ organizadorId: 'ana' }, 'ana', 'beto_1'));
+  assert.ok(!puedeBorrar({ organizadorId: 'ana' }, 'caro', 'beto_1'));
+});
 const { paginaPartido, faltantes } = await import('./src/partido.js');
 await t('faltantes descuenta aceptados y guardados', async () => {
   const f = faltantes({ cupos: { ala: 3, arquero: 1 }, aceptados: { a: 'ala' }, reservados: { b: 'ala', c: 'arquero' } });

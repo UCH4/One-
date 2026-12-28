@@ -49,3 +49,33 @@ export async function revisarFoto(ia, bytes) {
   });
   return leerVeredicto(resultado?.response ?? resultado);
 }
+
+// ---------- Fotos del partido ----------
+// Las suben los que jugaron (y quien organizó), desde que empieza hasta 7 días después.
+// Los bytes van a one_fotos_partido/ID (solo el servidor); la ficha (autor, fecha, reportes) a one_partidos/P/fotos/ID,
+// que leen solo los que jugaron. La dirección de cada foto tiene un id al azar: solo la conoce quien ve la ficha.
+
+export const MAXIMO_POR_PARTIDO = 30;
+export const MAXIMO_POR_PERSONA = 5;
+export const DIAS_PARA_SUBIR = 7;
+
+/// Jugó el partido (o lo organizó).
+export function jugo(partido, uid) {
+  return !!partido && (partido.organizadorId === uid || !!(partido.aceptados ?? {})[uid]);
+}
+
+/// Motivo por el que no puede subir, o null si puede. ids: los ids de las fotos que ya hay ("UID_algo").
+export function problemaParaSubir(partido, uid, ids, ahora) {
+  if (!partido || partido.cancelado) return 'Ese partido no existe.';
+  if (!jugo(partido, uid)) return 'Solo los que jugaron pueden subir fotos.';
+  if (ahora < partido.fecha - 1800) return 'Las fotos se suben cuando empieza el partido.';
+  if (ahora > partido.fecha + DIAS_PARA_SUBIR * 86400) return 'Ya pasaron 7 días: no se pueden subir más fotos.';
+  if (ids.length >= MAXIMO_POR_PARTIDO) return `El partido ya tiene ${MAXIMO_POR_PARTIDO} fotos.`;
+  if (ids.filter((id) => id.startsWith(uid + '_')).length >= MAXIMO_POR_PERSONA) return `Podés subir hasta ${MAXIMO_POR_PERSONA} fotos por partido.`;
+  return null;
+}
+
+/// Puede borrarla: es suya o es quien organizó.
+export function puedeBorrar(partido, uid, fotoId) {
+  return !!partido && (fotoId.startsWith(uid + '_') || partido.organizadorId === uid);
+}

@@ -65,3 +65,29 @@ enum Fotos {
     }
     #endif
 }
+
+/// Una foto del álbum de un partido. Los bytes los guarda el servidor; acá va la ficha.
+struct FotoPartido: Identifiable, Hashable {
+    var id: String
+    var autorId: String
+    var autorNombre: String
+    var fecha: Date
+    var reportes: [String] = []
+
+    static let maximoPorPartido: Int = 30
+    static let maximoPorPersona: Int = 5
+    /// Con 2 reportes se oculta para todos hasta que se revise.
+    static let reportesParaOcultar: Int = 2
+
+    var direccion: String { "https://uchalabs.pages.dev/ver-foto-partido/\(id)" }
+
+    /// Se muestra: no la ocultaron los reportes ni la reporté yo.
+    func visible(para yo: String) -> Bool { reportes.count < FotoPartido.reportesParaOcultar && !reportes.contains(yo) }
+
+    /// Se pueden subir desde media hora antes de empezar hasta 7 días después.
+    static func puedeSubir(_ partido: Partido, ahora: Date = Date()) -> Bool {
+        let desde = partido.fecha.addingTimeInterval(-1800.0)
+        let hasta = partido.fecha.addingTimeInterval(7.0 * 86400.0)
+        return !partido.cancelado && ahora >= desde && ahora <= hasta
+    }
+}

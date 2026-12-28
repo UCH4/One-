@@ -1630,6 +1630,48 @@ import Observation
         sincronizarDisponible()
     }
 
+    // MARK: Fotos del partido
+
+    private(set) var fotosPorPartido: [String: [FotoPartido]] = [:]
+
+    /// Jugué este partido (o lo organicé): puedo ver y subir fotos.
+    func jugue(_ partido: Partido) -> Bool { esMio(partido) || partido.aceptados[perfil.id] != nil }
+
+    func fotos(_ partidoId: String) -> [FotoPartido] {
+        (fotosPorPartido[partidoId] ?? []).filter { $0.visible(para: perfil.id) }
+    }
+
+    func cargarFotos(_ partido: Partido) async {
+        guard let nube, !esVisitante, jugue(partido) else { return }
+        fotosPorPartido[partido.id] = await nube.traerFotos(partido.id)
+    }
+
+    /// nil si quedó; si no, el motivo (por ejemplo, la IA la rechazó o se llegó al límite).
+    func subirFoto(_ datos: Data, a partido: Partido) async -> String? {
+        guard puedeCambiar(), let nube else { return "Necesitás internet para subir fotos." }
+        let mias = (fotosPorPartido[partido.id] ?? []).filter { $0.autorId == perfil.id }.count
+        if mias >= FotoPartido.maximoPorPersona { return "Podés subir hasta \(FotoPartido.maximoPorPersona) fotos por partido." }
+        let problema = await nube.fotoPartido(partido.id, datos: datos)
+        if problema == nil { await cargarFotos(partido) }
+        return problema
+    }
+
+    func borrarFoto(_ foto: FotoPartido, de partido: Partido) async {
+        guard puedeCambiar(), let nube else { return }
+        fotosPorPartido[partido.id] = (fotosPorPartido[partido.id] ?? []).filter { $0.id != foto.id }
+        if let problema = await nube.fotoPartido(partido.id, datos: nil, borrar: foto.id) { aviso = problema }
+    }
+
+    func reportarFoto(_ foto: FotoPartido, de partido: Partido) {
+        guard puedeCambiar(), let nube else { return }
+        if var lista = fotosPorPartido[partido.id], let i = lista.firstIndex(where: { $0.id == foto.id }) {
+            lista[i].reportes.append(perfil.id)
+            fotosPorPartido[partido.id] = lista
+        }
+        aviso = "Gracias. La foto ya no se te muestra y la vamos a revisar."
+        Task { @MainActor in await nube.reportarFoto(partido.id, fotoId: foto.id) }
+    }
+
     // MARK: Feed de amigos
 
     /// Mis amigos ven lo que hago (por defecto, sí).

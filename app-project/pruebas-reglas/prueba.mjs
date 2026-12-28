@@ -668,6 +668,25 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('lo borro yo', si(deleteDoc(doc(feli, 'one_actividad/a1'))));
 }
 
+// Fotos del partido.
+{
+  await env.withSecurityRulesDisabled(async (c) => {
+    const f = c.firestore();
+    await setDoc(doc(f, 'one_partidos/pf'), { organizadorId: 'ana', organizadorNombre: 'Ana', direccion: 'Cancha', fecha: ahora - 3600, cupos: { ala: 2 }, aceptados: { beto: 'ala' }, cancelado: false, privado: false, grupoId: '' });
+    await setDoc(doc(f, 'one_partidos/pf/fotos/beto_1'), { autorId: 'beto', autorNombre: 'Beto', fecha: ahora, reportes: [] });
+    await setDoc(doc(f, 'one_fotos_partido/beto_1'), { datos: 'x', partidoId: 'pf', fecha: ahora });
+  });
+  await t('el que jugó ve las fotos', si(getDocs(collection(beto, 'one_partidos/pf/fotos'))));
+  await t('el organizador ve las fotos', si(getDocs(collection(ana, 'one_partidos/pf/fotos'))));
+  await t('el que no jugó no las ve', no(getDocs(collection(caro, 'one_partidos/pf/fotos'))));
+  await t('la app no sube fotos directo', no(setDoc(doc(beto, 'one_partidos/pf/fotos/beto_2'), { autorId: 'beto', autorNombre: 'Beto', fecha: ahora, reportes: [] })));
+  await t('nadie lee los bytes', no(getDoc(doc(beto, 'one_fotos_partido/beto_1'))));
+  await t('reporto una foto', si(updateDoc(doc(ana, 'one_partidos/pf/fotos/beto_1'), { reportes: ['ana'] })));
+  await t('no reporto por otro', no(updateDoc(doc(beto, 'one_partidos/pf/fotos/beto_1'), { reportes: ['ana', 'caro'] })));
+  await t('no borro reportes', no(updateDoc(doc(beto, 'one_partidos/pf/fotos/beto_1'), { reportes: [] })));
+  await t('el que no jugó no reporta', no(updateDoc(doc(caro, 'one_partidos/pf/fotos/beto_1'), { reportes: ['ana', 'caro'] })));
+}
+
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();
 process.exit(mal ? 1 : 0);

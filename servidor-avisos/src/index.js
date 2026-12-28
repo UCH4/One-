@@ -17,7 +17,7 @@ import { promediar, camposNotas } from './notas.js';
 import { valor, campos } from './valores.js';
 import { paginaLegal } from './legal.js';
 import { paginaEstudio, imagenEstudio, paginaProbar } from './estudio.js';
-import { esJpeg, revisarFoto, TAMANO_MAXIMO } from './fotos.js';
+import { esJpeg, revisarFoto, TAMANO_MAXIMO, problemaParaSubir, puedeBorrar } from './fotos.js';
 
 export { valor, campos };
 
@@ -113,6 +113,8 @@ async function atender(pedido, entorno) {
     }
     // Fotos de perfil: subir o borrar la mía (con mi sesión) y ver la de cualquiera.
     if (camino === '/foto' && (pedido.method === 'POST' || pedido.method === 'DELETE')) return cambiarFoto(pedido, entorno);
+    if (camino.startsWith('/foto-partido/') && (pedido.method === 'POST' || pedido.method === 'DELETE')) return fotoDePartido(pedido, entorno, camino.slice('/foto-partido/'.length));
+    if (pedido.method === 'GET' && camino.startsWith('/ver-foto-partido/')) return verFotoDePartido(entorno, camino.slice('/ver-foto-partido/'.length));
     if (pedido.method === 'GET' && camino.startsWith('/foto/')) return verFoto(pedido, entorno, camino.slice('/foto/'.length));
     if (pedido.method !== 'POST' || new URL(pedido.url).pathname !== '/avisar') {
       return new Response('No existe', { status: 404 });
@@ -667,6 +669,71 @@ async function cambiarFoto(pedido, entorno) {
   if (!r.ok) return respuestaJson({ error: 'No se pudo guardar la foto.' }, 502);
   await caches.default.delete(new Request(direccionFoto(uid)));
   return respuestaJson({ ok: true });
+}
+
+// ---------- Fotos del partido ----------
+// POST /foto-partido/PARTIDO (bytes JPEG) sube; DELETE /foto-partido/PARTIDO/FOTO borra.
+async function fotoDePartido(pedido, entorno, resto) {
+  const uid = await verificarToken(pedido.headers.get('Authorization'), entorno.PROYECTO);
+  if (!uid) return respuestaJson({ error: 'Tenés que entrar con tu cuenta.' }, 401);
+  const [partidoId, fotoId] = resto.split('/');
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(partidoId ?? '')) return respuestaJson({ error: 'Ese partido no existe.' }, 404);
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const leer = (camino) => leerDocumento(entorno.PROYECTO, acceso, camino);
+  const partido = await leer(`one_partidos/${partidoId}`);
+  const base = `https://firestore.googleapis.com/v1/projects/${entorno.PROYECTO}/databases/(default)/documents`;
+  const cabecera = { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' };
+  if (pedido.method === 'DELETE') {
+    if (!/^[A-Za-z0-9_-]{1,160}$/.test(fotoId ?? '') || !puedeBorrar(partido, uid, fotoId)) return respuestaJson({ error: 'No podés borrar esa foto.' }, 403);
+    await fetch(`${base}/one_partidos/${partidoId}/fotos/${fotoId}`, { method: 'DELETE', headers: cabecera });
+    await fetch(`${base}/one_fotos_partido/${fotoId}`, { method: 'DELETE', headers: cabecera });
+    await caches.default.delete(new Request(`https://avisos.one/ver-foto-partido/${fotoId}`));
+    return respuestaJson({ ok: true });
+  }
+  const ip = await huella(pedido.headers.get('CF-Connecting-IP') ?? '');
+  if (!(await dentroDelLimite(`fotop-ip-${ip}`, 20, 3600))) return respuestaJson({ error: 'Subiste muchas fotos. Probá en un rato.' }, 429);
+  const ids = await listarDocumentos(entorno.PROYECTO, acceso, `one_partidos/${partidoId}/fotos`);
+  const problema = problemaParaSubir(partido, uid, ids, Date.now() / 1000);
+  if (problema) return respuestaJson({ error: problema }, 403);
+  const bytes = new Uint8Array(await pedido.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > TAMANO_MAXIMO || !esJpeg(bytes)) return respuestaJson({ error: 'La foto tiene que ser una imagen de menos de 400 KB.' }, 400);
+  let veredicto;
+  try {
+    veredicto = await revisarFoto(entorno.AI, bytes);
+  } catch (error) {
+    console.error('Falló la revisión de la foto del partido', error);
+    return respuestaJson({ error: 'No pudimos revisar la foto. Probá de nuevo en un rato.' }, 503);
+  }
+  if (!veredicto.ok) return respuestaJson({ error: veredicto.motivo }, 422);
+  const nueva = `${uid}_${crypto.randomUUID().replaceAll('-', '')}`;
+  let binario = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const ahora = Date.now() / 1000;
+  const r1 = await fetch(`${base}/one_fotos_partido/${nueva}`, { method: 'PATCH', headers: cabecera,
+    body: JSON.stringify({ fields: { datos: { bytesValue: btoa(binario) }, partidoId: { stringValue: partidoId }, fecha: { doubleValue: ahora } } }) });
+  if (!r1.ok) return respuestaJson({ error: 'No se pudo guardar la foto.' }, 502);
+  const perfil = await leer(`one_perfiles/${uid}`);
+  const r2 = await fetch(`${base}/one_partidos/${partidoId}/fotos/${nueva}`, { method: 'PATCH', headers: cabecera,
+    body: JSON.stringify({ fields: { autorId: { stringValue: uid }, autorNombre: { stringValue: String(perfil?.nombre ?? '').slice(0, 40) }, fecha: { doubleValue: ahora }, reportes: { arrayValue: { values: [] } } } }) });
+  if (!r2.ok) return respuestaJson({ error: 'No se pudo guardar la foto.' }, 502);
+  return respuestaJson({ ok: true, id: nueva });
+}
+
+async function verFotoDePartido(entorno, fotoId) {
+  if (!/^[A-Za-z0-9_-]{1,160}$/.test(fotoId)) return new Response('No existe', { status: 404 });
+  const clave = new Request(`https://avisos.one/ver-foto-partido/${fotoId}`);
+  const guardada = await caches.default.match(clave);
+  if (guardada) return guardada;
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${entorno.PROYECTO}/databases/(default)/documents/one_fotos_partido/${fotoId}`, {
+    headers: { Authorization: `Bearer ${acceso}` },
+  });
+  const datos = r.ok ? (await r.json()).fields?.datos?.bytesValue : null;
+  const respuesta = datos
+    ? new Response(Uint8Array.from(atob(datos), (c) => c.charCodeAt(0)), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } })
+    : new Response('Sin foto', { status: 404 });
+  if (datos) await caches.default.put(clave, respuesta.clone());
+  return respuesta;
 }
 
 async function verFoto(pedido, entorno, uid) {
