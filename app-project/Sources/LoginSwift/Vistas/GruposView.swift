@@ -167,36 +167,7 @@ struct GrupoView: View {
                 Text("Preguntale algo al grupo (\"¿Pizza después?\") o armá una votación de día y hora para el próximo partido.").font(.footnote).foregroundStyle(Tema.tenue)
             }
             ForEach(lista) { encuesta in
-                let total = encuesta.votos.count
-                let mio = encuesta.votos[tienda.perfil.id]
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(encuesta.pregunta).fontWeight(.semibold)
-                    Text("\(encuesta.autorNombre) · \(total == 1 ? "1 voto" : "\(total) votos")").font(.caption).foregroundStyle(Tema.tenue)
-                    ForEach(0..<encuesta.opciones.count, id: \.self) { i in
-                        let n = encuesta.cuantos(i)
-                        Button { tienda.votar(i, en: encuesta) } label: {
-                            HStack {
-                                Text(encuesta.opciones[i]).fontWeight(mio == i ? .bold : .regular)
-                                Spacer()
-                                Text("\(n)").fontWeight(.bold)
-                            }
-                            .foregroundStyle(mio == i ? Tema.barra : Color.white)
-                            .padding(.horizontal, 12)
-                            .frame(height: 40)
-                            .background(mio == i ? Tema.lima : Tema.fondo)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    // Votación de horario: quien la armó crea el partido con el que más votos tiene.
-                    if encuesta.esHorario && encuesta.autorId == tienda.perfil.id, let gana = encuesta.ganadora() {
-                        BotonPrincipal(texto: "Armar el partido: \(encuesta.opciones[gana])") { tienda.armarDesdeVotacion(encuesta, opcion: gana) }
-                    }
-                }
-                .padding(12)
-                .background(Tema.panel)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .animation(.easeInOut(duration: 0.2), value: encuesta.votos)
+                TarjetaEncuesta(encuesta: encuesta)
             }
         }
     }
@@ -485,5 +456,45 @@ struct RankingGruposView: View {
             await tienda.cargarRankingGrupos()
             cargando = false
         }
+    }
+}
+
+/// Una encuesta del grupo: tocás una opción para votar. Si es de día y hora, quien la armó crea el partido con la ganadora.
+/// Se usa en el grupo y arriba del chat del grupo.
+struct TarjetaEncuesta: View {
+    let encuesta: Encuesta
+    @Environment(Tienda.self) var tienda
+
+    var body: some View {
+    let total = encuesta.votos.count
+    let mio = encuesta.votos[tienda.perfil.id]
+    VStack(alignment: .leading, spacing: 8) {
+        Text(encuesta.pregunta).fontWeight(.semibold)
+        Text("\(encuesta.autorNombre) · \(total == 1 ? "1 voto" : "\(total) votos")").font(.caption).foregroundStyle(Tema.tenue)
+        ForEach(0..<encuesta.opciones.count, id: \.self) { i in
+            let n = encuesta.cuantos(i)
+            Button { tienda.votar(i, en: encuesta) } label: {
+                HStack {
+                    Text(encuesta.opciones[i]).fontWeight(mio == i ? .bold : .regular)
+                    Spacer()
+                    Text("\(n)").fontWeight(.bold)
+                }
+                .foregroundStyle(mio == i ? Tema.barra : Color.white)
+                .padding(.horizontal, 12)
+                .frame(height: 40)
+                .background(mio == i ? Tema.lima : Tema.fondo)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+        }
+        // Votación de horario: quien la armó crea el partido con el que más votos tiene.
+        if encuesta.esHorario && encuesta.autorId == tienda.perfil.id, let gana = encuesta.ganadora() {
+            BotonPrincipal(texto: "Armar el partido: \(encuesta.opciones[gana])") { tienda.armarDesdeVotacion(encuesta, opcion: gana) }
+        }
+    }
+    .padding(12)
+    .background(Tema.panel)
+    .clipShape(RoundedRectangle(cornerRadius: 10))
+    .animation(.easeInOut(duration: 0.2), value: encuesta.votos)
     }
 }

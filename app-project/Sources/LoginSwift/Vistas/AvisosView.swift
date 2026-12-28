@@ -109,6 +109,10 @@ struct AvisosView: View {
                         }
                     }
                 }
+                // Atajo a los grupos (antes solo se llegaba desde Perfil → Amigos).
+                if busqueda.isEmpty {
+                    fila(grupos.isEmpty ? "Armá un grupo con los de siempre" : "Mis grupos", "Partidos fijos, encuestas y votar el día del partido.", nuevo: false) { abrir(.grupos) }
+                }
                 if !amigos.isEmpty {
                     encabezado("Amigos", cantidad: amigos.count, sinLeer: 0, abierta: verAmigos) { verAmigos.toggle() }
                     if verAmigos || !busqueda.isEmpty {
@@ -199,6 +203,8 @@ struct ChatView: View {
     @Environment(Tienda.self) var tienda
     // Mensaje que se está escribiendo.
     @State private var texto: String = ""
+    // Chat de grupo: ventana para armar una encuesta o votación de día y hora.
+    @State private var nuevaEncuesta: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -207,6 +213,10 @@ struct ChatView: View {
                 ScrollView {
                     // Lazy: dibuja solo los mensajes que se ven (en Android, chats largos andan mucho más fluidos).
                     LazyVStack(spacing: 10) {
+                        // En el chat del grupo, la encuesta más nueva queda arriba para votar sin salir.
+                        if esGrupo, let encuesta = tienda.encuestas(partidoId).first {
+                            TarjetaEncuesta(encuesta: encuesta)
+                        }
                         if mensajes.isEmpty {
                             Vacio(titulo: "Sin mensajes todavía", detalle: esGrupo ? "Lo ven todos los del grupo." : esAmigo ? "Solo lo ven ustedes dos." : (esTorneo ? "Escribí el primero: armá equipo o coordiná las fechas." : "Escribí el primero para coordinar el partido."))
                         }
@@ -228,6 +238,17 @@ struct ChatView: View {
             }
             // Campo para escribir y botón de enviar.
             HStack(spacing: 10) {
+                // Grupo: botón para armar una encuesta o votar el día del partido.
+                if esGrupo {
+                    Button { nuevaEncuesta = true } label: {
+                        Icono(nombre: "calendar", tamano: 20.0, color: Tema.lima)
+                            .frame(width: 48, height: 48)
+                            .background(Tema.panel)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Encuesta o votar el día")
+                }
                 TextField("Escribí un mensaje", text: $texto, prompt: Text("Escribí un mensaje").foregroundStyle(Tema.tenue))
                     .textFieldStyle(.plain)
                     .padding(.horizontal, 14)
@@ -268,9 +289,11 @@ struct ChatView: View {
         .navigationTitle(titulo)
         .tituloChico()
         // El chat del torneo se escucha solo mientras está abierto.
+        .sheet(isPresented: $nuevaEncuesta) { NuevaEncuestaView(grupoId: partidoId) }
         .onAppear {
             if esGrupo {
                 tienda.abrirChatGrupo(partidoId)
+                tienda.seguirEncuestas(partidoId)
             } else if esAmigo {
                 tienda.abrirChatAmigo(partidoId)
             } else if esTorneo {
@@ -281,7 +304,10 @@ struct ChatView: View {
         }
         .onDisappear {
             if esAmigo { tienda.cerrarChatAmigo(partidoId) }
-            if esGrupo { tienda.cerrarChatGrupo(partidoId) }
+            if esGrupo {
+                tienda.cerrarChatGrupo(partidoId)
+                tienda.dejarEncuestas(partidoId)
+            }
             if esTorneo { tienda.cerrarChatTorneo(partidoId) }
         }
     }
