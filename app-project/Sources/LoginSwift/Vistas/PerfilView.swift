@@ -160,6 +160,8 @@ struct AjustesView: View {
     @State private var recordatorios: Bool = Recordatorios.activados
     @State private var cerca: Bool = Cerca.activado
     @State private var aparecer: Bool = false
+    @State private var mostrarActividad: Bool = true
+    @State private var verFeed: Bool = true
     @State private var aliasCobro: String = AliasCobro.guardado
     @State private var verAlertas: Bool = false
     // Ventana para borrar la cuenta abierta.
@@ -268,6 +270,27 @@ struct AjustesView: View {
                 }
             }
             .listRowBackground(Tema.panel)
+            Section("Feed de amigos") {
+                // Lo que hago lo ven mis amigos (partidos abiertos que armo o a los que me sumo, y logros).
+                Toggle("Mostrar mi actividad", isOn: Binding(get: { mostrarActividad }, set: {
+                    mostrarActividad = $0
+                    tienda.cambiarMostrarMiActividad($0)
+                }))
+                .tint(Tema.lima)
+                Toggle("Ver el feed de mis amigos", isOn: Binding(get: { verFeed }, set: {
+                    verFeed = $0
+                    tienda.cambiarVerFeed($0)
+                }))
+                .tint(Tema.lima)
+                Text("Solo lo ven tus amigos. Los partidos privados y de grupo nunca aparecen. Si apagás \"Mostrar mi actividad\", se borra lo que ya contaste.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+            }
+            .listRowBackground(Tema.panel)
+            .onAppear {
+                mostrarActividad = tienda.mostrarMiActividad
+                verFeed = tienda.verFeed
+            }
             Section("Buscar jugadores") {
                 // Aparecer en la lista que ven los organizadores cerca. Se puede apagar cuando quieras.
                 Toggle("Aparecer en Buscar jugadores", isOn: Binding(get: { aparecer }, set: {

@@ -645,6 +645,29 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('votar un horario', si(updateDoc(doc(vota, 'one_grupos/gv/encuestas/h1'), { 'votos.vota': 1 })));
 }
 
+// Feed de amigos.
+{
+  await env.withSecurityRulesDisabled(async (c) => {
+    const f = c.firestore();
+    await setDoc(doc(f, 'one_perfiles/feli'), { ...perfil, nombre: 'Feli' });
+    await setDoc(doc(f, 'one_privados/feli'), { amigos: { gus: 'Gus' }, bloqueados: {} });
+  });
+  const feli = db('feli'), gus = db('gus'), extra = db('extra');
+  const act = { autorId: 'feli', autorNombre: 'Feli', tipo: 'partido', texto: 'armó un partido', partidoId: 'p1', fecha: ahora, para: ['gus'], reacciones: {} };
+  await t('cuento algo a mis amigos', si(setDoc(doc(feli, 'one_actividad/a1'), act)));
+  await t('no se lo cuento a quien no es mi amigo', no(setDoc(doc(feli, 'one_actividad/a2'), { ...act, para: ['gus', 'extra'] })));
+  await t('no escribo a nombre de otro', no(setDoc(doc(gus, 'one_actividad/a3'), { ...act, para: ['feli'] })));
+  await t('tipo inventado no', no(setDoc(doc(feli, 'one_actividad/a4'), { ...act, tipo: 'spam' })));
+  await t('mi amigo lo lee', si(getDoc(doc(gus, 'one_actividad/a1'))));
+  await t('otro no lo lee', no(getDoc(doc(extra, 'one_actividad/a1'))));
+  await t('mi amigo trae su feed', si(getDocs(query(collection(gus, 'one_actividad'), where('para', 'array-contains', 'gus')))));
+  await t('mi amigo reacciona', si(updateDoc(doc(gus, 'one_actividad/a1'), { 'reacciones.gus': '🔥' })));
+  await t('no reacciona por otro', no(updateDoc(doc(gus, 'one_actividad/a1'), { 'reacciones.feli': '🔥' })));
+  await t('no cambia el texto', no(updateDoc(doc(gus, 'one_actividad/a1'), { texto: 'otra cosa' })));
+  await t('otro no lo borra', no(deleteDoc(doc(gus, 'one_actividad/a1'))));
+  await t('lo borro yo', si(deleteDoc(doc(feli, 'one_actividad/a1'))));
+}
+
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();
 process.exit(mal ? 1 : 0);

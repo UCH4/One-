@@ -312,6 +312,42 @@ enum Cambio {
         #endif
     }
 
+    // MARK: Feed de amigos
+
+    private var actividades: CollectionReference { base.collection("one_actividad") }
+
+    /// Cuento algo mío a mis amigos. De paso borro lo mío de hace más de 2 semanas.
+    func publicarActividad(_ a: Actividad, para: [String]) async {
+        let datos: [String: Any] = ["autorId": uid, "autorNombre": a.autorNombre, "tipo": a.tipo, "texto": a.texto,
+                                    "partidoId": a.partidoId, "fecha": a.fecha.timeIntervalSince1970, "para": Array(para.prefix(300)), "reacciones": [String: Any]()]
+        do { try await actividades.document(a.id).setData(datos) } catch { logger.error("No se pudo publicar la actividad: \(error)") }
+        let viejo = Date().addingTimeInterval(-Actividad.dias * 86400.0).timeIntervalSince1970
+        if let mias = try? await actividades.whereField("autorId", isEqualTo: uid).limit(to: 60).getDocuments() {
+            for d in mias.documents where (Fichas.numeroPublico(d.data()["fecha"]) ?? 0.0) < viejo {
+                try? await actividades.document(d.documentID).delete()
+            }
+        }
+    }
+
+    /// Lo que mis amigos me cuentan.
+    func traerFeed() async -> [Actividad] {
+        guard let lista = try? await actividades.whereField("para", arrayContains: uid).limit(to: 120).getDocuments() else { return [] }
+        return lista.documents.compactMap { Fichas.actividad($0.documentID, $0.data()) }
+    }
+
+    /// Reacciono (o saco mi reacción con nil).
+    func reaccionarActividad(_ id: String, emoji: String?) async {
+        let valor: Any = emoji ?? FieldValue.delete()
+        do { try await actividades.document(id).updateData(["reacciones.\(uid)": valor]) } catch { logger.error("No se pudo reaccionar: \(error)") }
+    }
+
+    /// Borro todo lo mío (por ejemplo, si apago "Mostrar mi actividad").
+    func borrarMiActividad() async {
+        if let mias = try? await actividades.whereField("autorId", isEqualTo: uid).limit(to: 100).getDocuments() {
+            for d in mias.documents { try? await actividades.document(d.documentID).delete() }
+        }
+    }
+
     // MARK: Buscar jugadores
 
     private var disponibles: CollectionReference { base.collection("one_disponibles") }
@@ -1686,6 +1722,15 @@ enum Fichas {
             e.horarios = lista.compactMap { numero($0) }.map { Date(timeIntervalSince1970: $0) }
         }
         return e
+    }
+
+    static func actividad(_ id: String, _ d: [String: Any]) -> Actividad? {
+        guard let autorId = d["autorId"] as? String, let fecha = numero(d["fecha"]), let tipo = d["tipo"] as? String, Actividad.tipos.contains(tipo) else { return nil }
+        var a = Actividad(id: id, autorId: autorId, autorNombre: texto(d["autorNombre"]), tipo: tipo, texto: texto(d["texto"]), partidoId: texto(d["partidoId"]), fecha: Date(timeIntervalSince1970: fecha))
+        if let mapa = d["reacciones"] as? [String: Any] {
+            for (k, v) in mapa { if let e = v as? String, Mensaje.emojis.contains(e) { a.reacciones[k] = e } }
+        }
+        return a
     }
 
     static func datos(_ e: Encuesta) -> [String: Any] {

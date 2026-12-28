@@ -1238,4 +1238,21 @@ import Foundation
         #expect(!Encuesta.horariosValidos([Date().addingTimeInterval(-60.0), viernes]))
     }
 
+    // Feed: sin lo mío, sin bloqueados, sin lo viejo, lo más nuevo primero.
+    @Test func feedDeAmigosFiltraYOrdena() {
+        let ahora = Date()
+        let lista: [Actividad] = [
+            Actividad(id: "1", autorId: "nico", autorNombre: "Nico", tipo: "partido", texto: "armó", fecha: ahora.addingTimeInterval(-3600.0)),
+            Actividad(id: "2", autorId: "sofi", autorNombre: "Sofi", tipo: "logro", texto: "logro", fecha: ahora.addingTimeInterval(-60.0)),
+            Actividad(id: "3", autorId: "yo", autorNombre: "Yo", tipo: "sumo", texto: "mío", fecha: ahora),
+            Actividad(id: "4", autorId: "malo", autorNombre: "Malo", tipo: "sumo", texto: "bloq", fecha: ahora),
+            Actividad(id: "5", autorId: "nico", autorNombre: "Nico", tipo: "sumo", texto: "viejo", fecha: ahora.addingTimeInterval(-20.0 * 86400.0)),
+        ]
+        let feed = Actividad.feed(lista, yo: "yo", bloqueados: Set(["malo"]), ahora: ahora)
+        let ids: [String] = feed.map { $0.id }
+        #expect(ids == ["2", "1"])
+        #expect(Actividad.hace(ahora.addingTimeInterval(-300.0), ahora: ahora) == "hace 5 min")
+        #expect(Actividad.hace(ahora.addingTimeInterval(-90000.0), ahora: ahora) == "ayer")
+    }
+
 }

@@ -191,6 +191,29 @@ service cloud.firestore {
         && request.resource.data.cuenta == resource.data.cuenta + 1 && request.resource.data.cuenta <= 3;
     }
 
+    // Feed de amigos: cada uno cuenta lo suyo y lo leen solo los amigos que puso en "para" (que tienen que ser sus amigos).
+    match /one_actividad/{id} {
+      function paraMisAmigos(para) {
+        let mio = /databases/$(database)/documents/one_privados/$(currentUID());
+        let amigos = exists(mio) ? get(mio).data.get('amigos', {}) : {};
+        return para is list && para.size() >= 1 && para.size() <= 300
+          && para.hasOnly(amigos is map ? amigos.keys() : amigos);
+      }
+      allow read: if isAuthenticated() && (currentUID() in resource.data.para || resource.data.autorId == currentUID());
+      allow create: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'tipo', 'texto', 'partidoId', 'fecha', 'para', 'reacciones'])
+        && request.resource.data.autorId == currentUID()
+        && request.resource.data.autorNombre == miNombre()
+        && request.resource.data.tipo in ['partido', 'sumo', 'logro']
+        && textoEntre(request.resource.data.texto, 1, 140)
+        && textoEntre(request.resource.data.partidoId, 0, 60)
+        && request.resource.data.reacciones == {}
+        && fechaReciente(request.resource.data.fecha)
+        && paraMisAmigos(request.resource.data.para);
+      allow update: if isAuthenticated() && currentUID() in resource.data.para && reaccionValida();
+      allow delete: if isAuthenticated() && resource.data.autorId == currentUID();
+    }
+
     match /one_privados/{uid} {
       allow read, delete: if isAuthenticated() && uid == currentUID();
       allow create, update: if isAuthenticated() && uid == currentUID()

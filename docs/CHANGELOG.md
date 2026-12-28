@@ -5,6 +5,7 @@
 
 ## En preparación (versión 42)
 
+- **Feed de amigos** (spec 001): solapa "Amigos" en Avisos con lo que hicieron tus amigos en 2 semanas (armó un partido, se sumó, logro) y reacciones; en Configurar "Mostrar mi actividad" y "Ver el feed". Nueva colección `one_actividad`.
 - **Votación de día y hora en grupos** (spec 005): en el grupo, "Nueva" → "Día y hora" con 2 a 4 horarios; cada uno vota el que le queda; quien la armó toca "Armar el partido" y se abre Crear con esa fecha y el grupo. También desde el chat del grupo: botón de calendario al lado de escribir, y la encuesta más nueva queda en una barra fija arriba (no se mezcla con los mensajes); al tocarla se vota. En Chats hay un atajo a "Mis grupos".
 - **Más fluido**: cartel "¡Estás adentro!" al sumarte, cargas con filas que laten en vez de ruedita, el mapa dibuja como mucho los 80 partidos más cercanos (Android iba lento) y ordena más rápido; las solapas cambian con animación, los botones grandes se achican al apretar, y en Android la tarjeta de Logros ya no traba el scroll del perfil.
 

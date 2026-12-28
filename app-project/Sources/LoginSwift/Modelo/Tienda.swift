@@ -743,6 +743,11 @@ import Observation
             }
             datos.partidos.append(partido)
             guardar(.partido(partido))
+            // Al feed de mis amigos: solo partidos abiertos (los privados y de grupo no se cuentan).
+            if !privado && grupoId.isEmpty {
+                let faltan = partido.cupos.reduce(0) { $0 + $1.cantidad }
+                contarActividad("partido", "armó un partido el \(Fechas.dia(dia)) a las \(Fechas.hora(dia)) en \(direccion)\(faltan > 0 ? " (faltan \(faltan))" : "")", partidoId: partido.id)
+            }
             if semana == 0 { ultimoCreado = partido }
         }
         Metricas.evento("partido_creado", ["formato": "\(formato.rawValue)", "nivel": nivel.rawValue, "tipo": tipo.rawValue, "vs": esVs ? "si" : "no", "fijo": fijo && !esVs ? "si" : "no"])
@@ -1625,6 +1630,62 @@ import Observation
         sincronizarDisponible()
     }
 
+    // MARK: Feed de amigos
+
+    /// Mis amigos ven lo que hago (por defecto, sí).
+    var mostrarMiActividad: Bool {
+        UserDefaults.standard.object(forKey: "one_mostrar_actividad") == nil ? true : UserDefaults.standard.bool(forKey: "one_mostrar_actividad")
+    }
+    /// Veo el feed de mis amigos (por defecto, sí).
+    var verFeed: Bool {
+        UserDefaults.standard.object(forKey: "one_ver_feed") == nil ? true : UserDefaults.standard.bool(forKey: "one_ver_feed")
+    }
+    private(set) var feed: [Actividad] = []
+    private(set) var cargandoFeed: Bool = false
+
+    func cambiarMostrarMiActividad(_ si: Bool) {
+        UserDefaults.standard.set(si, forKey: "one_mostrar_actividad")
+        // Al apagarlo, lo que ya conté deja de verse.
+        if !si, let nube { Task { @MainActor in await nube.borrarMiActividad() } }
+    }
+    func cambiarVerFeed(_ si: Bool) { UserDefaults.standard.set(si, forKey: "one_ver_feed") }
+
+    /// Cuenta algo mío a mis amigos, si lo tengo permitido y tengo amigos.
+    func contarActividad(_ tipo: String, _ texto: String, partidoId: String = "") {
+        guard mostrarMiActividad, let nube, !esVisitante else { return }
+        let amigos: [String] = Array((perfil.amigos ?? [:]).keys)
+        guard !amigos.isEmpty else { return }
+        let a = Actividad(id: UUID().uuidString, autorId: perfil.id, autorNombre: perfil.nombre, tipo: tipo, texto: String(texto.prefix(140)), partidoId: partidoId, fecha: Date())
+        Task { @MainActor in await nube.publicarActividad(a, para: amigos) }
+    }
+
+    func cargarFeed() async {
+        guard let nube, !esVisitante else { return }
+        if feed.isEmpty { cargandoFeed = true }
+        let lista = await nube.traerFeed()
+        feed = Actividad.feed(lista, yo: perfil.id, bloqueados: Set((perfil.bloqueados ?? [:]).keys))
+        cargandoFeed = false
+    }
+
+    /// Trae el partido de un amigo si no lo tengo. True si se puede abrir.
+    func traerParaAbrir(_ id: String) async -> Bool {
+        if partido(id) != nil { return true }
+        guard let nube, let traido = try? await nube.traerPartido(id) else {
+            aviso = "Ese partido ya no está disponible."
+            return false
+        }
+        sueltos.append(traido)
+        return true
+    }
+
+    /// Toca un emoji: lo pone, o lo saca si ya era el mío.
+    func reaccionar(_ emoji: String, a actividad: Actividad) {
+        guard puedeCambiar(), let nube, let i = feed.firstIndex(where: { $0.id == actividad.id }) else { return }
+        let nuevo: String? = feed[i].reacciones[perfil.id] == emoji ? nil : emoji
+        feed[i].reacciones[perfil.id] = nuevo
+        Task { @MainActor in await nube.reaccionarActividad(actividad.id, emoji: nuevo) }
+    }
+
     // MARK: Buscar jugadores
 
     /// Si aparezco en "Buscar jugadores". Si nunca lo elegí, sigue a "Disponible para reemplazos".
@@ -2067,6 +2128,9 @@ import Observation
             datos.partidos[indice].aceptados[perfil.id] = puesto.rawValue
         }
         guardar(.meSumo(solicitud))
+        if !partido.privado && partido.grupoId.isEmpty {
+            contarActividad("sumo", "se sumó a un partido el \(Fechas.dia(partido.fecha)) en \(partido.direccion)", partidoId: partidoId)
+        }
     }
 
     /// Partidos donde me guardaron un lugar o me invitaron, para avisarme.
@@ -2300,6 +2364,12 @@ import Observation
         let completos = logros.filter { $0.completo }.map { $0.id }
         let todos = logrosVistos.union(completos)
         guard todos != logrosVistos else { return }
+        // Logros nuevos, al feed (si ya había festejado alguno antes: así no se cuentan todos de golpe la primera vez).
+        if !logrosVistos.isEmpty {
+            for logro in logros where logro.completo && !logrosVistos.contains(logro.id) {
+                contarActividad("logro", "consiguió el logro \(logro.nombre)")
+            }
+        }
         logrosVistos = todos
         UserDefaults.standard.set(todos.sorted().joined(separator: ","), forKey: "one_logros")
     }
