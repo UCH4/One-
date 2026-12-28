@@ -8,4 +8,4 @@
 - [X] T006 Configurar → "Feed de amigos" con las dos opciones
 - [X] T007 Reglas `one_actividad` + 12 casos
 - [X] T008 Prueba `feedDeAmigosFiltraYOrdena`
-- [ ] T009 Publicar reglas (con el sí) y probar con dos cuentas
+- [X] T009 Reglas publicadas (28/12) e instalado en el iPhone; falta probar con dos cuentas
