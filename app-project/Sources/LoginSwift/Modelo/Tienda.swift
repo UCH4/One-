@@ -510,7 +510,9 @@ import Observation
             !partido.cancelado && partido.fecha > ahora && participo(partido)
         }
         // Suma los disponibles y ordena por cercanía.
-        return (mios + disponibles(ahora: ahora)).sorted { distancia($0) < distancia($1) }
+        // La distancia se calcula una vez por partido (antes, dos veces por cada comparación del orden).
+        let conDistancia: [(Partido, Double)] = (mios + disponibles(ahora: ahora)).map { ($0, distancia($0)) }
+        return conDistancia.sorted { $0.1 < $1.1 }.map { $0.0 }
     }
 
     /// Para el color en el mapa: 0 si empieza en menos de 3 horas, 1 si es hoy, 2 si es más adelante.

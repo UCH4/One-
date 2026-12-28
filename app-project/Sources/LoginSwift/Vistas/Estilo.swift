@@ -390,3 +390,32 @@ struct BotonGoogle: View {
         .accessibilityLabel("Continuar con Google")
     }
 }
+
+/// Mientras carga: filas grises que laten. Se siente más rápido que una ruedita girando.
+struct Esqueleto: View {
+    var filas: Int = 4
+    @State private var claro: Bool = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(0..<filas, id: \.self) { _ in
+                HStack(spacing: 12) {
+                    Circle().fill(Tema.panel).frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 6) {
+                        RoundedRectangle(cornerRadius: 4).fill(Tema.panel).frame(width: 140, height: 12)
+                        RoundedRectangle(cornerRadius: 4).fill(Tema.panel).frame(width: 90, height: 10)
+                    }
+                    Spacer()
+                }
+                .padding(12)
+                .background(Tema.panel.opacity(0.4))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .opacity(claro ? 1.0 : 0.5)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { claro = true }
+        }
+        .accessibilityLabel("Cargando")
+    }
+}

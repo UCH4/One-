@@ -5,7 +5,7 @@
 
 ## En preparación (versión 42)
 
-- **Más fluido**: las solapas cambian con animación, los botones grandes se achican al apretar, y en Android la tarjeta de Logros ya no traba el scroll del perfil.
+- **Más fluido**: cartel "¡Estás adentro!" al sumarte, cargas con filas que laten en vez de ruedita, el mapa dibuja como mucho los 80 partidos más cercanos (Android iba lento) y ordena más rápido; las solapas cambian con animación, los botones grandes se achican al apretar, y en Android la tarjeta de Logros ya no traba el scroll del perfil.
 
 ## Versión 41
 

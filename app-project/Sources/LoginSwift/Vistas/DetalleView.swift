@@ -15,6 +15,8 @@ struct DetalleView: View {
     @State private var editando: Bool = false
     // Confirmación para armar el mismo partido otra semana.
     @State private var repitiendo: Bool = false
+    // Cartel "¡Estás adentro!" al quedar anotado en el partido.
+    @State private var festejo: Bool = false
 
     var body: some View {
         // ScrollViewReader deja mover la pantalla hasta una parte (lo usa el recorrido de las publicidades).
@@ -45,6 +47,29 @@ struct DetalleView: View {
         }
         .sheet(isPresented: $editando) {
             if let partido = tienda.partido(partidoId) { EditarPartidoView(partido: partido) }
+        }
+        // Cuando paso a estar anotado (me aceptaron o me sumé), festeja un momento.
+        .onChange(of: tienda.partido(partidoId)?.aceptados[tienda.perfil.id] ?? "") { antes, ahora in
+            guard antes.isEmpty, !ahora.isEmpty else { return }
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { festejo = true }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 2_200_000_000)
+                withAnimation(.easeOut(duration: 0.3)) { festejo = false }
+            }
+        }
+        .overlay(alignment: .top) {
+            if festejo {
+                HStack(spacing: 10) {
+                    Icono(nombre: "checkmark.circle.fill", tamano: 22.0, color: Tema.barra)
+                    Text("¡Estás adentro!").font(.headline).foregroundStyle(Tema.barra)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(Tema.lima)
+                .clipShape(Capsule())
+                .padding(.top, 12)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
         }
     }
 

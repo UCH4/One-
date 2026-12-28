@@ -665,7 +665,7 @@ struct RankingView: View {
                 .font(.footnote)
                 .foregroundStyle(Tema.tenue)
             if tienda.cargandoRanking && tienda.ranking.isEmpty {
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                Esqueleto(filas: 5)
             } else if filas.isEmpty {
                 Vacio(titulo: "Nadie en este ranking", detalle: alcance == 2 ? "Agregá amigos desde el ranking general." : "Cuando se jueguen partidos, acá aparece quién jugó más.")
             }

@@ -78,7 +78,8 @@ struct BuscarView: View {
     // Convierte los partidos en marcadores.
     private func puntos(_ partidos: [Partido], elegido: Partido?) -> [PuntoMapa] {
         // El elegido va último para que quede arriba si se pisan.
-        let ordenados = partidos.filter { $0.id != elegido?.id } + partidos.filter { $0.id == elegido?.id }
+        // Como mucho los 80 más cercanos: cada marcador pesa, y en Android cientos juntos trababan el mapa.
+        let ordenados = partidos.filter { $0.id != elegido?.id }.prefix(80) + partidos.filter { $0.id == elegido?.id }
         // Primero el punto azul y después uno por partido, con su hora.
         return [PuntoMapa(id: "centro", lugar: tienda.centro, texto: "", destacado: false)] + ordenados.map {
             PuntoMapa(id: $0.id, lugar: $0.lugar, texto: Fechas.hora($0.fecha), destacado: $0.id == elegido?.id, propio: tienda.participo($0), cercania: tienda.cercania($0))

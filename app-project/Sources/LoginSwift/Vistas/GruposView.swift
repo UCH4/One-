@@ -410,7 +410,7 @@ struct RankingGruposView: View {
                     .font(.footnote)
                     .foregroundStyle(Tema.tenue)
                 if cargando {
-                    ProgressView().frame(maxWidth: .infinity)
+                    Esqueleto(filas: 4)
                 } else if tienda.rankingGrupos.isEmpty {
                     Vacio(titulo: "Todavía no hay grupos", detalle: "El primero que gane un vs aparece acá.")
                 }

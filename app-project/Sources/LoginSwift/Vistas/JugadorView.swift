@@ -28,7 +28,7 @@ struct JugadorView: View {
                 if let e = tienda.estadisticasDe(jugadorId) {
                     contenido(e, nombre: nombre, jugador: jugador)
                 } else {
-                    HStack { Spacer(); ProgressView(); Spacer() }.padding(.vertical, 30)
+                    Esqueleto(filas: 3).padding(.vertical, 10)
                 }
             }
             .foregroundStyle(Color.white)

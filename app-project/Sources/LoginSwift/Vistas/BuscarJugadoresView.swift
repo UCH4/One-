@@ -44,7 +44,7 @@ struct BuscarJugadoresView: View {
                     Text(problema).font(.footnote).foregroundStyle(Color.orange)
                 }
                 if cargando {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
+                    Esqueleto(filas: 5)
                 } else if jugadores.isEmpty {
                     Vacio(titulo: "No hay nadie disponible cerca", detalle: "Probá con \"Avisar a los de la zona\": les llega a los que tienen prendido el aviso.")
                 } else {
