@@ -59,7 +59,6 @@ struct PerfilView: View {
                 InvitarPremioView()
                 ResumenLogros()
                 ResumenMesView()
-                    .task { await tienda.cargarResultadosDelMes() }
                 // Lo que me pusieron mis compañeros.
                 NotasView(jugadorId: tienda.perfil.id)
                 // La cancha para elegir puesto. Se guarda al tocar.
@@ -72,7 +71,8 @@ struct PerfilView: View {
             .padding(20)
         }
         .background(Tema.fondo)
-        .task { await tienda.cargarReputacion(tienda.perfil.id) }
+        // Lo que viene de internet, como mucho una vez por minuto (antes se pedía cada vez que se abría el perfil).
+        .task { await tienda.refrescarPerfil() }
         .sheet(isPresented: $viendoTarjeta) { MiTarjetaView() }
     }
 

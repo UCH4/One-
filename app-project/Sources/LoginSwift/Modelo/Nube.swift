@@ -327,7 +327,7 @@ enum Cambio {
 
     /// Sube (con datos) o borra (con fotoId) una foto del partido. nil si salió bien, o el motivo.
     func fotoPartido(_ partidoId: String, datos: Data?, borrar fotoId: String = "") async -> String? {
-        let camino = datos == nil ? "\(partidoId)/\(fotoId)" : partidoId
+        let camino = datos == nil && !fotoId.isEmpty ? "\(partidoId)/\(fotoId)" : partidoId
         guard let url = URL(string: "https://uchalabs.pages.dev/foto-partido/\(camino)"), let usuario = Auth.auth().currentUser else { return "Tenés que entrar con tu cuenta." }
         do {
             let token = try await usuario.getIDToken()
@@ -1111,6 +1111,10 @@ enum Cambio {
         }
         // La foto de perfil, en el servidor. Si falla, sigue: no frena el borrado.
         _ = await borrarFoto()
+        // Sus fotos de partidos, también en el servidor.
+        _ = await fotoPartido("mias", datos: nil, borrar: "")
+        // Lo que contó en el feed de amigos.
+        await borrarMiActividad()
         // 6. Lo privado, el perfil, y recién después los pedidos rechazados: las reglas no dejan borrarlos a quien sigue usando la app.
         try await tokens.document(uid).delete()
         try await privados.document(uid).delete()

@@ -178,33 +178,46 @@ struct Solapas: View {
     // Cuál está elegida. El dato es de la pantalla que la usa.
     @Binding var elegida: Int
 
+    // Con 4 o más, más juntas y un poco más chicas; si igual no entran, se deslizan de costado (nunca se cortan).
+    private var muchas: Bool { nombres.count >= 4 }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 24) {
-                // Recorre los números de las solapas, empezando en 0.
-                ForEach(0..<nombres.count, id: \.self) { indice in
-                    Button {
-                        // Al tocarla, queda elegida. Con animación: el contenido cambia suave en vez de saltar.
-                        withAnimation(.easeInOut(duration: 0.22)) { elegida = indice }
-                    } label: {
-                        VStack(spacing: 0) {
-                            Text(nombres[indice])
-                                .font(.headline)
-                                .foregroundStyle(elegida == indice ? Color.white : Tema.tenue)
-                                .frame(height: 42)
-                            // El subrayado: se ve solo en la elegida.
-                            Rectangle()
-                                .fill(elegida == indice ? Tema.lima : Color.clear)
-                                .frame(width: 48, height: 3)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .seleccionado(elegida == indice)
-                }
-                Spacer()
+            if muchas {
+                ScrollView(.horizontal, showsIndicators: false) { fila }
+            } else {
+                fila
             }
             // Línea a todo el ancho.
             Rectangle().fill(Tema.linea).frame(height: 1)
+        }
+    }
+
+    private var fila: some View {
+        HStack(spacing: muchas ? 16.0 : 24.0) {
+            // Recorre los números de las solapas, empezando en 0.
+            ForEach(0..<nombres.count, id: \.self) { indice in
+                Button {
+                    // Al tocarla, queda elegida. Con animación: el contenido cambia suave en vez de saltar.
+                    withAnimation(.easeInOut(duration: 0.22)) { elegida = indice }
+                } label: {
+                    VStack(spacing: 0) {
+                        Text(nombres[indice])
+                            .font(muchas ? .subheadline.weight(.semibold) : .headline)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .foregroundStyle(elegida == indice ? Color.white : Tema.tenue)
+                            .frame(height: 42)
+                        // El subrayado: se ve solo en la elegida.
+                        Rectangle()
+                            .fill(elegida == indice ? Tema.lima : Color.clear)
+                            .frame(width: 40, height: 3)
+                    }
+                }
+                .buttonStyle(.plain)
+                .seleccionado(elegida == indice)
+            }
+            if !muchas { Spacer() }
         }
     }
 }

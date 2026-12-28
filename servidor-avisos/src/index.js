@@ -677,6 +677,32 @@ async function fotoDePartido(pedido, entorno, resto) {
   const uid = await verificarToken(pedido.headers.get('Authorization'), entorno.PROYECTO);
   if (!uid) return respuestaJson({ error: 'Tenés que entrar con tu cuenta.' }, 401);
   const [partidoId, fotoId] = resto.split('/');
+  const base0 = `https://firestore.googleapis.com/v1/projects/${entorno.PROYECTO}/databases/(default)/documents`;
+  // DELETE /foto-partido/mias: al borrar la cuenta, se van todas sus fotos de partidos.
+  if (partidoId === 'mias' && pedido.method === 'DELETE') {
+    const acceso0 = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+    const cab = { Authorization: `Bearer ${acceso0}`, 'Content-Type': 'application/json' };
+    const r = await fetch(`${base0}:runQuery`, { method: 'POST', headers: cab, body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'one_fotos_partido' }],
+      where: { fieldFilter: { field: { fieldPath: 'autorId' }, op: 'EQUAL', value: { stringValue: uid } } },
+      select: { fields: [{ fieldPath: 'partidoId' }] },
+      limit: 200,
+    } }) });
+    const filas = r.ok ? await r.json() : [];
+    let borradas = 0;
+    for (const fila of filas) {
+      const d = fila.document;
+      if (!d) continue;
+      const id = d.name.split('/').pop();
+      const p = d.fields?.partidoId?.stringValue ?? '';
+      if (!id.startsWith(uid + '_')) continue;
+      if (/^[A-Za-z0-9_-]{1,128}$/.test(p)) await fetch(`${base0}/one_partidos/${p}/fotos/${id}`, { method: 'DELETE', headers: cab });
+      await fetch(`${base0}/one_fotos_partido/${id}`, { method: 'DELETE', headers: cab });
+      await caches.default.delete(new Request(`https://avisos.one/ver-foto-partido/${id}`));
+      borradas++;
+    }
+    return respuestaJson({ ok: true, borradas });
+  }
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(partidoId ?? '')) return respuestaJson({ error: 'Ese partido no existe.' }, 404);
   const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
   const leer = (camino) => leerDocumento(entorno.PROYECTO, acceso, camino);
@@ -710,7 +736,7 @@ async function fotoDePartido(pedido, entorno, resto) {
   for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   const ahora = Date.now() / 1000;
   const r1 = await fetch(`${base}/one_fotos_partido/${nueva}`, { method: 'PATCH', headers: cabecera,
-    body: JSON.stringify({ fields: { datos: { bytesValue: btoa(binario) }, partidoId: { stringValue: partidoId }, fecha: { doubleValue: ahora } } }) });
+    body: JSON.stringify({ fields: { datos: { bytesValue: btoa(binario) }, partidoId: { stringValue: partidoId }, autorId: { stringValue: uid }, fecha: { doubleValue: ahora } } }) });
   if (!r1.ok) return respuestaJson({ error: 'No se pudo guardar la foto.' }, 502);
   const perfil = await leer(`one_perfiles/${uid}`);
   const r2 = await fetch(`${base}/one_partidos/${partidoId}/fotos/${nueva}`, { method: 'PATCH', headers: cabecera,

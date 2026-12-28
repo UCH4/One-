@@ -2316,6 +2316,18 @@ import Observation
     }
 
     /// Trae los resultados de mis partidos del último mes, para contar goles.
+    /// Momento de la última vez que se trajo lo del perfil.
+    private var perfilRefrescado: Date = Date.distantPast
+
+    /// Resultados del mes, reputación y amigos traídos. Si se hizo hace menos de un minuto, no hace nada.
+    func refrescarPerfil() async {
+        guard Date().timeIntervalSince(perfilRefrescado) > 60.0 else { return }
+        perfilRefrescado = Date()
+        await cargarResultadosDelMes()
+        await cargarReputacion(perfil.id)
+        await actualizarTraidos()
+    }
+
     func cargarResultadosDelMes() async {
         let desde = Date().addingTimeInterval(-ResumenMes.dias * 86400.0)
         let mios = datos.partidos.filter { !$0.cancelado && $0.fecha < Date() && $0.fecha > desde && (juego($0) || (esMio($0) && !$0.puestoOrganizador.isEmpty)) }

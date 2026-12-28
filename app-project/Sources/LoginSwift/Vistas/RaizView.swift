@@ -233,14 +233,18 @@ struct RaizView: View {
         // Android: las páginas en fila hacían que, al tocar una pestaña lejana, pasara deslizando por todas
         // las del medio (mapa incluido) y se veía trabado. Acá cambia directo, con un fundido corto.
         // Cada página se arma la primera vez que se abre y queda guardada, así no pierde lo que tenía.
+        // Antes quedaban armadas las 5 pestañas, una encima de otra: cada cambio de datos redibujaba las 5 y
+        // Android se trababa. Ahora solo queda armado el mapa (es lo que más tarda en cargar); las demás se arman al abrirlas.
         return ZStack {
-            ForEach(Pestana.allCases) { opcion in
-                if visitadas.contains(opcion) || opcion == pestana {
-                    pagina(opcion)
-                        .opacity(opcion == pestana ? 1.0 : 0.0)
-                        .allowsHitTesting(opcion == pestana)
-                        .animation(.easeOut(duration: 0.15), value: pestana)
-                }
+            if visitadas.contains(Pestana.mapa) || pestana == Pestana.mapa {
+                pagina(Pestana.mapa)
+                    .opacity(pestana == Pestana.mapa ? 1.0 : 0.0)
+                    .allowsHitTesting(pestana == Pestana.mapa)
+            }
+            if pestana != Pestana.mapa {
+                pagina(pestana)
+                    .id(pestana)
+                    .transition(.opacity)
             }
         }
         .onChange(of: pestana) { _, nueva in
