@@ -205,18 +205,35 @@ struct ChatView: View {
     @State private var texto: String = ""
     // Chat de grupo: ventana para armar una encuesta o votación de día y hora.
     @State private var nuevaEncuesta: Bool = false
+    @State private var verEncuestas: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
+            // Grupo: barra fija con la encuesta más nueva. No se mueve con los mensajes ni los tapa; al tocarla se vota.
+            if esGrupo, let encuesta = tienda.encuestas(partidoId).first {
+                Button { verEncuestas = true } label: {
+                    HStack(spacing: 10) {
+                        Icono(nombre: "calendar", tamano: 18.0, color: Tema.lima)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(encuesta.pregunta).font(.subheadline).fontWeight(.semibold).lineLimit(1)
+                            Text(encuesta.votos[tienda.perfil.id] == nil ? "Tocá para votar · \(encuesta.votos.count) votos" : "Ya votaste · \(encuesta.votos.count) votos")
+                                .font(.caption).foregroundStyle(Tema.tenue)
+                        }
+                        Spacer()
+                        Text("Ver").font(.footnote).fontWeight(.bold).foregroundStyle(Tema.lima)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Tema.panel)
+                }
+                .buttonStyle(.plain)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
             // Permite mover la lista hasta un mensaje.
             ScrollViewReader { lector in
                 ScrollView {
                     // Lazy: dibuja solo los mensajes que se ven (en Android, chats largos andan mucho más fluidos).
                     LazyVStack(spacing: 10) {
-                        // En el chat del grupo, la encuesta más nueva queda arriba para votar sin salir.
-                        if esGrupo, let encuesta = tienda.encuestas(partidoId).first {
-                            TarjetaEncuesta(encuesta: encuesta)
-                        }
                         if mensajes.isEmpty {
                             Vacio(titulo: "Sin mensajes todavía", detalle: esGrupo ? "Lo ven todos los del grupo." : esAmigo ? "Solo lo ven ustedes dos." : (esTorneo ? "Escribí el primero: armá equipo o coordiná las fechas." : "Escribí el primero para coordinar el partido."))
                         }
@@ -290,6 +307,31 @@ struct ChatView: View {
         .tituloChico()
         // El chat del torneo se escucha solo mientras está abierto.
         .sheet(isPresented: $nuevaEncuesta) { NuevaEncuestaView(grupoId: partidoId) }
+        .sheet(isPresented: $verEncuestas) {
+            NavigationStack {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(tienda.encuestas(partidoId)) { encuesta in TarjetaEncuesta(encuesta: encuesta) }
+                    }
+                    .padding(16)
+                }
+                .foregroundStyle(Color.white)
+                .background(Tema.fondo, ignoresSafeAreaEdges: .all)
+                .navigationTitle("Encuestas")
+                .tituloChico()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { verEncuestas = false } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Nueva") {
+                        verEncuestas = false
+                        // Espera a que se cierre esta ventana antes de abrir la otra.
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 450_000_000)
+                            nuevaEncuesta = true
+                        }
+                    } }
+                }
+            }
+        }
         .onAppear {
             if esGrupo {
                 tienda.abrirChatGrupo(partidoId)
