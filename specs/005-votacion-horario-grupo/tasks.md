@@ -8,4 +8,4 @@
 - [X] T006 Ir a Crear con fecha y grupo puestos (`RaizView`, `CrearView`)
 - [X] T007 Reglas `horariosValidos` en `firestore.rules` + 6 casos en `pruebas-reglas/prueba.mjs`
 - [X] T008 Prueba `votacionDeHorarioEligeLaGanadora`
-- [ ] T009 Publicar reglas (con el sí) y probar en el iPhone
+- [X] T009 Publicar reglas (28/12) e instalar en el iPhone
