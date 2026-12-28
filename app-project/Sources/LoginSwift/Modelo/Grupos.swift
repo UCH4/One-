@@ -299,6 +299,38 @@ struct Encuesta: Identifiable, Hashable {
     /// Quién votó qué: id -> número de opción.
     var votos: [String: Int] = [:]
     var fecha: Date
+    /// Votación de día y hora: un horario por opción (vacío en las encuestas comunes).
+    var horarios: [Date] = []
+
+    /// Es una votación para elegir cuándo jugar.
+    var esHorario: Bool { !horarios.isEmpty && horarios.count == opciones.count }
+
+    /// La opción con más votos. Si hay empate, la que es antes. Nil si nadie votó.
+    func ganadora() -> Int? {
+        var mejor: Int? = nil
+        for i in 0..<opciones.count {
+            let n = cuantos(i)
+            if n == 0 { continue }
+            if let m = mejor {
+                let nm = cuantos(m)
+                if n > nm || (n == nm && i < horarios.count && m < horarios.count && horarios[i] < horarios[m]) { mejor = i }
+            } else {
+                mejor = i
+            }
+        }
+        return mejor
+    }
+
+    /// Cómo se lee un horario en la opción: "jue 15/1 · 21:00".
+    static func textoHorario(_ fecha: Date) -> String {
+        String("\(Fechas.dia(fecha)) · \(Fechas.hora(fecha))".prefix(40))
+    }
+
+    /// De 2 a 4 horarios distintos, todos en el futuro.
+    static func horariosValidos(_ horarios: [Date], ahora: Date = Date()) -> Bool {
+        let textos = Set(horarios.map { textoHorario($0) })
+        return horarios.count >= 2 && horarios.count <= 4 && textos.count == horarios.count && !horarios.contains(where: { $0 <= ahora })
+    }
 
     /// Se muestran una semana.
     static let dias: Double = 7.0
@@ -323,4 +355,10 @@ struct FilaRanking: Identifiable, Hashable {
     var ganados: Int = 0
     var empatados: Int = 0
     var perdidos: Int = 0
+}
+
+/// Lo que llega ya completado a la pantalla de crear partido.
+struct BorradorCrear: Equatable {
+    var fecha: Date
+    var grupoId: String
 }

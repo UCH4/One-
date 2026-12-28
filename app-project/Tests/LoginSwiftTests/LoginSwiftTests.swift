@@ -1221,4 +1221,21 @@ import Foundation
         #expect(celda == "1107_2431")
     }
 
+    // Votación de día y hora: gana el más votado; si empatan, el que es antes.
+    @Test func votacionDeHorarioEligeLaGanadora() {
+        let jueves = Date().addingTimeInterval(86400.0)
+        let viernes = Date().addingTimeInterval(172800.0)
+        var e = Encuesta(id: "e", grupoId: "g", autorId: "ana", autorNombre: "Ana", pregunta: "¿Qué día jugamos?", opciones: ["jue", "vie"], fecha: Date())
+        e.horarios = [jueves, viernes]
+        #expect(e.esHorario)
+        #expect(e.ganadora() == nil)
+        e.votos = ["a": 1, "b": 1, "c": 0]
+        #expect(e.ganadora() == 1)
+        e.votos = ["a": 1, "c": 0]
+        #expect(e.ganadora() == 0)
+        #expect(Encuesta.horariosValidos([jueves, viernes]))
+        #expect(!Encuesta.horariosValidos([jueves]))
+        #expect(!Encuesta.horariosValidos([Date().addingTimeInterval(-60.0), viernes]))
+    }
+
 }

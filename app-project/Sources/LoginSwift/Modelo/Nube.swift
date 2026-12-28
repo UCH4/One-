@@ -1682,11 +1682,16 @@ enum Fichas {
         }
         var e = Encuesta(id: id, grupoId: grupoId, autorId: autorId, autorNombre: texto(datos["autorNombre"]), pregunta: texto(datos["pregunta"]), opciones: opciones, fecha: Date(timeIntervalSince1970: fecha))
         e.votos = votos
+        if let lista = datos["horarios"] as? [Any] {
+            e.horarios = lista.compactMap { numero($0) }.map { Date(timeIntervalSince1970: $0) }
+        }
         return e
     }
 
     static func datos(_ e: Encuesta) -> [String: Any] {
-        ["autorId": e.autorId, "autorNombre": e.autorNombre, "pregunta": e.pregunta, "opciones": e.opciones, "votos": [String: Any](), "fecha": e.fecha.timeIntervalSince1970]
+        var d: [String: Any] = ["autorId": e.autorId, "autorNombre": e.autorNombre, "pregunta": e.pregunta, "opciones": e.opciones, "votos": [String: Any](), "fecha": e.fecha.timeIntervalSince1970]
+        if !e.horarios.isEmpty { d["horarios"] = e.horarios.map { $0.timeIntervalSince1970 } }
+        return d
     }
 
     static func mensaje(_ id: String, partidoId: String, _ datos: [String: Any]) -> Mensaje? {

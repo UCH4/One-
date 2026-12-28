@@ -3,6 +3,15 @@ import SwiftUI
 // Tercera pestaña: publicar un partido y manejar los propios.
 struct CrearView: View {
     let abrir: (Ruta) -> Void
+
+    /// Si vengo de una votación de horario, pone esa fecha y el grupo.
+    private func usarBorrador() {
+        guard let b = tienda.borradorCrear else { return }
+        fecha = b.fecha
+        grupoId = b.grupoId
+        solapa = 0
+        tienda.borradorCrear = nil
+    }
     @Environment(Tienda.self) var tienda
     // 0 es "Nuevo" y 1 es "Mis partidos".
     @State private var solapa: Int = 0
@@ -197,7 +206,9 @@ struct CrearView: View {
             .onAppear {
                 if !elegiPuesto { miPuesto = tienda.perfil.puesto(formato) }
                 completar()
+                usarBorrador()
             }
+            .onChange(of: tienda.borradorCrear) { _, _ in usarBorrador() }
             // Arranca con todo el equipo por buscar, menos yo.
             .onChange(of: miPuesto) { _, _ in completar() }
             .onChange(of: vs) { _, _ in completar() }

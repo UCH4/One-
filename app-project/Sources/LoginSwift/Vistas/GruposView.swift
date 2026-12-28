@@ -164,7 +164,7 @@ struct GrupoView: View {
             }
             let lista = tienda.encuestas(grupo.id)
             if lista.isEmpty {
-                Text("Preguntale algo al grupo: \"¿Quién va el jueves?\" o \"¿Pizza después?\".").font(.footnote).foregroundStyle(Tema.tenue)
+                Text("Preguntale algo al grupo (\"¿Pizza después?\") o armá una votación de día y hora para el próximo partido.").font(.footnote).foregroundStyle(Tema.tenue)
             }
             ForEach(lista) { encuesta in
                 let total = encuesta.votos.count
@@ -188,10 +188,15 @@ struct GrupoView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    // Votación de horario: quien la armó crea el partido con el que más votos tiene.
+                    if encuesta.esHorario && encuesta.autorId == tienda.perfil.id, let gana = encuesta.ganadora() {
+                        BotonPrincipal(texto: "Armar el partido: \(encuesta.opciones[gana])") { tienda.armarDesdeVotacion(encuesta, opcion: gana) }
+                    }
                 }
                 .padding(12)
                 .background(Tema.panel)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .animation(.easeInOut(duration: 0.2), value: encuesta.votos)
             }
         }
     }
@@ -365,10 +370,47 @@ struct NuevaEncuestaView: View {
     @Environment(\.dismiss) var cerrar
     @State private var pregunta: String = ""
     @State private var opciones: [String] = ["Voy", "No puedo", "", ""]
+    // 0: encuesta común. 1: votación de día y hora.
+    @State private var tipo: Int = 1
+    @State private var horarios: [Date] = [NuevaEncuestaView.sugerido(1), NuevaEncuestaView.sugerido(2)]
+
+    /// Un horario de arranque: dentro de unos días, a las 21.
+    static func sugerido(_ dias: Int) -> Date {
+        let base = Calendar.current.date(byAdding: .day, value: dias, to: Date()) ?? Date()
+        return Calendar.current.date(bySettingHour: 21, minute: 0, second: 0, of: base) ?? base
+    }
+
+    private var lista: Bool { tipo == 0 ? Encuesta.valida(pregunta: pregunta, opciones: opciones) : Encuesta.horariosValidos(horarios) }
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Tipo", selection: $tipo) {
+                        Text("Día y hora").tag(1)
+                        Text("Pregunta").tag(0)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                .listRowBackground(Tema.panel)
+                if tipo == 1 {
+                    Section("Horarios (de 2 a 4)") {
+                        ForEach(0..<horarios.count, id: \.self) { i in
+                            DatePicker("Opción \(i + 1)", selection: Binding(get: { horarios[i] }, set: { horarios[i] = $0 }))
+                        }
+                        if horarios.count < 4 {
+                            Button("Agregar otro horario") { horarios.append(NuevaEncuestaView.sugerido(horarios.count + 1)) }.foregroundStyle(Tema.lima)
+                        }
+                        if horarios.count > 2 {
+                            Button("Sacar el último", role: .destructive) { horarios.removeLast() }
+                        }
+                    }
+                    .listRowBackground(Tema.panel)
+                    Section {
+                        Text("Cada uno vota el que mejor le queda. Vos armás el partido con el que tenga más votos.").font(.footnote).foregroundStyle(Tema.tenue)
+                    }
+                    .listRowBackground(Tema.panel)
+                } else {
                 Section("Pregunta") {
                     TextField("¿Quién va el jueves?", text: $pregunta)
                 }
@@ -379,6 +421,7 @@ struct NuevaEncuestaView: View {
                     }
                 }
                 .listRowBackground(Tema.panel)
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Tema.fondo)
@@ -388,9 +431,10 @@ struct NuevaEncuestaView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { cerrar() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Publicar") {
-                        if tienda.crearEncuesta(pregunta, opciones: opciones, en: grupoId) { cerrar() }
+                        let hecho: Bool = tipo == 1 ? tienda.crearVotacionHorario(horarios, en: grupoId) : tienda.crearEncuesta(pregunta, opciones: opciones, en: grupoId)
+                        if hecho { cerrar() }
                     }
-                    .disabled(!Encuesta.valida(pregunta: pregunta, opciones: opciones))
+                    .disabled(!lista)
                 }
             }
         }

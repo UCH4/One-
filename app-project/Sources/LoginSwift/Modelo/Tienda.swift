@@ -2557,6 +2557,30 @@ import Observation
         return (encuestasPorGrupo[grupoId] ?? []).filter { $0.fecha > desde }.sorted { $0.fecha > $1.fecha }
     }
 
+    /// Pedido de abrir "Crear" con la fecha y el grupo ya puestos (por ejemplo, desde una votación de horario).
+    var borradorCrear: BorradorCrear? = nil
+
+    /// Votación de día y hora en un grupo: cada opción es un horario.
+    func crearVotacionHorario(_ horarios: [Date], en grupoId: String) -> Bool {
+        guard puedeCambiar(), grupo(grupoId) != nil else { return false }
+        let ordenados = horarios.sorted()
+        guard Encuesta.horariosValidos(ordenados) else {
+            aviso = "Elegí de 2 a 4 horarios distintos, todos más adelante que ahora."
+            return false
+        }
+        var e = Encuesta(id: UUID().uuidString, grupoId: grupoId, autorId: perfil.id, autorNombre: perfil.nombre, pregunta: "¿Qué día jugamos?", opciones: ordenados.map { Encuesta.textoHorario($0) }, fecha: Date())
+        e.horarios = ordenados
+        encuestasPorGrupo[grupoId] = (encuestasPorGrupo[grupoId] ?? []) + [e]
+        nube?.enviar(.encuesta(e))
+        return true
+    }
+
+    /// Con el horario elegido, abre "Crear" con esa fecha y el grupo.
+    func armarDesdeVotacion(_ encuesta: Encuesta, opcion: Int) {
+        guard encuesta.esHorario, opcion >= 0, opcion < encuesta.horarios.count else { return }
+        borradorCrear = BorradorCrear(fecha: encuesta.horarios[opcion], grupoId: encuesta.grupoId)
+    }
+
     @discardableResult
     func crearEncuesta(_ pregunta: String, opciones: [String], en grupoId: String) -> Bool {
         guard puedeCambiar(), grupo(grupoId) != nil else { return false }

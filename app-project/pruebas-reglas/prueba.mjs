@@ -628,6 +628,23 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('el invitado se suma solo', si(sumarme()));
 }
 
+// Votación de día y hora en un grupo.
+{
+  await env.withSecurityRulesDisabled(async (c) => {
+    const f = c.firestore();
+    await setDoc(doc(f, 'one_perfiles/vota'), { ...perfil, nombre: 'Vota' });
+    await setDoc(doc(f, 'one_grupos/gv'), { nombre: 'G', duenoId: 'vota', ids: ['vota'], miembros: { vota: 'Vota' } });
+  });
+  const vota = db('vota');
+  const base = { autorId: 'vota', autorNombre: 'Vota', pregunta: '¿Qué día jugamos?', opciones: ['jue · 21:00', 'vie · 21:00'], votos: {}, fecha: ahora };
+  await t('votación de horario', si(setDoc(doc(vota, 'one_grupos/gv/encuestas/h1'), { ...base, horarios: [ahora + 86400, ahora + 172800] })));
+  await t('horario en el pasado no', no(setDoc(doc(vota, 'one_grupos/gv/encuestas/h2'), { ...base, horarios: [ahora - 60, ahora + 172800] })));
+  await t('horarios que no coinciden con las opciones no', no(setDoc(doc(vota, 'one_grupos/gv/encuestas/h3'), { ...base, horarios: [ahora + 86400] })));
+  await t('horario que no es número no', no(setDoc(doc(vota, 'one_grupos/gv/encuestas/h4'), { ...base, horarios: ['mañana', ahora + 172800] })));
+  await t('encuesta común sigue andando', si(setDoc(doc(vota, 'one_grupos/gv/encuestas/h5'), base)));
+  await t('votar un horario', si(updateDoc(doc(vota, 'one_grupos/gv/encuestas/h1'), { 'votos.vota': 1 })));
+}
+
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();
 process.exit(mal ? 1 : 0);

@@ -110,6 +110,13 @@ struct RaizView: View {
         }
         // Sin cuenta se arranca en el mapa.
         .onAppear { if tienda.esVisitante { pestana = .mapa } }
+        // Desde una votación de horario: va a "Crear" con la fecha y el grupo puestos.
+        .onChange(of: tienda.borradorCrear) { _, nuevo in
+            if nuevo != nil {
+                camino = []
+                pestana = .crear
+            }
+        }
         #if DEBUG && !SKIP
         // Recorrido automático para grabar publicidades (argumento -demoGuion).
         .task { await guionDemo() }

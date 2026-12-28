@@ -354,9 +354,20 @@ service cloud.firestore {
           return currentUID() in get(/databases/$(database)/documents/one_grupos/$(grupoId)).data.ids;
         }
         function opcionValida(o) { return o is string && o.size() >= 1 && o.size() <= 40; }
+        function horarioValido(h) {
+          return h is number && h > request.time.toMillis() / 1000 && h < request.time.toMillis() / 1000 + 31622400;
+        }
+        function horariosValidos(d) {
+          let h = d.get('horarios', []);
+          return h is list && (h.size() == 0 || (h.size() == d.opciones.size()
+            && horarioValido(h[0]) && horarioValido(h[1])
+            && (h.size() < 3 || horarioValido(h[2])) && (h.size() < 4 || horarioValido(h[3]))));
+        }
         allow read: if isAuthenticated() && dentro();
         allow create: if isAuthenticated() && dentro()
-          && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'pregunta', 'opciones', 'votos', 'fecha'])
+          && request.resource.data.keys().hasOnly(['autorId', 'autorNombre', 'pregunta', 'opciones', 'votos', 'fecha', 'horarios'])
+          // Votación de día y hora: un horario futuro (y a menos de un año) por opción.
+          && horariosValidos(request.resource.data)
           && request.resource.data.autorId == currentUID()
           && request.resource.data.autorNombre == get(/databases/$(database)/documents/one_perfiles/$(currentUID())).data.nombre
           && textoEntre(request.resource.data.pregunta, 1, 120)
