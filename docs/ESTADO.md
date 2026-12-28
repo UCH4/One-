@@ -2,7 +2,7 @@
 
 > Fuente de verdad para no proponer cosas que ya existen. **Leer antes de sugerir features** y
 > actualizar cada vez que algo se termina, se descarta o aparece una idea nueva.
-> Última actualización: 2026-12-26 (versión 31 en Play; la 32 en preparación).
+> Última actualización: 2026-12-27 (versión 40 en revisión en Play; la 41 en preparación).
 
 ## Ya está en la app (no proponer de nuevo)
 
@@ -17,11 +17,16 @@
 - Compartir por WhatsApp, anotarse sin la app (página web), agregar al calendario, los avisos abren el partido.
 - Faltas y reputación ("Siempre cumple"), reportar un problema, moderación, bloquear.
 
+- (v35–41) Check-in y "llegaron", deudores y recordar pago, lluvia, encuestas de grupo, revancha, racha semanal, ranking de grupos (ELO), compartir resultado como imagen, canchas favoritas (⭐), aviso "¿Jugás esta semana?".
+- (v39–40) Toda la Argentina: provincia → partido → localidad (3930). Reacciones y copiar en el chat.
+
 **Gente**
 - Perfil con foto, puestos por formato, zona y radio. Carta / tarjeta de jugador compartible. Logros.
 - **Calificar compañeros** (5 aspectos del 1 al 10, etiquetas, anónimo; nota visible con 3 o más).
 - Amigos con aceptación (33), @usuario único (33), partidos de amigos, grupos fijos por invitación con chat (33).
 - Chats de partido, grupo y amigos, con buscador y secciones plegables.
+
+- (v35–41) Carta con notas, "Tu mes en One", avisos por puesto ("Disponible para reemplazos"), carta dorada por invitar 3 amigos (Embajador).
 
 **Competir**
 - Torneos con equipos e inscriptos (mi puesto resaltado, próximo partido, cómo se juega, fechas estimadas, fase final), ranking, equipo de la semana, desafío entre organizadores.
