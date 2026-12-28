@@ -55,6 +55,16 @@ enum Tema {
 }
 
 // Botón grande color lima.
+/// Estilo de los botones grandes: al apretar se achica un poquito y vuelve con resorte. Se siente más vivo.
+struct Apretable: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.9 : 1.0)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
 struct BotonPrincipal: View {
     // Lo que dice.
     let texto: String
@@ -74,7 +84,7 @@ struct BotonPrincipal: View {
                 .background(activo ? Tema.lima : Tema.panel)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Apretable())
         .disabled(!activo)
     }
 }
@@ -157,7 +167,7 @@ struct BotonSecundario: View {
                 .background(fondo)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Apretable())
     }
 }
 
@@ -174,8 +184,8 @@ struct Solapas: View {
                 // Recorre los números de las solapas, empezando en 0.
                 ForEach(0..<nombres.count, id: \.self) { indice in
                     Button {
-                        // Al tocarla, queda elegida.
-                        elegida = indice
+                        // Al tocarla, queda elegida. Con animación: el contenido cambia suave en vez de saltar.
+                        withAnimation(.easeInOut(duration: 0.22)) { elegida = indice }
                     } label: {
                         VStack(spacing: 0) {
                             Text(nombres[indice])

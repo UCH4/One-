@@ -3,6 +3,10 @@
 > Se anota cada cambio apenas se hace (lo que ve quien juega primero, lo interno después).
 > Al publicar una versión, lo de "En preparación" pasa a su número y se resume en `Novedades.swift`.
 
+## En preparación (versión 42)
+
+- **Más fluido**: las solapas cambian con animación, los botones grandes se achican al apretar, y en Android la tarjeta de Logros ya no traba el scroll del perfil.
+
 ## Versión 41
 
 - **Compartir resultado**: en el partido, el resultado sale como imagen ("RESULTADO", marcador, quién ganó y goleadores) para mandar al grupo o a historias. iPhone y Android.

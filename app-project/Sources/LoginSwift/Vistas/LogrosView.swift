@@ -55,11 +55,13 @@ struct ResumenLogros: View {
         let lista = tienda.logros
         let completos = lista.filter { $0.completo }.count
         let nuevos = Logros.nuevos(lista, vistos: tienda.logrosVistos)
+        // Botón (y no onTapGesture): en Android el toque genérico se quedaba con el dedo y trababa el scroll del perfil.
+        Button { viendoTodos = true } label: {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Logros").font(.headline)
                 Spacer()
-                Button("Ver todos") { viendoTodos = true }.font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
+                Text("Ver todos").font(.footnote).fontWeight(.semibold).foregroundStyle(Tema.lima)
             }
             if let nuevo = nuevos.first {
                 HStack(spacing: 8) {
@@ -86,7 +88,9 @@ struct ResumenLogros: View {
         .padding(14)
         .background(Tema.panel)
         .clipShape(RoundedRectangle(cornerRadius: 14))
-        .onTapGesture { viendoTodos = true }
+        .foregroundStyle(Color.white)
+        }
+        .buttonStyle(.plain)
         // Al salir del perfil, los nuevos quedan festejados.
         .onDisappear { tienda.festejarLogros() }
         .task { await tienda.actualizarTraidos() }
