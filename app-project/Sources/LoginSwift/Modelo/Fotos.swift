@@ -79,7 +79,10 @@ struct FotoPartido: Identifiable, Hashable {
     /// Con 2 reportes se oculta para todos hasta que se revise.
     static let reportesParaOcultar: Int = 2
 
-    var direccion: String { "https://uchalabs.pages.dev/ver-foto-partido/\(id)" }
+    /// Solo para el modo demo: una imagen guardada en el teléfono.
+    var local: String = ""
+
+    var direccion: String { local.isEmpty ? "https://uchalabs.pages.dev/ver-foto-partido/\(id)" : local }
 
     /// Se muestra: no la ocultaron los reportes ni la reporté yo.
     func visible(para yo: String) -> Bool { reportes.count < FotoPartido.reportesParaOcultar && !reportes.contains(yo) }

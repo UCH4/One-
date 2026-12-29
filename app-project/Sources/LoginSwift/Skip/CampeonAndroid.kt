@@ -16,7 +16,8 @@ import java.io.File
 internal fun compartirCampeonAndroid(torneo: String, campeon: String, final: String, detalle: String) {
     val actividad = PermisoAvisos.actividadActual?.get() ?: return
     val ancho = 1080
-    val alto = 1350
+    // 9:16, como las historias de Instagram.
+    val alto = 1920
     val imagen = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
     val lienzo = Canvas(imagen)
     val fondo = Color.rgb(14, 59, 42)
@@ -100,10 +101,10 @@ internal fun compartirMesAndroid(nombre: String, numeros: String, companero: Str
         if (medida > 860f) p.textSize = tamano * 860f / medida
         lienzo.drawText(t, ancho / 2f, y, p)
     }
-    texto(titulo, 260f, 64f, tenue)
-    texto(nombre.uppercase(), 380f, 96f, Color.WHITE)
+    texto(titulo, 400f, 64f, tenue)
+    texto(nombre.uppercase(), 540f, 96f, Color.WHITE)
     // Cada número en su renglón: "12 partidos", "5 goles"...
-    var y = 560f
+    var y = 860f
     for (renglon in numeros.split("\n")) {
         if (renglon.isEmpty()) continue
         texto(renglon, y, 84f, lima)

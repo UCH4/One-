@@ -1129,6 +1129,38 @@ import Observation
         resultados["rv1"] = ResultadoCargado(resultado: Resultado(partidoId: "rv1", golesA: 2, golesB: 3, goles: ["yo": 1, "nico": 1], comentario: "", version: 1), validaciones: [])
     }
 
+    /// Modo demo (-demoNovedades): feed de amigos, votación de horario, fotos del partido y jugadores cerca, todo inventado.
+    func cargarNovedadesDemo() {
+        cargarRevanchaDemo()
+        let ahora = Date()
+        feed = [
+            Actividad(id: "a1", autorId: "nico", autorNombre: "Nico R.", tipo: "partido", texto: "armó un partido el jue 21:00 en Canchas Pacífico (faltan 2)", partidoId: "p8", fecha: ahora.addingTimeInterval(-900), reacciones: ["sofi": "🔥", "bruno": "⚽"]),
+            Actividad(id: "a2", autorId: "lucia", autorNombre: "Lucía M.", tipo: "logro", texto: "consiguió el logro Goleadora", fecha: ahora.addingTimeInterval(-3 * 3600), reacciones: ["nico": "👏", "sofi": "👏", "bruno": "🔥"]),
+            Actividad(id: "a3", autorId: "bruno", autorNombre: "Bruno D.", tipo: "sumo", texto: "se sumó a un partido el sáb 18:00 en Complejo Belgrano", fecha: ahora.addingTimeInterval(-7 * 3600)),
+            Actividad(id: "a4", autorId: "sofi", autorNombre: "Sofi A.", tipo: "logro", texto: "completó la racha de 4 semanas seguidas", fecha: ahora.addingTimeInterval(-26 * 3600), reacciones: ["lucia": "💪"]),
+        ]
+        func dia(_ d: Double, _ h: Int) -> Date {
+            let base = Calendar.current.startOfDay(for: ahora.addingTimeInterval(d * 86400.0))
+            return base.addingTimeInterval(Double(h) * 3600.0)
+        }
+        let horarios: [Date] = [dia(2, 21), dia(3, 20), dia(4, 18)]
+        var votacion = Encuesta(id: "e-demo", grupoId: "g-pibes", autorId: "yo", autorNombre: "Juan", pregunta: "¿Cuándo jugamos la revancha?", opciones: horarios.map { Encuesta.textoHorario($0) }, fecha: ahora.addingTimeInterval(-1800))
+        votacion.horarios = horarios
+        votacion.votos = ["bruno": 0, "sofi": 0, "nico": 1, "lucia": 0]
+        encuestasPorGrupo["g-pibes"] = [votacion]
+        var fotos: [FotoPartido] = []
+        for (i, url) in imagenesDemo().enumerated() {
+            var f = FotoPartido(id: "demo\(i)", autorId: ["yo", "nico", "sofi", "lucia"][i % 4], autorNombre: ["Juan", "Nico R.", "Sofi A.", "Lucía M."][i % 4], fecha: ahora.addingTimeInterval(Double(-3600 * (4 - i))))
+            f.local = url
+            fotos.append(f)
+        }
+        fotosPorPartido["rv1"] = fotos
+        func jugador(_ id: String, _ nombre: String, _ km: Int, _ puesto: Posicion) -> JugadorCerca {
+            JugadorCerca(perfil: Perfil(id: id, nombre: nombre, puestos: ["5": puesto.rawValue], zona: "Palermo", punto: Coordenada(latitud: -34.58, longitud: -58.43), radioKm: 5, appMapas: .sistema), km: km, puesto: puesto)
+        }
+        demoCerca = [jugador("tomi", "Tomi G.", 1, .arquero), jugador("fede", "Fede L.", 2, .ala), jugador("caro", "Caro P.", 3, .cierre), jugador("mati", "Mati S.", 4, .ala)]
+    }
+
     func cargarTorneosDemo() {
         let nombres = ["yo": "Los Pibes", "b": "Atlético Martes", "c": "Villa Pelota", "d": "Deportivo Asado"]
         let ids = ["yo", "b", "c", "d"]
@@ -1760,8 +1792,13 @@ import Observation
     }
 
     /// Jugadores cerca de la cancha que juegan de lo que le falta al partido.
+    /// Modo demo: los jugadores cerca, inventados.
+    var demoCerca: [JugadorCerca] = []
+    /// Modo demo: qué solapa de Avisos abrir.
+    var solapaAvisosDemo: Int = -1
+
     func jugadoresCerca(_ partido: Partido) async -> [JugadorCerca] {
-        guard let nube else { return [] }
+        guard let nube else { return demoCerca }
         let puestos = await nube.buscarDisponibles(celdas: Disponibles.celdasAlrededor(partido.lugar))
         let ids: [String] = Array(puestos.keys).filter { $0 != perfil.id && !bloqueado($0) }
         let perfiles = await nube.traerPerfiles(ids: ids)

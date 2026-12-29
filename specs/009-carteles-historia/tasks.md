@@ -1,0 +1,4 @@
+- [X] T001 CartelMes a 9:16 (Vistas/PerfilView.swift)
+- [X] T002 compartirMesAndroid a 1080×1920 (Skip/CampeonAndroid.kt)
+- [X] T003 Compila en iPhone y Android, 86/86
+- [ ] T004 Mirar el cartel en el teléfono (iPhone y Android) antes de dar por cerrado

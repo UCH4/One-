@@ -616,7 +616,8 @@ struct CartelMes: View {
             Text("Sumate en One · @ucha.lab").font(.caption2).foregroundStyle(Tema.tenue)
         }
         .padding(24)
-        .frame(width: 320, height: 400)
+        // 9:16, como las historias de Instagram y los estados de WhatsApp.
+        .frame(width: 320, height: 568)
         .background(LinearGradient(colors: [Tema.panel, Tema.fondo, Tema.barra], startPoint: .topLeading, endPoint: .bottomTrailing))
         .clipShape(RoundedRectangle(cornerRadius: 28))
         .overlay(RoundedRectangle(cornerRadius: 28).stroke(Tema.lima, lineWidth: 3))

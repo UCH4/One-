@@ -156,3 +156,26 @@ struct FotoGrandeView: View {
         }
     }
 }
+
+/// Modo demo: 4 "fotos" dibujadas y guardadas en el teléfono. Devuelve sus direcciones.
+@MainActor func imagenesDemo() -> [String] {
+    var urls: [String] = []
+    #if !SKIP && canImport(UIKit)
+    let colores: [[Color]] = [[Tema.lima, Tema.panel], [Tema.panel, Tema.barra], [Color.orange, Tema.fondo], [Tema.fondo, Tema.lima]]
+    let emojis: [String] = ["⚽", "🥅", "🏆", "🙌"]
+    for i in 0..<colores.count {
+        let vista = ZStack {
+            LinearGradient(colors: colores[i], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Text(emojis[i]).font(.system(size: 140))
+        }.frame(width: 512, height: 512)
+        let renderer = ImageRenderer(content: vista)
+        renderer.scale = 1.0
+        if let datos = renderer.uiImage?.jpegData(compressionQuality: 0.8) {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-foto-\(i).jpg")
+            try? datos.write(to: url)
+            urls.append(url.absoluteString)
+        }
+    }
+    #endif
+    return urls
+}

@@ -172,6 +172,22 @@ struct RaizView: View {
             camino.append(Ruta.rankingGrupos); await esperar(6)
             return
         }
+        if argumentos.contains("-demoNovedades") {
+            tienda.cargarNovedadesDemo()
+            await esperar(2.5)
+            // 1. Feed de amigos (Avisos → Amigos).
+            pestana = .avisos; await esperar(1.5)
+            tienda.solapaAvisosDemo = 2; await esperar(5)
+            // 2. Votación de día y hora en el chat del grupo.
+            camino.append(Ruta.chatGrupo("g-pibes")); await esperar(6)
+            camino = []; await esperar(0.8)
+            // 3. Fotos del partido de ayer.
+            camino.append(Ruta.detalle("rv1")); await esperar(7)
+            camino = []; await esperar(0.8)
+            // 4. Buscar jugadores cerca para el partido que falta completar.
+            camino.append(Ruta.detalle("p7")); await esperar(6)
+            return
+        }
         if argumentos.contains("-demoFalta1") {
             await esperar(2.5)
             // 1. Armás el partido: la pantalla Crear se completa sola y lo publica (CrearView).

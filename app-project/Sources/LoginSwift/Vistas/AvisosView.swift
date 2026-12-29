@@ -17,6 +17,7 @@ struct AvisosView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Avisos y chats").font(Tema.titular(36))
                 Solapas(nombres: ["Avisos", tienda.chatsSinLeer > 0 ? "Chats (\(tienda.chatsSinLeer))" : "Chats", "Amigos", "Ideas"], elegida: $solapa)
+                    .onChange(of: tienda.solapaAvisosDemo) { _, nueva in if nueva >= 0 { withAnimation { solapa = nueva } } }
                 if solapa == 0 { avisos } else if solapa == 1 { chats } else if solapa == 2 { FeedView(abrir: abrir) } else { IdeasView() }
             }
             .foregroundStyle(Color.white)

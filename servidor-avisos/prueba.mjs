@@ -136,6 +136,13 @@ await t('desafío llega al otro organizador', async () => {
 });
 await t('desafío ajeno', async () => assert.equal(await aviso({ tipo: 'desafio', partidoId: 'mio', rivalId: 'suyo' }, 'beto'), null));
 
+const { imagenEnlace } = await import('./src/partido.js');
+await t('enlace: imagen según lo que falta', () => {
+  assert.match(imagenEnlace(true, 2), /faltan-2\.png$/);
+  assert.match(imagenEnlace(true, 14), /faltan-10\.png$/);
+  assert.match(imagenEnlace(true, 0), /completo\.png$/);
+  assert.match(imagenEnlace(false, 3), /enlace-partido\.png$/);
+});
 const { problemaParaSubir, puedeBorrar } = await import('./src/fotos.js');
 await t('fotos: el que jugó sube después de empezar', () => assert.equal(problemaParaSubir({ organizadorId: 'ana', aceptados: { beto: 'ala' }, fecha: ahora - 3600 }, 'beto', [], ahora), null));
 await t('fotos: el que no jugó no', () => assert.match(problemaParaSubir({ organizadorId: 'ana', aceptados: {}, fecha: ahora - 3600 }, 'caro', [], ahora), /jugaron/));

@@ -14,6 +14,14 @@ export function etiqueta(p) {
 
 const escapar = (texto) => String(texto ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+/// La imagen de la vista previa en WhatsApp: "FALTAN 2", "COMPLETO" o la general.
+export function imagenEnlace(visible, total) {
+  const base = 'https://raw.githubusercontent.com/UCH4/One-/main/marketing/posts';
+  if (!visible) return `${base}/enlace-partido.png`;
+  if (total <= 0) return `${base}/enlace/completo.png`;
+  return `${base}/enlace/faltan-${Math.min(total, 10)}.png`;
+}
+
 export function paginaPartido(id, p, descargaAndroid, ahora = Date.now() / 1000) {
   const abrir = `onefutbol://partido/${encodeURIComponent(id)}`;
   // Privados, de grupo, cancelados o viejos: no se muestran los datos.
@@ -51,7 +59,9 @@ export function paginaPartido(id, p, descargaAndroid, ahora = Date.now() / 1000)
 <title>${titulo}</title>
 <meta property="og:title" content="${titulo}">
 <meta property="og:description" content="${descripcion}">
-<meta property="og:image" content="https://raw.githubusercontent.com/UCH4/One-/main/marketing/posts/enlace-partido.png">
+<meta property="og:image" content="${imagenEnlace(visible, total)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0e3b2a; color: #fff;

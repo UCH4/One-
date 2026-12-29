@@ -1,0 +1,6 @@
+- [X] T001 Tienda.cargarNovedadesDemo (feed, votación, fotos, cerca) + demoCerca + solapaAvisosDemo
+- [X] T002 imagenesDemo() en AlbumPartidoView.swift; FotoPartido.local
+- [X] T003 Guion -demoNovedades en RaizView
+- [X] T004 Probado en el simulador "One Demo": feed y fotos se ven
+- [ ] T005 Abrir sola la lista de jugadores cerca en el paso 4 (hoy se ve el botón)
+- [ ] T006 Grabar los videos de los reels y generar las voces
