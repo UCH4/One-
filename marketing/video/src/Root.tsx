@@ -4,6 +4,7 @@ import { Reel, ReelTorneo, duracionTorneo } from "./Reel";
 import { ReelRevancha, duracionRevancha } from "./Revancha";
 import { ReelTester, duracionTester } from "./Tester";
 import { ReelFalta1, duracionFalta1 } from "./Falta1";
+import { ReelNovedades, duracionNovedades } from "./Novedades";
 import { PostPais, PostChat, PostMas } from "./Post40";
 import { Still } from "remotion";
 
@@ -14,6 +15,7 @@ export const Root: React.FC = () => (
     <Composition id="ReelRevancha" component={ReelRevancha} durationInFrames={duracionRevancha} fps={30} width={1080} height={1920} />
     <Composition id="ReelTester" component={ReelTester} durationInFrames={duracionTester} fps={30} width={1080} height={1920} />
     <Composition id="ReelFalta1" component={ReelFalta1} durationInFrames={duracionFalta1} fps={30} width={1080} height={1920} />
+    <Composition id="ReelNovedades" component={ReelNovedades} durationInFrames={duracionNovedades} fps={30} width={1080} height={1920} />
     <Still id="PostPais" component={PostPais} width={1080} height={1350} />
     <Still id="PostChat" component={PostChat} width={1080} height={1350} />
     <Still id="PostMas" component={PostMas} width={1080} height={1350} />

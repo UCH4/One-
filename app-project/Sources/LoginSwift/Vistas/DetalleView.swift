@@ -89,6 +89,13 @@ struct DetalleView: View {
             }
             return
         }
+        if argumentos.contains("-demoNovedades") {
+            // Baja hasta las fotos del partido (el de ayer).
+            guard partidoId == "rv1" else { return }
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            withAnimation(.easeInOut(duration: 1.4)) { lector.scrollTo("demo-fotos", anchor: .center) }
+            return
+        }
         if argumentos.contains("-demoFalta1") {
             // Primera vez: baja hasta "Pedir refuerzo". Con el equipo completo, se queda arriba.
             guard let partido = tienda.partido(partidoId), tienda.lugaresLibres(partido) > 0 else { return }
@@ -177,7 +184,7 @@ struct DetalleView: View {
                 // Alquilar jugador: quien organiza ofrece plata en las últimas 24 h; el jugador lo ve en naranja.
                 AlquilerView(partido: partido).id("demo-refuerzo")
                 // Quien organiza: pedir ayuda a los de la zona y los que se anotaron por el link.
-                AlbumPartidoView(partido: partido)
+                AlbumPartidoView(partido: partido).id("demo-fotos")
                 BuscarJugadoresBoton(partido: partido)
                 UrgenteView(partido: partido)
                 AnotadosWebView(partido: partido)

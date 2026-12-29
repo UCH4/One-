@@ -45,7 +45,7 @@ Notas: subtítulos palabra por palabra en lima, arriba o abajo según no tapen l
 ```
 Martes, 19 hs: 140 mensajes en el grupo y a las 21 se baja uno. Te suena 😅
 
-Estamos armando One para eso: ves qué partido arman tus amigos y te sumás con un toque, votan la revancha en el chat, juntan las fotos del partido y, si falta uno, buscan jugadores cerca.
+Estamos armando One para eso: ves qué partido arman tus amigos y pedís lugar en un toque, votan la revancha en el chat, juntan las fotos del partido y, si falta uno, buscan jugadores cerca.
 
 Está en beta y la probamos con gente que juega de verdad. Si tenés Android y jugás con amigos, anotate en el link de la bio.
 
