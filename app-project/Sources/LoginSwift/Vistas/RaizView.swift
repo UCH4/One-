@@ -121,6 +121,13 @@ struct RaizView: View {
         // Recorrido automático para grabar publicidades (argumento -demoGuion).
         .task { await guionDemo() }
         #endif
+        #if SKIP
+        // Widget de Android: cada vez que cambia mi próximo partido, se actualiza.
+        .task(id: tienda.claveWidget) {
+            let r = tienda.resumenWidget
+            guardarWidgetAndroid(id: r?.id ?? "", fecha: r?.fecha.timeIntervalSince1970 ?? 0.0, cancha: r?.cancha ?? "", libres: r?.libres ?? 0)
+        }
+        #endif
         // Llegó un enlace de invitación: agrega a ese amigo.
         .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
         // Llegó el enlace de un partido: lo abre.

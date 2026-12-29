@@ -5,6 +5,7 @@
 
 ## En preparación (versión 42)
 
+- **Widget de Android** (spec 003): en la pantalla de inicio, tu próximo partido con día, hora, cancha y cuántos faltan; al tocarlo abre el partido.
 - **Encuestas que vencen** (spec 007): los horarios que ya pasaron no se votan, se cierran solas y el autor puede cerrarlas.
 - **Fotos del partido** (spec 006): en el partido, los que jugaron suben hasta 5 fotos cada uno (30 por partido), desde que empieza hasta 7 días después; la IA las revisa; se pueden compartir, el autor u organizador las borra y con 2 reportes se ocultan.
 - **Feed de amigos** (spec 001): solapa "Amigos" en Avisos con lo que hicieron tus amigos en 2 semanas (armó un partido, se sumó, logro) y reacciones; en Configurar "Mostrar mi actividad" y "Ver el feed". Nueva colección `one_actividad`.

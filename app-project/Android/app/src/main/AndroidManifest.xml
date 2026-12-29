@@ -79,5 +79,12 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <!-- Widget de la pantalla de inicio: mi próximo partido (WidgetOne.kt). -->
+        <receiver android:name=".WidgetOne" android:exported="false" android:label="Próximo partido">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_one_info" />
+        </receiver>
     </application>
 </manifest>

@@ -387,6 +387,18 @@ import Observation
     }
 
     // Lugares libres en total.
+    /// Para el widget: mi próximo partido (nil si no tengo, o sin cuenta).
+    var resumenWidget: ResumenWidget? {
+        guard !esVisitante, let p = ResumenWidget.elegir(datos.partidos, yo: perfil.id) else { return nil }
+        return ResumenWidget(id: p.id, fecha: p.fecha, cancha: p.direccion, libres: lugaresLibres(p))
+    }
+
+    /// Cambia cuando cambia algo del widget (para saber cuándo actualizarlo).
+    var claveWidget: String {
+        guard let r = resumenWidget else { return "" }
+        return "\(r.id)|\(r.fecha.timeIntervalSince1970)|\(r.cancha)|\(r.libres)"
+    }
+
     func lugaresLibres(_ partido: Partido) -> Int {
         partido.cupos.reduce(0) { $0 + libres(partido, $1.posicion) }
     }

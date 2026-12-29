@@ -1289,4 +1289,19 @@ import Foundation
         #expect(!comun.abierta(ahora: ahora))
     }
 
+    // Widget: el próximo partido mío no cancelado; uno empezado hace menos de 2 h sigue.
+    @Test func widgetEligeElProximoPartido() {
+        let ahora = Date()
+        func p(_ id: String, _ horas: Double, org: String, acept: [String: String] = [:], cancelado: Bool = false) -> Partido {
+            var x = Partido(id: id, formato: Formato.cinco, direccion: "C", zona: "", lugar: Coordenada.inicial, fecha: ahora.addingTimeInterval(horas * 3600.0), organizadorId: org, organizadorNombre: "", cupos: [], aceptados: acept)
+            x.cancelado = cancelado
+            return x
+        }
+        let lista = [p("lejos", 48.0, org: "yo"), p("cancelado", 2.0, org: "yo", cancelado: true), p("ajeno", 1.0, org: "otro"), p("juego", 5.0, org: "otro", acept: ["yo": "ala"]), p("viejo", -3.0, org: "yo")]
+        #expect(ResumenWidget.elegir(lista, yo: "yo", ahora: ahora)?.id == "juego")
+        let empezado = [p("ya", -1.0, org: "yo"), p("despues", 5.0, org: "yo")]
+        #expect(ResumenWidget.elegir(empezado, yo: "yo", ahora: ahora)?.id == "ya")
+        #expect(ResumenWidget.elegir([], yo: "yo", ahora: ahora) == nil)
+    }
+
 }
