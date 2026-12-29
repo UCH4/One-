@@ -314,7 +314,11 @@ enum Cambio {
 
     /// Quien creó la encuesta la cierra.
     func cerrarEncuesta(_ grupoId: String, _ encuestaId: String) async {
-        do { try await grupos.document(grupoId).collection("encuestas").document(encuestaId).updateData(["cerrada": true]) } catch { logger.error("No se pudo cerrar la encuesta: \(error)") }
+        do {
+            try await grupos.document(grupoId).collection("encuestas").document(encuestaId).updateData(["cerrada": true])
+            // Le avisa al grupo qué ganó.
+            await avisarEvento(["tipo": "encuestaCerrada", "grupoId": grupoId, "encuestaId": encuestaId])
+        } catch { logger.error("No se pudo cerrar la encuesta: \(error)") }
     }
 
     // MARK: Fotos del partido
@@ -531,6 +535,9 @@ enum Cambio {
             await avisarEvento(evento)
         }
     }
+
+    /// Para la Tienda: manda un evento suelto (votación cerrada, fotos nuevas).
+    func avisarSuelto(_ evento: [String: String]) async { await avisarEvento(evento) }
 
     /// Manda un solo evento al servidor de avisos.
     private func avisarEvento(_ evento: [String: String]) async {

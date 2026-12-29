@@ -1696,7 +1696,13 @@ import Observation
         let mias = (fotosPorPartido[partido.id] ?? []).filter { $0.autorId == perfil.id }.count
         if mias >= FotoPartido.maximoPorPersona { return "Podés subir hasta \(FotoPartido.maximoPorPersona) fotos por partido." }
         let problema = await nube.fotoPartido(partido.id, datos: datos)
-        if problema == nil { await cargarFotos(partido) }
+        if problema == nil {
+            await cargarFotos(partido)
+            // A los que jugaron les llega "subieron fotos" (el servidor manda uno por día por partido).
+            if let mia = (fotosPorPartido[partido.id] ?? []).filter({ $0.autorId == perfil.id }).max(by: { $0.fecha < $1.fecha }) {
+                await nube.avisarSuelto(["tipo": "fotosPartido", "partidoId": partido.id, "fotoId": mia.id])
+            }
+        }
         return problema
     }
 

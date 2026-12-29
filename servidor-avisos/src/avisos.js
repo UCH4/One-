@@ -95,6 +95,17 @@ async function mutuos(uid, ids, leer) {
 // Todos los del partido menos quien hizo el cambio.
 const delPartido = (partido, menos) => [partido.organizadorId, ...Object.keys(partido.aceptados ?? {})].filter((id) => id && id !== menos);
 
+/// La opción más votada; si empatan, la de horario más temprano (o la primera). null si nadie votó.
+export function ganadoraEncuesta(e) {
+  const cuenta = (e.opciones ?? []).map((_, i) => Object.values(e.votos ?? {}).filter((v) => v === i).length);
+  let mejor = null;
+  cuenta.forEach((n, i) => {
+    if (n === 0) return;
+    if (mejor === null || n > cuenta[mejor] || (n === cuenta[mejor] && (e.horarios?.[i] ?? 0) < (e.horarios?.[mejor] ?? 0))) mejor = i;
+  });
+  return mejor;
+}
+
 export async function armarAviso(evento, uid, leer, listar, ahora) {
   switch (evento?.tipo) {
     case 'pedido': {
@@ -241,6 +252,29 @@ export async function armarAviso(evento, uid, leer, listar, ahora) {
       const m = await leer(`one_grupos/${evento.grupoId}/mensajes/${evento.mensajeId}`);
       if (!m || m.autorId !== uid || Math.abs(ahora - m.fecha) > 120) return null;
       return { para: (g.ids ?? []).filter((id) => id !== uid), titulo: g.nombre, texto: corto(`${m.autorNombre}: ${m.texto}`, 180) };
+    }
+    // Quien creó la votación la cerró: el grupo se entera de qué ganó.
+    case 'encuestaCerrada': {
+      if (!idValido(evento.grupoId) || !idValido(evento.encuestaId)) return null;
+      const g = await leer(`one_grupos/${evento.grupoId}`);
+      if (!g || !(g.ids ?? []).includes(uid)) return null;
+      const e = await leer(`one_grupos/${evento.grupoId}/encuestas/${evento.encuestaId}`);
+      if (!e || e.autorId !== uid || e.cerrada !== true) return null;
+      const gana = ganadoraEncuesta(e);
+      const texto = gana === null ? `Se cerró "${corto(e.pregunta, 80)}" sin votos.`
+        : (e.horarios ?? []).length ? `Ganó ${e.opciones[gana]}. ${e.autorNombre} arma el partido.`
+        : `Ganó "${e.opciones[gana]}" en "${corto(e.pregunta, 80)}".`;
+      return { para: (g.ids ?? []).filter((id) => id !== uid), titulo: `${g.nombre}: votación cerrada`, texto, unaVez: `cerrada-${evento.encuestaId}` };
+    }
+    // Subieron fotos del partido: a los que jugaron, una vez por día por partido.
+    case 'fotosPartido': {
+      if (!idValido(evento.partidoId) || !/^[A-Za-z0-9_-]{1,160}$/.test(evento.fotoId ?? '')) return null;
+      const p = await leer(`one_partidos/${evento.partidoId}`);
+      if (!p || p.cancelado) return null;
+      const f = await leer(`one_partidos/${evento.partidoId}/fotos/${evento.fotoId}`);
+      if (!f || f.autorId !== uid || Math.abs(ahora - f.fecha) > 300) return null;
+      const dia = Math.floor(ahora / 86400);
+      return { para: delPartido(p, uid), titulo: 'Fotos del partido 📸', texto: `${corto(f.autorNombre, 30)} subió fotos de ${p.direccion}. Tocá para verlas.`, unaVez: `fotos-${evento.partidoId}-${dia}`, partidoId: evento.partidoId };
     }
     case 'desafio': {
       if (!idValido(evento.partidoId) || !idValido(evento.rivalId)) return null;

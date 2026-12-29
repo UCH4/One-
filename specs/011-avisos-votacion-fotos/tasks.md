@@ -1,0 +1,5 @@
+- [X] T001 Worker: casos `encuestaCerrada` y `fotosPartido` en src/avisos.js + `ganadoraEncuesta` con prueba (91/91)
+- [X] T002 App: Nube.cerrarEncuesta avisa; Tienda.subirFoto avisa con la foto más nueva mía
+- [X] T003 Pruebas app 87/87 (iPhone y Android)
+- [X] T004 Publicar servidor y versión 43
+- [ ] T005 Probar con dos cuentas en teléfonos reales

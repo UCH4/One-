@@ -136,6 +136,12 @@ await t('desafío llega al otro organizador', async () => {
 });
 await t('desafío ajeno', async () => assert.equal(await aviso({ tipo: 'desafio', partidoId: 'mio', rivalId: 'suyo' }, 'beto'), null));
 
+const { ganadoraEncuesta } = await import('./src/avisos.js');
+await t('encuesta: ganadora', () => {
+  assert.equal(ganadoraEncuesta({ opciones: ['a', 'b'], votos: { x: 1, y: 1, z: 0 } }), 1);
+  assert.equal(ganadoraEncuesta({ opciones: ['a', 'b'], votos: {} }), null);
+  assert.equal(ganadoraEncuesta({ opciones: ['a', 'b'], votos: { x: 0, y: 1 }, horarios: [200, 100] }), 1);
+});
 const { imagenEnlace } = await import('./src/partido.js');
 await t('enlace: imagen según lo que falta', () => {
   assert.match(imagenEnlace(true, 2), /faltan-2\.png$/);
