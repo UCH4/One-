@@ -560,3 +560,22 @@ POSTS9 = {
 }
 for nombre, cuerpo in POSTS9.items():
     sacar(nombre, cuerpo, 1080, 1350, clase="")
+
+# Versión 42: feed de amigos, votación en el chat, jugadores cerca. Capturas del modo demo (-demoNovedades), datos inventados.
+POSTS42 = {
+  "42-novedades-1": f'''{marca("Versión 42 · 1/4")}<h1 style="font-size:124px;margin-top:90px">One se puso<br><span class="lima">más social</span></h1>
+    <p class="texto parejo">Feed de amigos, votar el día en el grupo, fotos del partido y gente cerca cuando falta uno.</p>
+    <div class="abajo"><span class="boton">Deslizá →</span></div>''',
+  "42-novedades-2": f'''{marca("2/4")}<h1 style="font-size:100px">Mirá qué<br>hacen <span class="lima">tus amigos</span></h1>
+    <p class="texto parejo" style="font-size:32px">Quién armó partido, quién se sumó, quién ganó un logro. Y reaccionás.</p>
+    <div class="abajo">{recorte("v42-feed.png", "100%", True)}</div>''',
+  "42-novedades-3": f'''{marca("3/4")}<h1 style="font-size:100px">¿Qué día<br>jugamos? <span class="lima">Votá</span></h1>
+    <p class="texto parejo" style="font-size:32px">La votación queda fija arriba del chat del grupo. Cuando pasa el horario, se cierra sola. El que la armó crea el partido con un toque.</p>
+    <div class="abajo">{recorte("v42-votacion.png", "100%", True)}</div>''',
+  "42-novedades-4": f'''{marca("4/4")}<h1 style="font-size:100px">¿Falta uno?<br><span class="lima">Hay gente cerca</span></h1>
+    <p class="texto parejo" style="font-size:30px">Invitá a los que juegan de lo que te falta. Y después, las fotos del partido quedan en el partido.</p>
+    <div class="abajo">{recorte("v42-cerca.png", "88%", True)}
+    <p class="tenue parejo" style="font-size:26px;margin-top:20px">Prueba cerrada en Google Play · Link en la bio</p></div>''',
+}
+for nombre, cuerpo in POSTS42.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")
