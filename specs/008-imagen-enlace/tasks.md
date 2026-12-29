@@ -1,4 +1,4 @@
 - [X] T001 Dibujar 11 imágenes (faltan-1..10, completo) con un script de Swift/AppKit
 - [X] T002 `imagenEnlace(visible, total)` en servidor-avisos/src/partido.js + og:image:width/height
 - [X] T003 Prueba en servidor-avisos/prueba.mjs
-- [ ] T004 Publicar el servidor (con el sí) y probar pegando un link en WhatsApp
+- [X] T004 Servidor publicado (29/12)

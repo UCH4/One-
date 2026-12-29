@@ -2,5 +2,6 @@
 - [X] T002 imagenesDemo() en AlbumPartidoView.swift; FotoPartido.local
 - [X] T003 Guion -demoNovedades en RaizView
 - [X] T004 Probado en el simulador "One Demo": feed y fotos se ven
-- [ ] T005 Abrir sola la lista de jugadores cerca en el paso 4 (hoy se ve el botón)
-- [ ] T006 Grabar los videos de los reels y generar las voces
+- [X] T005 Abre sola la lista de jugadores cerca en el paso 4
+- [X] T006 Video grabado: marketing/video/grabaciones/novedades-v42.mp4 (no va a git)
+- [ ] T007 Voces y edición de los reels

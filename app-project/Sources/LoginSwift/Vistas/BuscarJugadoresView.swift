@@ -15,6 +15,14 @@ struct BuscarJugadoresBoton: View {
                     .font(.footnote)
                     .foregroundStyle(Tema.tenue)
                 BotonSecundario(texto: "Ver jugadores cerca", fondo: Tema.fondo) { abierto = true }
+                    #if DEBUG && !SKIP
+                    // Modo demo para reels: abre la lista sola.
+                    .task {
+                        guard ProcessInfo.processInfo.arguments.contains("-demoNovedades") else { return }
+                        try? await Task.sleep(nanoseconds: 2_000_000_000)
+                        abierto = true
+                    }
+                    #endif
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
