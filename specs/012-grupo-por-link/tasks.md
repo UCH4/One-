@@ -1,0 +1,9 @@
+- [X] T001 Servidor: src/grupoLink.js + página /g/CODIGO + POST /unirse-grupo + 5 pruebas (96/96)
+- [X] T002 Reglas: campo `codigo`, solo el dueño + 3 pruebas (420/420)
+- [X] T003 App: Grupo.codigo/nuevoCodigo/codigoDeEnlace, Nube, Tienda, Sesion, RaizView
+- [X] T004 GrupoView: tarjeta "Invitar por link" para el dueño
+- [X] T005 Android: onefutbol://grupo y https /g/ en el manifest
+- [X] T006 Prueba Swift linkDeGrupo (88/88)
+- [ ] T007 Publicar reglas y servidor
+- [ ] T008 Probar con dos cuentas y subir en la próxima versión de Play
+- [ ] T009 Botón "Cambiar el link"
