@@ -313,6 +313,35 @@ import Observation
     private(set) var sueltos: [Partido] = []
     // Partido de un enlace que llegó (por WhatsApp); RaizView lo abre.
     var partidoPendiente: String = ""
+    /// Código de un link de grupo que llegó: se entra apenas se puede.
+    var grupoPendiente: String = ""
+
+    /// El link para invitar al grupo. Si todavía no tiene código, lo crea (solo el dueño).
+    func linkGrupo(_ grupoId: String) async -> String? {
+        guard let g = grupo(grupoId), esDueno(g), let nube else { return nil }
+        if !g.codigo.isEmpty { return "https://uchalabs.pages.dev/g/\(g.codigo)" }
+        let codigo = Grupo.nuevoCodigo()
+        guard await nube.ponerCodigoGrupo(grupoId, codigo) else {
+            aviso = "No se pudo crear el link. Probá de nuevo."
+            return nil
+        }
+        if let i = grupos.firstIndex(where: { $0.id == grupoId }) { grupos[i].codigo = codigo }
+        return "https://uchalabs.pages.dev/g/\(codigo)"
+    }
+
+    /// Entra al grupo del link pendiente. Devuelve el id para abrirlo.
+    func usarGrupoPendiente() async -> String? {
+        let codigo = grupoPendiente
+        guard !codigo.isEmpty, let nube, !esVisitante else { return nil }
+        grupoPendiente = ""
+        let r = await nube.unirseGrupo(codigo)
+        if !r.error.isEmpty {
+            aviso = r.error
+            return nil
+        }
+        aviso = "¡Listo! Ya estás en el grupo."
+        return r.grupoId
+    }
 
     static let paginaPartido = "https://uchalabs.pages.dev/p/"
     /// Términos y privacidad, que piden las tiendas.

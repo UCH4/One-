@@ -536,6 +536,36 @@ enum Cambio {
         }
     }
 
+    /// El dueño guarda el código del link de invitación del grupo.
+    func ponerCodigoGrupo(_ grupoId: String, _ codigo: String) async -> Bool {
+        do {
+            try await grupos.document(grupoId).updateData(["codigo": codigo])
+            return true
+        } catch {
+            logger.error("No se pudo guardar el código del grupo: \(error)")
+            return false
+        }
+    }
+
+    /// Entra a un grupo con el código del link (lo hace el servidor). Devuelve el id del grupo o el error.
+    func unirseGrupo(_ codigo: String) async -> (grupoId: String, error: String) {
+        guard let url = URL(string: "https://uchalabs.pages.dev/unirse-grupo"), let usuario = Auth.auth().currentUser else { return ("", "Tenés que entrar con tu cuenta.") }
+        do {
+            let token = try await usuario.getIDToken()
+            var pedido = URLRequest(url: url)
+            pedido.httpMethod = "POST"
+            pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            pedido.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            pedido.httpBody = try JSONEncoder().encode(["codigo": codigo])
+            let (cuerpo, _) = try await URLSession.shared.data(for: pedido)
+            let json = try? JSONSerialization.jsonObject(with: cuerpo) as? [String: Any]
+            if let id = json?["grupoId"] as? String { return (id, "") }
+            return ("", (json?["error"] as? String) ?? "No se pudo entrar al grupo.")
+        } catch {
+            return ("", "Revisá tu conexión y probá de nuevo.")
+        }
+    }
+
     /// Para la Tienda: manda un evento suelto (votación cerrada, fotos nuevas).
     func avisarSuelto(_ evento: [String: String]) async { await avisarEvento(evento) }
 
@@ -1629,7 +1659,9 @@ enum Fichas {
         if let mapa = datos["invitados"] as? [String: Any] {
             for (persona, nombre) in mapa { invitados[persona] = texto(nombre) }
         }
-        return Grupo(id: id, nombre: texto(datos["nombre"]), duenoId: dueno, miembros: miembros, invitados: invitados)
+        var g = Grupo(id: id, nombre: texto(datos["nombre"]), duenoId: dueno, miembros: miembros, invitados: invitados)
+        g.codigo = texto(datos["codigo"])
+        return g
     }
 
     static func datos(_ r: Resultado) -> [String: Any] {

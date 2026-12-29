@@ -17,6 +17,7 @@ import { promediar, camposNotas } from './notas.js';
 import { valor, campos } from './valores.js';
 import { paginaLegal } from './legal.js';
 import { paginaEstudio, imagenEstudio, paginaProbar } from './estudio.js';
+import { codigoValido, sumarAlGrupo, paginaGrupo } from './grupoLink.js';
 import { esJpeg, revisarFoto, TAMANO_MAXIMO, problemaParaSubir, puedeBorrar } from './fotos.js';
 
 export { valor, campos };
@@ -55,6 +56,8 @@ const resumen = async (r) => (await r.text()).slice(0, 200);
 async function atender(pedido, entorno) {
     // Página que abre el enlace de invitación a amigos.
     const camino = new URL(pedido.url).pathname;
+    if (pedido.method === 'GET' && camino.startsWith('/g/')) return verPaginaGrupo(entorno, camino.slice('/g/'.length));
+    if (pedido.method === 'POST' && camino === '/unirse-grupo') return unirseGrupo(pedido, entorno);
     if (pedido.method === 'GET' && camino.startsWith('/amigo/')) {
       return paginaInvitacion(camino.slice('/amigo/'.length), entorno.DESCARGA_ANDROID ?? '');
     }
@@ -743,6 +746,67 @@ async function fotoDePartido(pedido, entorno, resto) {
     body: JSON.stringify({ fields: { autorId: { stringValue: uid }, autorNombre: { stringValue: String(perfil?.nombre ?? '').slice(0, 40) }, fecha: { doubleValue: ahora }, reportes: { arrayValue: { values: [] } } } }) });
   if (!r2.ok) return respuestaJson({ error: 'No se pudo guardar la foto.' }, 502);
   return respuestaJson({ ok: true, id: nueva });
+}
+
+// ---------- Grupo por link (src/grupoLink.js) ----------
+
+// El grupo con ese código (id, datos y hora del último cambio), o null.
+async function grupoPorCodigo(proyecto, acceso, codigo) {
+  const r = await fetch(`https://firestore.googleapis.com/v1/projects/${proyecto}/databases/(default)/documents:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'one_grupos' }],
+      where: { fieldFilter: { field: { fieldPath: 'codigo' }, op: 'EQUAL', value: { stringValue: codigo } } },
+      limit: 1,
+    } }),
+  });
+  if (!r.ok) return null;
+  const fila = (await r.json()).find((x) => x.document);
+  return fila ? { id: fila.document.name.split('/').pop(), datos: campos(fila.document.fields), actualizado: fila.document.updateTime } : null;
+}
+
+async function verPaginaGrupo(entorno, crudo) {
+  const codigo = String(crudo).toUpperCase();
+  let nombre = '';
+  if (codigoValido(codigo)) {
+    const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+    nombre = (await grupoPorCodigo(entorno.PROYECTO, acceso, codigo))?.datos?.nombre ?? '';
+  }
+  return paginaGrupo(codigo, nombre, entorno.DESCARGA_ANDROID ?? '');
+}
+
+async function unirseGrupo(pedido, entorno) {
+  const uid = await verificarToken(pedido.headers.get('Authorization'), entorno.PROYECTO);
+  if (!uid) return respuestaJson({ error: 'Tenés que entrar con tu cuenta.' }, 401);
+  if (!(await dentroDelLimite(`grupo-link-${uid}`, 20, 3600))) return respuestaJson({ error: 'Probaste muchas veces. Esperá un rato.' }, 429);
+  const cuerpo = await pedido.json().catch(() => ({}));
+  const codigo = String(cuerpo.codigo ?? '').toUpperCase();
+  if (!codigoValido(codigo)) return respuestaJson({ error: 'Ese link no es válido.' }, 400);
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const g = await grupoPorCodigo(entorno.PROYECTO, acceso, codigo);
+  if (!g) return respuestaJson({ error: 'Ese link ya no sirve. Pedile uno nuevo a quien armó el grupo.' }, 404);
+  // Si el dueño me bloqueó, no entro.
+  const privadoDueno = await leerDocumento(entorno.PROYECTO, acceso, `one_privados/${g.datos.duenoId}`);
+  if ((privadoDueno?.bloqueados ?? {})[uid]) return respuestaJson({ error: 'No podés entrar a este grupo.' }, 403);
+  const perfil = await leerDocumento(entorno.PROYECTO, acceso, `one_perfiles/${uid}`);
+  const nuevo = sumarAlGrupo(g.datos, uid, perfil?.nombre);
+  if (nuevo.error) return respuestaJson({ error: nuevo.error }, 409);
+  if (nuevo.yaEstaba) return respuestaJson({ ok: true, grupoId: g.id, nombre: g.datos.nombre });
+  const mapa = (o) => ({ mapValue: { fields: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { stringValue: v }])) } });
+  const lista = (a) => ({ arrayValue: { values: a.map((v) => ({ stringValue: v })) } });
+  const raiz = `projects/${entorno.PROYECTO}/databases/(default)/documents`;
+  const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}:commit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [{
+      update: { name: `${raiz}/one_grupos/${g.id}`, fields: { miembros: mapa(nuevo.miembros), ids: lista(nuevo.ids), invitados: mapa(nuevo.invitados), invitadosIds: lista(nuevo.invitadosIds) } },
+      updateMask: { fieldPaths: ['miembros', 'ids', 'invitados', 'invitadosIds'] },
+      currentDocument: { updateTime: g.actualizado },
+    }] }),
+  });
+  if (!r.ok) return respuestaJson({ error: 'No se pudo. Probá de nuevo.' }, 409);
+  return respuestaJson({ ok: true, grupoId: g.id, nombre: g.datos.nombre });
 }
 
 async function verFotoDePartido(entorno, fotoId) {

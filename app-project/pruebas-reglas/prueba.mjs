@@ -345,6 +345,9 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('ranking: partidos contados ocultos', no(getDoc(doc(ana, 'one_ranking_partidos/a_b'))));
   // Encuestas del grupo.
   const encuesta = { autorId: 'ana', autorNombre: 'Ana', pregunta: '¿Quién va el jueves?', opciones: ['Voy', 'No puedo'], votos: {}, fecha: Math.floor(Date.now() / 1000) };
+  await t('grupo: el dueño crea el link', si(updateDoc(doc(ana, 'one_grupos/g1'), { codigo: 'ABCDE23456' })));
+  await t('grupo: código mal formado no', no(updateDoc(doc(ana, 'one_grupos/g1'), { codigo: 'hola' })));
+  await t('grupo: otro integrante no cambia el link', no(updateDoc(doc(beto, 'one_grupos/g1'), { codigo: 'ZZZZZ23456' })));
   await t('encuesta: la arma un integrante', si(setDoc(doc(ana, 'one_grupos/g1/encuestas/e1'), encuesta)));
   await t('encuesta: con votos de entrada no', no(setDoc(doc(ana, 'one_grupos/g1/encuestas/e2'), { ...encuesta, votos: { beto: 0 } })));
   await t('encuesta: una sola opción no', no(setDoc(doc(ana, 'one_grupos/g1/encuestas/e3'), { ...encuesta, opciones: ['Voy'] })));

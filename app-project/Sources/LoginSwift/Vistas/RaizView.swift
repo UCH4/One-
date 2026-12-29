@@ -130,6 +130,13 @@ struct RaizView: View {
         #endif
         // Llegó un enlace de invitación: agrega a ese amigo.
         .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
+        // Llegó el link de un grupo: entra y lo abre.
+        .task(id: tienda.grupoPendiente) {
+            if let id = await tienda.usarGrupoPendiente() {
+                try? await Task.sleep(nanoseconds: 800_000_000)
+                camino.append(Ruta.grupo(id))
+            }
+        }
         // Llegó el enlace de un partido: lo abre.
         .task(id: tienda.partidoPendiente) {
             if let id = await tienda.usarPartidoPendiente() { camino.append(Ruta.detalle(id)) }

@@ -136,6 +136,19 @@ await t('desafío llega al otro organizador', async () => {
 });
 await t('desafío ajeno', async () => assert.equal(await aviso({ tipo: 'desafio', partidoId: 'mio', rivalId: 'suyo' }, 'beto'), null));
 
+const { sumarAlGrupo, codigoValido } = await import('./src/grupoLink.js');
+await t('grupo por link: entra y deja de estar invitado', () => {
+  const r = sumarAlGrupo({ miembros: { ana: 'Ana' }, invitados: { beto: 'Beto' } }, 'beto', 'Beto');
+  assert.deepEqual(r.ids.sort(), ['ana', 'beto']);
+  assert.deepEqual(r.invitadosIds, []);
+});
+await t('grupo por link: ya estaba', () => assert.ok(sumarAlGrupo({ miembros: { ana: 'Ana' } }, 'ana', 'Ana').yaEstaba));
+await t('grupo por link: lleno', () => {
+  const miembros = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`u${i}`, 'X']));
+  assert.match(sumarAlGrupo({ miembros }, 'nuevo', 'N').error, /40/);
+});
+await t('grupo por link: sin nombre no', () => assert.ok(sumarAlGrupo({ miembros: { ana: 'Ana' } }, 'x', ' ').error));
+await t('grupo por link: código', () => { assert.ok(codigoValido('ABCDE12345')); assert.ok(!codigoValido('abc')); assert.ok(!codigoValido('ABCDE1234$')); });
 const { ganadoraEncuesta } = await import('./src/avisos.js');
 await t('encuesta: ganadora', () => {
   assert.equal(ganadoraEncuesta({ opciones: ['a', 'b'], votos: { x: 1, y: 1, z: 0 } }), 1);

@@ -299,7 +299,9 @@ service cloud.firestore {
       // miembros/ids: los que están. invitados/invitadosIds: los invitados que todavía no aceptaron.
       // Nadie entra sin aceptar: quien lo creó solo invita; cada invitado se suma solo y con su nombre.
       function valido(d) {
-        return d.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'ids', 'invitados', 'invitadosIds'])
+        return d.keys().hasOnly(['nombre', 'duenoId', 'miembros', 'ids', 'invitados', 'invitadosIds', 'codigo'])
+          // El código del link de invitación: 10 letras y números (lo pone el dueño).
+          && (!('codigo' in d) || (d.codigo is string && d.codigo.matches('^[A-Z0-9]{10}$')))
           && textoEntre(d.nombre, 1, 40)
           && d.miembros is map && d.miembros.size() >= 1
           && d.ids is list && d.ids.size() == d.miembros.size()

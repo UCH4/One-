@@ -11,6 +11,26 @@ struct Grupo: Identifiable, Hashable {
     var miembros: [String: String]
     /// Invitados que todavía no aceptaron: id -> nombre. Entran solo si aceptan.
     var invitados: [String: String] = [:]
+    /// Código del link de invitación (10 letras y números). Vacío hasta que el dueño lo pide.
+    var codigo: String = ""
+
+    static func nuevoCodigo() -> String {
+        let letras: [String] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".map { String($0) }
+        var c: String = ""
+        for _ in 0..<10 { c += letras[Int.random(in: 0..<letras.count)] }
+        return c
+    }
+
+    /// El código del link "…/g/CODIGO" (o onefutbol://grupo/CODIGO). nil si no es uno.
+    static func codigoDeEnlace(_ enlace: String) -> String? {
+        let partes = enlace.split(separator: "/").map { String($0) }
+        guard let i = partes.lastIndex(where: { $0 == "g" || $0 == "grupo" }), i + 1 < partes.count else { return nil }
+        let codigo = (partes[i + 1].split(separator: "?").first.map { String($0) } ?? "").uppercased()
+        let permitidos = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        guard codigo.count == 10 else { return nil }
+        for letra in codigo where !permitidos.contains(letra) { return nil }
+        return codigo
+    }
 
     /// Integrantes por nombre, para mostrar.
     var personas: [Persona] {

@@ -125,6 +125,7 @@ struct GrupoView: View {
                             .buttonStyle(.plain)
                         }
                     }
+                    if tienda.esDueno(grupo) { InvitarPorLink(grupo: grupo) }
                     encuestas(grupo)
                     historial(grupo)
                     integrantes(grupo)
@@ -514,5 +515,37 @@ struct TarjetaEncuesta: View {
     .background(Tema.panel)
     .clipShape(RoundedRectangle(cornerRadius: 10))
     .animation(.easeInOut(duration: 0.2), value: encuesta.votos)
+    }
+}
+
+/// Para quien creó el grupo: el link para mandar al WhatsApp del grupo. Con el link, cada uno entra solo.
+struct InvitarPorLink: View {
+    let grupo: Grupo
+    @Environment(Tienda.self) var tienda
+    @State private var link: String = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Invitar por link").font(.headline)
+            Text("Mandalo al grupo de WhatsApp: el que lo toca entra solo, sin que lo agregues de a uno.")
+                .font(.footnote)
+                .foregroundStyle(Tema.tenue)
+            if link.isEmpty {
+                BotonSecundario(texto: "Crear el link", fondo: Tema.fondo) {
+                    Task { @MainActor in link = await tienda.linkGrupo(grupo.id) ?? "" }
+                }
+            } else {
+                ShareLink(item: "Sumate a \(grupo.nombre) en One: \(link)") {
+                    Text("Compartir el link").font(.headline).foregroundStyle(Tema.barra)
+                        .frame(maxWidth: .infinity).frame(height: 50)
+                        .background(Tema.lima).clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Tema.panel)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .onAppear { if !grupo.codigo.isEmpty { link = "https://uchalabs.pages.dev/g/\(grupo.codigo)" } }
     }
 }

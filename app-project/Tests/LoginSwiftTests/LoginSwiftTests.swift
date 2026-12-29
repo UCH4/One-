@@ -1304,4 +1304,15 @@ import Foundation
         #expect(ResumenWidget.elegir([], yo: "yo", ahora: ahora) == nil)
     }
 
+    // Link de grupo: se lee el código de las dos formas y se rechaza lo que no es.
+    @Test func linkDeGrupo() {
+        #expect(Grupo.codigoDeEnlace("https://uchalabs.pages.dev/g/ABCDE23456") == "ABCDE23456")
+        #expect(Grupo.codigoDeEnlace("onefutbol://grupo/abcde23456") == "ABCDE23456")
+        #expect(Grupo.codigoDeEnlace("https://uchalabs.pages.dev/g/CORTO") == nil)
+        #expect(Grupo.codigoDeEnlace("https://uchalabs.pages.dev/p/ABCDE23456") == nil)
+        let c = Grupo.nuevoCodigo()
+        #expect(c.count == 10)
+        #expect(Grupo.codigoDeEnlace("onefutbol://grupo/" + c) == c)
+    }
+
 }
