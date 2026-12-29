@@ -579,3 +579,19 @@ POSTS42 = {
 }
 for nombre, cuerpo in POSTS42.items():
     sacar(nombre, cuerpo, 1080, 1350, clase="")
+
+# Votación de día y hora en el chat del grupo (capturas del modo demo, datos inventados).
+POSTS43 = {
+  "43-votacion-1": f'''{marca("1/3")}<h1 style="font-size:120px;margin-top:90px">¿Martes o<br>jueves?<br><span class="lima">Se vota.</span></h1>
+    <p class="texto parejo">Se terminó el chat de 200 mensajes para elegir un día.</p>
+    <div class="abajo"><span class="boton">Deslizá →</span></div>''',
+  "43-votacion-2": f'''{marca("2/3")}<h1 style="font-size:96px">Fija arriba<br>del <span class="lima">chat del grupo</span></h1>
+    <p class="texto parejo" style="font-size:32px">Armás la votación con 2 a 4 horarios. Queda arriba de todo, no se pierde entre los mensajes, y cada uno vota.</p>
+    <div class="abajo">{recorte("v42-votacion.png", "100%", True)}</div>''',
+  "43-votacion-3": f'''{marca("3/3")}<h1 style="font-size:96px">Gana uno.<br><span class="lima">Partido armado.</span></h1>
+    <p class="texto parejo" style="font-size:32px">El que la creó arma el partido con el horario ganador en un toque. Cuando la cierra, a todos les llega el aviso con lo que ganó. Y si pasa el horario, se cierra sola.</p>
+    <div class="abajo" style="display:flex;align-items:center;gap:30px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">Prueba cerrada en Google Play. Si tenés Android y jugás con amigos, anotate.</p></div>''',
+}
+for nombre, cuerpo in POSTS43.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")
