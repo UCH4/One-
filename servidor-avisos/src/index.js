@@ -17,6 +17,7 @@ import { promediar, camposNotas } from './notas.js';
 import { valor, campos } from './valores.js';
 import { paginaLegal } from './legal.js';
 import { paginaEstudio, imagenEstudio, paginaProbar } from './estudio.js';
+import { vencioSola, avisoVencida } from './encuestas.js';
 import { codigoValido, sumarAlGrupo, paginaGrupo } from './grupoLink.js';
 import { esJpeg, revisarFoto, TAMANO_MAXIMO, problemaParaSubir, puedeBorrar } from './fotos.js';
 
@@ -204,6 +205,10 @@ export default {
   // Cada hora (ver wrangler.toml): arma la semana siguiente de los partidos fijos que ya se jugaron.
   // A los 47: los promedios de las calificaciones. Van en otra corrida por el límite de pedidos de cada una.
   async scheduled(evento, entorno, contexto) {
+    if (evento.cron === '32 * * * *') {
+      contexto.waitUntil(avisarVencidas(entorno).catch((error) => console.error('Fallaron las votaciones vencidas', error)));
+      return;
+    }
     if (evento.cron === '47 * * * *') {
       contexto.waitUntil(actualizarNotas(entorno).catch((error) => console.error('Fallaron los promedios', error)));
       return;
@@ -746,6 +751,58 @@ async function fotoDePartido(pedido, entorno, resto) {
     body: JSON.stringify({ fields: { autorId: { stringValue: uid }, autorNombre: { stringValue: String(perfil?.nombre ?? '').slice(0, 40) }, fecha: { doubleValue: ahora }, reportes: { arrayValue: { values: [] } } } }) });
   if (!r2.ok) return respuestaJson({ error: 'No se pudo guardar la foto.' }, 502);
   return respuestaJson({ ok: true, id: nueva });
+}
+
+// ---------- Votaciones que vencieron solas (src/encuestas.js) ----------
+
+async function avisarVencidas(entorno) {
+  const proyecto = entorno.PROYECTO;
+  const acceso = await tokenDeGoogle(JSON.parse(entorno.CUENTA_SERVICIO));
+  const ahora = Date.now() / 1000;
+  const raiz = `projects/${proyecto}/databases/(default)/documents`;
+  // Límite gratis: 50 pedidos por corrida. 1 consulta + por votación: grupo, marca y hasta 15 personas × 2.
+  let quedan = 47;
+  const r = await fetch(`https://firestore.googleapis.com/v1/${raiz}:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: 'encuestas', allDescendants: true }],
+      where: { fieldFilter: { field: { fieldPath: 'fecha' }, op: 'GREATER_THAN_OR_EQUAL', value: { doubleValue: ahora - 9 * 86400 } } },
+      limit: 200,
+    } }),
+  });
+  quedan--;
+  if (!r.ok) { console.error('Consulta de votaciones', r.status, await resumen(r)); return; }
+  const filas = (await r.json()).filter((x) => x.document);
+  for (const fila of filas) {
+    if (quedan < 34) break;
+    const e = campos(fila.document.fields);
+    if (!vencioSola(e, ahora)) continue;
+    const partes = fila.document.name.split('/');
+    const grupoId = partes[partes.length - 3];
+    // Primero se marca (solo si nadie la tocó): así el aviso sale una sola vez.
+    const marca = await fetch(`https://firestore.googleapis.com/v1/${raiz}:commit`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${acceso}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ writes: [{
+        update: { name: fila.document.name, fields: { avisadaVencida: { booleanValue: true } } },
+        updateMask: { fieldPaths: ['avisadaVencida'] },
+        currentDocument: { updateTime: fila.document.updateTime },
+      }] }),
+    });
+    quedan--;
+    if (!marca.ok) continue;
+    const g = await leerDocumento(proyecto, acceso, `one_grupos/${grupoId}`);
+    quedan--;
+    if (!g) continue;
+    const { titulo, texto } = avisoVencida(e, g.nombre);
+    for (const destino of (g.ids ?? []).slice(0, 15)) {
+      const tokens = (await leerDocumento(proyecto, acceso, `one_tokens/${destino}`))?.tokens ?? [];
+      quedan--;
+      const token = tokens[tokens.length - 1];
+      if (token) { await enviar(proyecto, acceso, { token }, titulo, texto); quedan--; }
+    }
+  }
 }
 
 // ---------- Grupo por link (src/grupoLink.js) ----------

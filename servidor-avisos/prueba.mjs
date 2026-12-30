@@ -149,6 +149,21 @@ await t('grupo por link: lleno', () => {
 });
 await t('grupo por link: sin nombre no', () => assert.ok(sumarAlGrupo({ miembros: { ana: 'Ana' } }, 'x', ' ').error));
 await t('grupo por link: código', () => { assert.ok(codigoValido('ABCDE12345')); assert.ok(!codigoValido('abc')); assert.ok(!codigoValido('ABCDE1234$')); });
+const { vencioSola, avisoVencida } = await import('./src/encuestas.js');
+const ahoraV = 1_800_000_000;
+const base = { opciones: ['Jue', 'Vie'], horarios: [ahoraV - 100, ahoraV - 50], votos: { a: 0, b: 0, c: 1 }, fecha: ahoraV - 86400, pregunta: '¿Cuándo?', autorNombre: 'Juan' };
+await t('vencida: pasaron todos los horarios', () => assert.ok(vencioSola(base, ahoraV)));
+await t('vencida: queda un horario por delante', () => assert.ok(!vencioSola({ ...base, horarios: [ahoraV - 100, ahoraV + 100] }, ahoraV)));
+await t('vencida: cerrada a mano o ya avisada no', () => { assert.ok(!vencioSola({ ...base, cerrada: true }, ahoraV)); assert.ok(!vencioSola({ ...base, avisadaVencida: true }, ahoraV)); });
+await t('vencida: sin horarios, a los 7 días', () => {
+  const comun = { opciones: ['Sí', 'No'], votos: {}, fecha: ahoraV - 6 * 86400 };
+  assert.ok(!vencioSola(comun, ahoraV)); assert.ok(vencioSola({ ...comun, fecha: ahoraV - 8 * 86400 }, ahoraV));
+});
+await t('vencida: texto con ganador y sin votos', () => {
+  assert.match(avisoVencida(base, 'Los Pibes').texto, /Ganó Jue/);
+  assert.match(avisoVencida({ ...base, votos: {} }, 'Los Pibes').texto, /sin votos/);
+  assert.match(avisoVencida(base, 'Los Pibes').titulo, /Los Pibes/);
+});
 const { ganadoraEncuesta } = await import('./src/avisos.js');
 await t('encuesta: ganadora', () => {
   assert.equal(ganadoraEncuesta({ opciones: ['a', 'b'], votos: { x: 1, y: 1, z: 0 } }), 1);

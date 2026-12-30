@@ -349,6 +349,7 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('grupo: código mal formado no', no(updateDoc(doc(ana, 'one_grupos/g1'), { codigo: 'hola' })));
   await t('grupo: otro integrante no cambia el link', no(updateDoc(doc(beto, 'one_grupos/g1'), { codigo: 'ZZZZZ23456' })));
   await t('encuesta: la arma un integrante', si(setDoc(doc(ana, 'one_grupos/g1/encuestas/e1'), encuesta)));
+  await t('encuesta: la app no marca avisadaVencida', no(updateDoc(doc(ana, 'one_grupos/g1/encuestas/e1'), { avisadaVencida: true })));
   await t('encuesta: con votos de entrada no', no(setDoc(doc(ana, 'one_grupos/g1/encuestas/e2'), { ...encuesta, votos: { beto: 0 } })));
   await t('encuesta: una sola opción no', no(setDoc(doc(ana, 'one_grupos/g1/encuestas/e3'), { ...encuesta, opciones: ['Voy'] })));
   await t('encuesta: firmada por otro no', no(setDoc(doc(beto, 'one_grupos/g1/encuestas/e4'), encuesta)));
