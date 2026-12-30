@@ -94,11 +94,11 @@ const LinkGrupo: React.FC = () => {
 // Aviso del celular que cae encima de la app cuando se cierra la votación.
 const ConAviso: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const f = useCurrentFrame();
-  const y = interpolate(f, [40, 55], [-300, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const y = interpolate(f, [55, 70], [-300, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill>
       {children}
-      <div style={{ position: "absolute", top: 330, left: 120, right: 120, transform: `translateY(${y}px)`, opacity: f > 40 ? 1 : 0,
+      <div style={{ position: "absolute", top: 330, left: 120, right: 120, transform: `translateY(${y}px)`, opacity: f > 55 ? 1 : 0,
         background: "rgba(245,245,245,.97)", borderRadius: 36, padding: "26px 30px", display: "flex", gap: 22, alignItems: "center", boxShadow: "0 20px 60px rgba(0,0,0,.5)", fontFamily: fuente }}>
         <Img src={staticFile("icono.png")} style={{ width: 84, height: 84, borderRadius: 20 }} />
         <div style={{ color: "#111" }}>
@@ -157,7 +157,7 @@ export const ReelIndeciso: React.FC = () => {
     <LinkGrupo />,
     <Celular src="indeciso2.mp4" desde={7} titulo="Votación de día y hora" sub="Fija arriba del chat: no se pierde" />,
     <Celular src="indeciso2.mp4" desde={10} titulo="Cada uno vota" sub="Con un toque, y lo comentan en el chat" />,
-    <ConAviso><Celular src="indeciso2.mp4" desde={17} titulo="Se cierra" sub="Y les llega el aviso a todos" /></ConAviso>,
+    <ConAviso><Celular src="indeciso2.mp4" desde={18} titulo="Se cierra" sub="Y les llega el aviso a todos" /></ConAviso>,
     <Festejo />,
     <Cierre />,
   ];
