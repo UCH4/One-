@@ -1184,6 +1184,19 @@ import Observation
     }
 
     /// Modo demo (-demoNovedades): feed de amigos, votación de horario, fotos del partido y jugadores cerca, todo inventado.
+    /// Pasos del reel "El grupo indeciso" (solo en modo demo).
+    func demoIndeciso(paso: String, quien: String = "", opcion: Int = 0) {
+        switch paso {
+        case "inicio":
+            if let i = grupos.firstIndex(where: { $0.id == "g-pibes" }) { grupos[i].codigo = "K7QW2M9XPA" }
+            encuestasPorGrupo["g-pibes"]?[0].votos = [:]
+        case "voto":
+            encuestasPorGrupo["g-pibes"]?[0].votos[quien] = opcion
+        default:
+            encuestasPorGrupo["g-pibes"]?[0].cerrada = true
+        }
+    }
+
     func cargarNovedadesDemo() {
         cargarRevanchaDemo()
         let ahora = Date()

@@ -202,6 +202,23 @@ struct RaizView: View {
             camino.append(Ruta.detalle("p7")); await esperar(12)
             return
         }
+        if argumentos.contains("-demoIndeciso") {
+            tienda.cargarNovedadesDemo()
+            tienda.demoIndeciso(paso: "inicio")
+            await esperar(2.5)
+            // 1. El grupo: el link para invitar y la votación abajo.
+            camino.append(Ruta.grupo("g-pibes")); await esperar(5)
+            // 2. Los votos van entrando.
+            for (quien, opcion) in [("bruno", 0), ("nico", 1), ("sofi", 0), ("lucia", 0), ("yo", 0)] {
+                tienda.demoIndeciso(paso: "voto", quien: quien, opcion: opcion)
+                await esperar(1.4)
+            }
+            await esperar(1.5)
+            // 3. Se cierra: gana el jueves.
+            tienda.demoIndeciso(paso: "cerrar")
+            await esperar(6)
+            return
+        }
         if argumentos.contains("-demoFalta1") {
             await esperar(2.5)
             // 1. Armás el partido: la pantalla Crear se completa sola y lo publica (CrearView).
