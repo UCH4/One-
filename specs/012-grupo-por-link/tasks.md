@@ -4,6 +4,6 @@
 - [X] T004 GrupoView: tarjeta "Invitar por link" para el dueño
 - [X] T005 Android: onefutbol://grupo y https /g/ en el manifest
 - [X] T006 Prueba Swift linkDeGrupo (88/88)
-- [ ] T007 Publicar reglas y servidor
+- [X] T007 Publicar reglas y servidor
 - [ ] T008 Probar con dos cuentas y subir en la próxima versión de Play
 - [ ] T009 Botón "Cambiar el link"

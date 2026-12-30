@@ -1,6 +1,6 @@
 # Spec 012: Invitar al grupo por link
 
-**Estado**: hecha (falta publicar reglas y servidor) · 2026-12-29
+**Estado**: hecha y publicada · 2026-12-29
 
 ## Problema
 Para pasar un grupo de WhatsApp a One había que agregar a cada uno como amigo y después invitarlo. Es la mejor forma de que llegue gente nueva y era mucho trabajo.
