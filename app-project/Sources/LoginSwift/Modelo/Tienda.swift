@@ -57,6 +57,8 @@ import Observation
     // Ideas y quejas de los testers.
     private(set) var ideas: [Idea] = []
     private(set) var patrocinios: [Patrocinio] = []
+    /// Teléfono y precio de las canchas, por id de datos (spec 015).
+    private(set) var datosCanchas: [String: DatosCancha] = [:]
     /// Cuándo cambié mi foto: así se ve la nueva y no la guardada. 0 si no la cambié en esta sesión.
     /// Cuándo cambié mi foto por última vez: va en la dirección para no ver una vieja. Queda guardado en el teléfono.
     var versionFoto: Double = UserDefaults.standard.double(forKey: "one_version_foto") {
@@ -332,6 +334,40 @@ import Observation
     }
 
     /// Cambia el código: el link viejo deja de servir.
+    /// Trae teléfono y precio de las canchas que se están mirando.
+    func cargarDatosCanchas(_ lista: [Cancha]) async {
+        guard let nube else { return }
+        let ids = lista.map { Canchas.idDatos($0.nombre) }
+        let nuevos = await nube.datosCanchas(ids)
+        for (id, datos) in nuevos { datosCanchas[id] = datos }
+    }
+
+    /// Carga o corrige teléfono y precio. Devuelve true si se guardó.
+    func guardarDatosCancha(_ cancha: Cancha, telefono: String, precio: Int) async -> Bool {
+        guard let nube, !esVisitante else {
+            aviso = "Entrá con tu cuenta para cargar datos."
+            return false
+        }
+        let numero = telefono.isEmpty ? "" : Canchas.limpiarTelefono(telefono)
+        if !telefono.isEmpty && numero.isEmpty {
+            aviso = "El teléfono no parece válido. Poné el código de área, por ejemplo 11 5555 4444."
+            return false
+        }
+        guard !numero.isEmpty || precio > 0, precio <= 1000000 else {
+            aviso = "Cargá el teléfono o el precio."
+            return false
+        }
+        let id = Canchas.idDatos(cancha.nombre)
+        guard !id.isEmpty else { return false }
+        guard await nube.guardarDatosCancha(id: id, nombre: cancha.nombre, telefono: numero, precioHora: precio) else {
+            aviso = "No se guardó. Cada uno puede cargar datos de una cancha una vez por semana."
+            return false
+        }
+        datosCanchas[id] = DatosCancha(telefono: numero, precioHora: precio, actualizado: Date())
+        aviso = "¡Gracias! Ya lo ven todos."
+        return true
+    }
+
     func cambiarLinkGrupo(_ grupoId: String) async -> String? {
         guard let g = grupo(grupoId), esDueno(g), let nube else { return nil }
         let codigo = Grupo.nuevoCodigo()

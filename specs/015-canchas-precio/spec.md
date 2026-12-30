@@ -1,6 +1,6 @@
 # Spec 015: Canchas con teléfono, precio y horarios
 
-**Estado**: borrador · 2026-12-29
+**Estado**: hecho en la app (falta publicar reglas y versión) · 2026-12-29
 
 ## Problema
 Las canchas de la zona salen del mapa sin datos útiles. El organizador igual tiene que buscar el teléfono y el precio por afuera.

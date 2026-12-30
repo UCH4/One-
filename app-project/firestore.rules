@@ -562,6 +562,46 @@ service cloud.firestore {
     }
 
     // ==========================================================
+    // ONE: teléfono y precio de las canchas, cargados por la comunidad (spec 015).
+    // Cada uno carga una vez por semana por cancha: lo marca en sugerencias/{uid}
+    // en el mismo lote. Un admin puede borrar datos malos.
+    // ==========================================================
+    match /one_canchas_datos/{canchaId} {
+      function marca() {
+        return /databases/$(database)/documents/one_canchas_datos/$(canchaId)/sugerencias/$(request.auth.uid);
+      }
+      function datosBien(d) {
+        return d.keys().hasOnly(['nombre', 'telefono', 'precioHora', 'actualizado', 'porUid'])
+          && d.nombre is string && d.nombre.size() > 0 && d.nombre.size() <= 60
+          && d.telefono is string && d.telefono.matches('^([0-9]{8,15})?$')
+          && d.precioHora is int && d.precioHora >= 0 && d.precioHora <= 1000000
+          && (d.telefono != '' || d.precioHora > 0)
+          && d.porUid == request.auth.uid
+          && fechaReciente(d.actualizado)
+          && canchaId.matches('^[a-z0-9-]{1,80}$');
+      }
+      allow read: if puedeMirar();
+      allow create, update: if isAuthenticated() && datosBien(request.resource.data)
+        && existsAfter(marca())
+        && getAfter(marca()).data.cuando == request.resource.data.actualizado
+        && (!exists(marca()) || get(marca()).data.cuando != request.resource.data.actualizado);
+      allow delete: if esAdmin();
+
+      match /sugerencias/{uid} {
+        function marcaBien() {
+          return request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['cuando'])
+            && fechaReciente(request.resource.data.cuando);
+        }
+        allow read: if isAuthenticated() && request.auth.uid == uid;
+        allow create: if isAuthenticated() && marcaBien();
+        allow update: if isAuthenticated() && marcaBien()
+          && resource.data.cuando < request.time.toMillis() / 1000 - 604800;
+        allow delete: if false;
+      }
+    }
+
+    // ==========================================================
     // ONE: ideas y quejas de los testers. Todos las leen; cada uno borra las suyas
     // y suma o saca solo su propio voto.
     // ==========================================================

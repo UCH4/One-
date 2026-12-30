@@ -1,6 +1,7 @@
-- [ ] T001 Reglas de one_canchas_datos y sugerencias + pruebas
-- [ ] T002 Modelo Cancha con telefono/precioHora + Nube lectura + prueba Swift
-- [ ] T003 Vista: datos de la cancha en Crear y en el detalle del partido (botón WhatsApp/llamar)
-- [ ] T004 Hoja "Sugerir datos" con límite semanal
-- [ ] T005 Servidor: aplicar sugerencias (cron) + pruebas
-- [ ] T006 Cargar a mano las 20 canchas más usadas (Ucha o admin)
+- [X] T001 Reglas de one_canchas_datos y sugerencias + pruebas (16 pruebas nuevas en pruebas-reglas/prueba.mjs)
+- [X] T002 DatosCancha, Canchas.idDatos/limpiarTelefono/textoPrecio, Nube lectura y lote + prueba Swift `datosDeCanchas`
+- [X] T003 Vista: datos en el directorio de Canchas (WhatsApp, llamar, precio, "actualizado hace X")
+- [X] T004 Hoja "Datos de la cancha" con límite semanal (lo exigen las reglas)
+- [~] T005 Sin servidor: gana el último dato cargado; un admin puede borrar datos malos. Si hay abuso, volver a la idea de votar sugerencias.
+- [ ] T006 Cargar a mano las canchas más usadas (Ucha o admin)
+- [ ] T007 (después) Mostrar los datos también al elegir cancha en Crear

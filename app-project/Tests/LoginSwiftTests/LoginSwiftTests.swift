@@ -1355,4 +1355,21 @@ import Foundation
         #expect(ResumenWidget.decidir(proximo: nil, despues: nil, votacion: nil, cerca: c, ahora: ahora)?.modo == "cerca")
     }
 
+    @Test func datosDeCanchas() {
+        #expect(Canchas.idDatos("Cancha del Parque ") == "cancha-del-parque")
+        #expect(Canchas.idDatos("Fútbol 5 Ñandú / Sede 2") == "futbol-5-nandu-sede-2")
+        #expect(Canchas.limpiarTelefono("11 5555-4444") == "5491155554444")
+        #expect(Canchas.limpiarTelefono("011 5555 4444") == "5491155554444")
+        #expect(Canchas.limpiarTelefono("+54 9 11 5555 4444") == "5491155554444")
+        #expect(Canchas.limpiarTelefono("1234") == "")
+        #expect(Canchas.textoPrecio(30000) == "$ 30.000 la hora")
+        #expect(Canchas.textoPrecio(950) == "$ 950 la hora")
+        #expect(Canchas.textoPrecio(1000000) == "$ 1.000.000 la hora")
+        let ahora = Date(timeIntervalSince1970: 1_800_000_000.0)
+        #expect(Canchas.haceCuanto(ahora.addingTimeInterval(-3600.0), ahora: ahora) == "hoy")
+        #expect(Canchas.haceCuanto(ahora.addingTimeInterval(-5.0 * 86400.0), ahora: ahora) == "hace 5 días")
+        let viejo = DatosCancha(telefono: "", precioHora: 1, actualizado: ahora.addingTimeInterval(-200.0 * 86400.0))
+        #expect(Canchas.viejos(viejo, ahora: ahora))
+    }
+
 }

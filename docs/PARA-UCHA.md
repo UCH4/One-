@@ -7,8 +7,8 @@
 - [ ] **Testers para Play**: mandá por privado el mensaje de `marketing/textos/whatsapp-testers.txt` a tus amigos con Android. Hacen falta 12 personas durante 14 días seguidos para pedir producción.
 
 ## Probar (con otra persona que tenga One)
-- [ ] **Link de grupo** (en tu iPhone ya está; en Android cuando Google apruebe la 44): abrí un grupo tuyo → "Crear el link" → mandalo por WhatsApp → la otra persona lo toca y debería entrar sola.
-- [ ] **Widget de Android**: mantené apretada la pantalla de inicio → Widgets → One. Debe mostrar tu próximo partido.
+- [ ] **Link de grupo** (en tu iPhone ya está; en Android cuando Google apruebe la 46): abrí un grupo tuyo → "Crear el link" → mandalo por WhatsApp → la otra persona lo toca y debería entrar sola.
+- [ ] **Widget de Android**: mantené apretada la pantalla de inicio → Widgets → One. Cambia según el momento: partido (cuenta regresiva y puntitos), después del partido (votar figura), votación abierta o partidos cerca. Contame si alguno se ve mal.
 - [ ] **Avisos nuevos**: cerrar una votación del grupo y subir una foto de un partido; al otro le tiene que llegar el aviso.
 - [ ] **Votación que vence sola**: armá una votación con un horario cercano (por ejemplo en 1 hora) y no la cierres. A la media hora siguiente de pasar el horario, a todos les llega "terminó la votación".
 

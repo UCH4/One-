@@ -537,6 +537,35 @@ enum Cambio {
     }
 
     /// El dueño guarda el código del link de invitación del grupo.
+    /// Teléfono y precio de varias canchas (spec 015). Las que no tienen datos no vuelven.
+    func datosCanchas(_ ids: [String]) async -> [String: DatosCancha] {
+        var salida: [String: DatosCancha] = [:]
+        for id in ids.prefix(30) where !id.isEmpty {
+            if let doc = try? await base.collection("one_canchas_datos").document(id).getDocument(), let datos = doc.data(), let fichas = Fichas.datosCancha(datos) {
+                salida[id] = fichas
+            }
+        }
+        return salida
+    }
+
+    /// Guarda teléfono y precio de una cancha. Falla si ya cargué esta semana.
+    func guardarDatosCancha(id: String, nombre: String, telefono: String, precioHora: Int) async -> Bool {
+        guard let uid = Auth.auth().currentUser?.uid else { return false }
+        let cuando = Int(Date().timeIntervalSince1970)
+        let lote = base.batch()
+        let datos: [String: Any] = ["nombre": String(nombre.prefix(60)), "telefono": telefono, "precioHora": precioHora, "actualizado": cuando, "porUid": uid]
+        let documento = base.collection("one_canchas_datos").document(id)
+        lote.setData(datos, forDocument: documento)
+        lote.setData(["cuando": cuando], forDocument: documento.collection("sugerencias").document(uid))
+        do {
+            try await lote.commit()
+            return true
+        } catch {
+            logger.error("No se pudieron guardar los datos de la cancha: \(error)")
+            return false
+        }
+    }
+
     func ponerCodigoGrupo(_ grupoId: String, _ codigo: String) async -> Bool {
         do {
             try await grupos.document(grupoId).updateData(["codigo": codigo])
@@ -1763,6 +1792,14 @@ enum Fichas {
             "autorId": idea.autorId, "autorNombre": idea.autorNombre, "tipo": idea.tipo.rawValue,
             "texto": idea.texto, "fecha": idea.fecha.timeIntervalSince1970, "votos": idea.votos
         ]
+    }
+
+    static func datosCancha(_ datos: [String: Any]) -> DatosCancha? {
+        guard let actualizado = numero(datos["actualizado"]) else { return nil }
+        let telefono = texto(datos["telefono"])
+        let precio = Int(numero(datos["precioHora"]) ?? 0.0)
+        guard telefono.count <= 15, precio >= 0, !telefono.isEmpty || precio > 0 else { return nil }
+        return DatosCancha(telefono: telefono, precioHora: precio, actualizado: Date(timeIntervalSince1970: actualizado))
     }
 
     static func patrocinio(_ id: String, _ datos: [String: Any]) -> Patrocinio? {

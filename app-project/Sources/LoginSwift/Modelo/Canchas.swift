@@ -49,3 +49,62 @@ enum Canchas {
         }
     }
 }
+
+/// Teléfono y precio de una cancha, cargados por la comunidad (spec 015).
+struct DatosCancha: Hashable {
+    /// Solo números, con código de país (por ejemplo 5491155554444). Vacío si no se sabe.
+    var telefono: String
+    /// Precio aproximado por hora en pesos. 0 si no se sabe.
+    var precioHora: Int
+    var actualizado: Date
+}
+
+extension Canchas {
+    /// Id del documento: la clave sin espacios ni signos ("Cancha del Parque" → "cancha-del-parque").
+    static func idDatos(_ nombre: String) -> String {
+        let permitidos = "abcdefghijklmnopqrstuvwxyz0123456789"
+        let cambios: [String: String] = ["á": "a", "é": "e", "í": "i", "ó": "o", "ú": "u", "ü": "u", "ñ": "n"]
+        var salida = ""
+        for letra in clave(nombre).map({ String($0) }) {
+            let l = cambios[letra] ?? letra
+            if permitidos.contains(l) { salida += l } else if !salida.isEmpty && !salida.hasSuffix("-") { salida += "-" }
+        }
+        while salida.hasSuffix("-") { salida = String(salida.dropLast()) }
+        return String(salida.prefix(80))
+    }
+
+    /// Deja solo los números. Si es un celular argentino sin código de país, le agrega el 549.
+    static func limpiarTelefono(_ texto: String) -> String {
+        var numeros = texto.filter { "0123456789".contains($0) }
+        if numeros.hasPrefix("0") { numeros = String(numeros.dropFirst()) }
+        if numeros.hasPrefix("15") && numeros.count == 10 { return "" }
+        if numeros.count == 10 { numeros = "549" + numeros }
+        return (numeros.count >= 8 && numeros.count <= 15) ? numeros : ""
+    }
+
+    /// "$ 30.000 la hora".
+    static func textoPrecio(_ precio: Int) -> String {
+        var cifras = String(precio)
+        var partes: [String] = []
+        while cifras.count > 3 {
+            partes.insert(String(cifras.suffix(3)), at: 0)
+            cifras = String(cifras.dropLast(3))
+        }
+        partes.insert(cifras, at: 0)
+        return "$ " + partes.joined(separator: ".") + " la hora"
+    }
+
+    /// "hoy", "hace 3 días", "hace 2 meses".
+    static func haceCuanto(_ fecha: Date, ahora: Date = Date()) -> String {
+        let dias = Int(ahora.timeIntervalSince(fecha) / 86400.0)
+        if dias < 1 { return "hoy" }
+        if dias == 1 { return "ayer" }
+        if dias < 60 { return "hace \(dias) días" }
+        return "hace \(dias / 30) meses"
+    }
+
+    /// Si los datos tienen más de 6 meses conviene avisar que pueden estar viejos.
+    static func viejos(_ datos: DatosCancha, ahora: Date = Date()) -> Bool {
+        ahora.timeIntervalSince(datos.actualizado) > 180.0 * 86400.0
+    }
+}

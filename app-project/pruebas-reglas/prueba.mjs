@@ -704,6 +704,35 @@ await t('borrar torneo', no(deleteDoc(doc(ana, 'one_torneos/t'))));
   await t('el que no jugó no reporta', no(updateDoc(doc(caro, 'one_partidos/pf/fotos/beto_1'), { reportes: ['ana', 'caro'] })));
 }
 
+// Datos de canchas (spec 015).
+{
+  const t0 = Math.floor(Date.now() / 1000);
+  const cargar = (quien, cancha, datos, cuando = t0) => {
+    const l = writeBatch(quien);
+    l.set(doc(quien, `one_canchas_datos/${cancha}`), { nombre: 'La Canchita', telefono: '1155554444', precioHora: 30000, actualizado: cuando, ...datos });
+    l.set(doc(quien, `one_canchas_datos/${cancha}/sugerencias/${datos.porUid}`), { cuando });
+    return l.commit();
+  };
+  await t('cargo teléfono y precio', si(cargar(ana, 'la-canchita', { porUid: 'ana' })));
+  await t('cualquiera los lee', si(getDoc(doc(caro, 'one_canchas_datos/la-canchita'))));
+  await t('sin cuenta no los lee', no(getDoc(doc(nadie, 'one_canchas_datos/la-canchita'))));
+  await t('no cargo dos veces en la semana', no(cargar(ana, 'la-canchita', { porUid: 'ana', precioHora: 1 }, t0 + 1)));
+  await t('otro corrige el precio', si(cargar(beto, 'la-canchita', { porUid: 'beto', precioHora: 35000 })));
+  await t('no cargo a nombre de otro', no(cargar(caro, 'la-canchita', { porUid: 'beto' })));
+  await t('teléfono raro no', no(cargar(caro, 'otra', { porUid: 'caro', telefono: '11-5555' })));
+  await t('precio negativo no', no(cargar(caro, 'otra', { porUid: 'caro', precioHora: -5 })));
+  await t('vacío no', no(cargar(caro, 'otra', { porUid: 'caro', telefono: '', precioHora: 0 })));
+  await t('id raro no', no(cargar(caro, 'Otra Cancha', { porUid: 'caro' })));
+  await t('sin marcar la semana no', no(setDoc(doc(caro, 'one_canchas_datos/otra'), { nombre: 'Otra', telefono: '', precioHora: 20000, actualizado: t0, porUid: 'caro' })));
+  await env.withSecurityRulesDisabled(async (c) => {
+    await setDoc(doc(c.firestore(), 'one_canchas_datos/la-canchita/sugerencias/caro'), { cuando: t0 - 8 * 86400 });
+  });
+  await t('pasada la semana cargo de nuevo', si(cargar(caro, 'la-canchita', { porUid: 'caro', precioHora: 36000 })));
+  await t('no veo la marca de otro', no(getDoc(doc(ana, 'one_canchas_datos/la-canchita/sugerencias/caro'))));
+  await t('un usuario no borra datos', no(deleteDoc(doc(beto, 'one_canchas_datos/la-canchita'))));
+  await t('el admin borra datos malos', si(deleteDoc(doc(ana, 'one_canchas_datos/la-canchita'))));
+}
+
 console.log(`${bien} de ${bien + mal} bien`);
 await env.cleanup();
 process.exit(mal ? 1 : 0);
