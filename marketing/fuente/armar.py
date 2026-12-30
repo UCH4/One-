@@ -613,3 +613,48 @@ POSTS44 = {
 }
 for nombre, cuerpo in POSTS44.items():
     sacar(nombre, cuerpo, 1080, 1350, clase="")
+
+# Versión 46: el widget de Android que cambia según el momento.
+def widget(fondo, borde, cuerpo):
+    return f'''<div style="background:{fondo};border:4px solid {borde};border-radius:44px;padding:40px 44px;width:860px;margin:0 auto;box-shadow:0 30px 80px rgba(0,0,0,.45);font-size:34px">{cuerpo}</div>'''
+def puntitos(llenos, total):
+    return "".join(f'<i style="display:inline-block;width:38px;height:38px;border-radius:50%;margin-right:12px;background:{"#d8f34e" if i < llenos else "transparent"};border:4px solid #d8f34e"></i>' for i in range(total))
+W_PARTIDO = widget("#15503a", "#15503a", f'''<div class="tenue" style="font-size:28px;font-weight:700">ONE · HOY 21:00 · ☀️ 18°</div>
+  <div style="font-size:52px;font-weight:900;margin-top:10px">La Canchita</div>
+  <div style="font-size:84px;font-weight:900;color:#d8f34e;margin-top:6px">02:14:37</div>
+  <div style="margin-top:18px">{puntitos(8, 10)}</div><div class="tenue" style="margin-top:12px">Faltan 2</div>''')
+W_URGENTE = widget("#e8792b", "#e8792b", f'''<div style="font-size:28px;font-weight:800">ONE · EN 1 H 40 MIN</div>
+  <div style="font-size:52px;font-weight:900;margin-top:10px">Faltan 2 para jugar</div>
+  <div style="margin-top:18px">{puntitos(8, 10).replace("#d8f34e", "#fff")}</div>
+  <div style="margin-top:26px"><span style="background:#0a2c1f;color:#fff;font-weight:800;padding:18px 32px;border-radius:18px">Pedir refuerzo</span></div>''')
+W_DESPUES = widget("#15503a", "#d8f34e", '''<div class="tenue" style="font-size:28px;font-weight:700">ONE · RECIÉN JUGADO</div>
+  <div style="font-size:52px;font-weight:900;margin-top:10px">¿Quién fue la figura?</div>
+  <div class="tenue" style="margin-top:8px">La Canchita · 10 jugadores</div>
+  <div style="margin-top:26px"><span class="boton" style="font-size:32px;padding:18px 32px">Votar figura</span></div>''')
+W_VOTA = widget("#15503a", "#15503a", '''<div class="tenue" style="font-size:28px;font-weight:700">ONE · LOS PIBES</div>
+  <div style="font-size:48px;font-weight:900;margin-top:10px">¿Cuándo jugamos?</div>
+  <div class="fila"><span>Jueves 21 h</span><b class="lima">6 votos</b></div>
+  <div class="fila"><span>Viernes 20 h</span><b>3 votos</b></div>
+  <div style="margin-top:18px"><span class="boton" style="font-size:32px;padding:18px 32px">Votar</span></div>''')
+W_CERCA = widget("#15503a", "#15503a", '''<div class="tenue" style="font-size:28px;font-weight:700">ONE · CERCA TUYO</div>
+  <div style="font-size:52px;font-weight:900;margin-top:10px">Mañana 20:00 · a 1,2 km</div>
+  <div class="tenue" style="margin-top:8px">Fútbol 5 · falta 1 arquero</div>
+  <div style="margin-top:26px"><span class="boton" style="font-size:32px;padding:18px 32px">Ver</span></div>''')
+POSTS46 = {
+  "46-widget-1": f'''{marca("1/4")}<h1 style="font-size:104px;margin-top:70px">Tu pantalla<br>sabe <span class="lima">cuándo<br>jugás.</span></h1>
+    <p class="texto parejo" style="font-size:34px">El widget de One en Android cambia solo según el momento.</p>
+    <div class="abajo">{W_PARTIDO}</div>''',
+  "46-widget-2": f'''{marca("2/4")}<h1 style="font-size:88px">Si faltan<br><span class="lima">y es ya,</span> avisa.</h1>
+    <p class="texto parejo" style="font-size:32px">Cuenta regresiva, un puntito por jugador y, si a menos de 3 horas sigue faltando gente, se pone naranja.</p>
+    <div class="abajo">{W_URGENTE}</div>''',
+  "46-widget-3": f'''{marca("3/4")}<h1 style="font-size:88px">Después,<br><span class="lima">la figura.</span></h1>
+    <p class="texto parejo" style="font-size:32px">Terminó el partido y te pide el voto. Y si el grupo está votando, votás desde ahí.</p>
+    <div class="abajo" style="display:flex;flex-direction:column;gap:30px">{W_DESPUES}{W_VOTA}</div>''',
+  "46-widget-4": f'''{marca("4/4")}<h1 style="font-size:88px">¿Sin partido?<br><span class="lima">Te busca uno.</span></h1>
+    <p class="texto parejo" style="font-size:32px">Si no tenés nada armado, te muestra el partido más cerca que necesita gente.</p>
+    <div style="margin-top:50px">{W_CERCA}</div>
+    <div class="abajo" style="display:flex;align-items:center;gap:30px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">Prueba cerrada en Google Play. Si tenés Android, anotate.</p></div>''',
+}
+for nombre, cuerpo in POSTS46.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")

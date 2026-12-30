@@ -1,0 +1,12 @@
+Tu pantalla sabe cuándo jugás ⚽📱
+
+El widget de One en Android cambia solo:
+⏱️ Antes del partido: cuenta regresiva, clima y un puntito por jugador.
+🟠 Si faltan y es ya: se pone naranja y el organizador pide refuerzo.
+⭐ Después: te pide votar la figura.
+🗳️ Si tu grupo está votando día: votás sin abrir la app.
+📍 ¿Sin partido? Te muestra el más cerca que necesita gente.
+
+Estamos en prueba cerrada en Google Play. Si tenés Android y jugás con amigos, anotate en el link de la bio 🙌
+
+#fútbol #futbol5 #fulbito #widget #android #app #UchaLabs
