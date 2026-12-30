@@ -595,3 +595,21 @@ POSTS43 = {
 }
 for nombre, cuerpo in POSTS43.items():
     sacar(nombre, cuerpo, 1080, 1350, clase="")
+
+POSTS44 = {
+  "44-grupo-1": f'''{marca("1/3")}<h1 style="font-size:116px;margin-top:90px">Tu grupo de<br>WhatsApp,<br><span class="lima">en un link.</span></h1>
+    <p class="texto parejo">Nada de agregar a los 10 de a uno.</p>
+    <div class="abajo"><span class="boton">Deslizá →</span></div>''',
+  "44-grupo-2": f'''{marca("2/3")}<h1 style="font-size:92px">Lo mandás.<br><span class="lima">Entran solos.</span></h1>
+    <p class="texto parejo" style="font-size:32px">El que armó el grupo toca <b>Invitar por link</b> y lo pega en el WhatsApp. Cada uno lo toca y queda adentro.</p>
+    <div class="abajo"><div style="background:#1f2c34;border-radius:28px;padding:34px;margin-top:20px;font-size:34px;line-height:1.35">
+      <div style="color:#8fd18a;font-weight:700;font-size:28px">Fulbito de los martes 👥</div>
+      <div style="background:#005c4b;border-radius:20px;padding:24px;margin-top:16px">Sumate a <b>Los Pibes</b> en One:<br><span style="color:#53bdeb">uchalabs.pages.dev/g/K7QW2M9XPA</span></div>
+      <div style="color:#8696a0;font-size:26px;margin-top:14px">Nico, Bruno, Lucía y 7 más entraron ✓✓</div></div></div>''',
+  "44-grupo-3": f'''{marca("3/3")}<h1 style="font-size:96px">Y ya tienen<br><span class="lima">todo junto.</span></h1>
+    <p class="texto parejo" style="font-size:32px">Partidos del grupo, votación del día fija arriba del chat, fotos de cada partido e historial. Si alguno no tiene la app, el link le explica cómo bajarla.</p>
+    <div class="abajo" style="display:flex;align-items:center;gap:30px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">Prueba cerrada en Google Play. Si tenés Android y jugás con amigos, anotate.</p></div>''',
+}
+for nombre, cuerpo in POSTS44.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")
