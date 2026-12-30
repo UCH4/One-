@@ -6,4 +6,4 @@
 - [X] T006 Prueba Swift linkDeGrupo (88/88)
 - [X] T007 Publicar reglas y servidor
 - [ ] T008 Probar con dos cuentas y subir en la próxima versión de Play
-- [ ] T009 Botón "Cambiar el link"
+- [X] T009 Botón "Cambiar el link"

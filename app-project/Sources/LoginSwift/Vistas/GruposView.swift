@@ -540,6 +540,13 @@ struct InvitarPorLink: View {
                         .frame(maxWidth: .infinity).frame(height: 50)
                         .background(Tema.lima).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+                Button("Cambiar el link (el viejo deja de servir)") {
+                    Task { @MainActor in
+                        if let nuevo = await tienda.cambiarLinkGrupo(grupo.id) { link = nuevo }
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(Tema.tenue)
             }
         }
         .padding(14)

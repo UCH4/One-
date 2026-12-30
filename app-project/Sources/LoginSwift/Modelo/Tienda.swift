@@ -329,6 +329,19 @@ import Observation
         return "https://uchalabs.pages.dev/g/\(codigo)"
     }
 
+    /// Cambia el código: el link viejo deja de servir.
+    func cambiarLinkGrupo(_ grupoId: String) async -> String? {
+        guard let g = grupo(grupoId), esDueno(g), let nube else { return nil }
+        let codigo = Grupo.nuevoCodigo()
+        guard await nube.ponerCodigoGrupo(grupoId, codigo) else {
+            aviso = "No se pudo cambiar el link. Probá de nuevo."
+            return nil
+        }
+        if let i = grupos.firstIndex(where: { $0.id == grupoId }) { grupos[i].codigo = codigo }
+        aviso = "Listo: el link viejo ya no sirve."
+        return "https://uchalabs.pages.dev/g/\(codigo)"
+    }
+
     /// Entra al grupo del link pendiente. Devuelve el id para abrirlo.
     func usarGrupoPendiente() async -> String? {
         let codigo = grupoPendiente
