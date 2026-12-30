@@ -125,11 +125,18 @@ struct RaizView: View {
         // Widget de Android: cada vez que cambia mi próximo partido, se actualiza.
         .task(id: tienda.claveWidget) {
             let r = tienda.resumenWidget
-            guardarWidgetAndroid(id: r?.id ?? "", fecha: r?.fecha.timeIntervalSince1970 ?? 0.0, cancha: r?.cancha ?? "", libres: r?.libres ?? 0, total: r?.total ?? 0, falta: r?.falta ?? "", clima: r?.clima ?? "")
+            guardarWidgetAndroid(modo: r?.modo ?? "", id: r?.id ?? "", fecha: r?.fecha.timeIntervalSince1970 ?? 0.0, cancha: r?.cancha ?? "", libres: r?.libres ?? 0, total: r?.total ?? 0, falta: r?.falta ?? "", clima: r?.clima ?? "", esMio: r?.esMio ?? false, cabecera: r?.cabecera ?? "", grande: r?.grande ?? "", detalle: r?.detalle ?? "", opciones: (r?.opciones ?? []).joined(separator: "\n"), votos: (r?.votos ?? []).map { "\($0)" }.joined(separator: ","))
         }
         #endif
         // Llegó un enlace de invitación: agrega a ese amigo.
         .task(id: tienda.codigoPendiente) { await tienda.usarCodigoPendiente() }
+        // El widget pidió abrir un grupo (votación abierta).
+        .task(id: tienda.grupoAbrir) {
+            let id = tienda.grupoAbrir
+            guard !id.isEmpty else { return }
+            tienda.grupoAbrir = ""
+            camino.append(Ruta.grupo(id))
+        }
         // Llegó el link de un grupo: entra y lo abre.
         .task(id: tienda.grupoPendiente) {
             if let id = await tienda.usarGrupoPendiente() {

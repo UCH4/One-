@@ -54,6 +54,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="onefutbol" android:host="grupo" />
             </intent-filter>
+            <!-- Desde el widget: onefutbol://votar/GRUPO abre ese grupo -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="onefutbol" android:host="votar" />
+            </intent-filter>
             <!-- App Links: los links web de partidos y de amigos abren la app directo, sin pasar por el navegador.
                  Android lo comprueba con servidor-avisos/.well-known/assetlinks.json -->
             <intent-filter android:autoVerify="true">

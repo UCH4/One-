@@ -38,6 +38,12 @@ import FirebaseAuth
 
     /// Guarda el código del enlace; se agrega a ese amigo apenas la persona está adentro.
     func recibirEnlace(_ enlace: String) {
+        // Desde el widget: abrir un grupo mío para votar (onefutbol://votar/ID).
+        if enlace.hasPrefix("onefutbol://votar/") {
+            let id = String(enlace.dropFirst("onefutbol://votar/".count))
+            if let tienda, estado == .dentro, !id.isEmpty, id.count <= 160 { tienda.grupoAbrir = id }
+            return
+        }
         // Link de un grupo: entra apenas la persona está adentro.
         if let codigo = Grupo.codigoDeEnlace(enlace) {
             if let tienda, estado == .dentro { tienda.grupoPendiente = codigo } else { grupoPendiente = codigo }

@@ -1,0 +1,6 @@
+- [X] T001 ResumenWidget: modos, recienJugado, cerca, votacion, decidir
+- [X] T002 Tienda.resumenWidget arma cada modo; claveWidget con todos los campos
+- [X] T003 Enlace onefutbol://votar/ID (Sesion, RaizView, manifest)
+- [X] T004 Layout con puntitos, filas de votación y botón; WidgetOne.kt dibuja cada modo
+- [X] T005 Prueba widgetCambiaSegunElMomento (90/90) y build de Android
+- [ ] T006 Verlo en un celular real (versión 45)

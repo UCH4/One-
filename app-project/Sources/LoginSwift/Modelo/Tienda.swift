@@ -315,6 +315,8 @@ import Observation
     var partidoPendiente: String = ""
     /// Código de un link de grupo que llegó: se entra apenas se puede.
     var grupoPendiente: String = ""
+    /// Grupo para abrir (desde el widget: votación abierta).
+    var grupoAbrir: String = ""
 
     /// El link para invitar al grupo. Si todavía no tiene código, lo crea (solo el dueño).
     func linkGrupo(_ grupoId: String) async -> String? {
@@ -431,18 +433,39 @@ import Observation
     // Lugares libres en total.
     /// Para el widget: mi próximo partido (nil si no tengo, o sin cuenta).
     var resumenWidget: ResumenWidget? {
-        guard !esVisitante, let p = ResumenWidget.elegir(datos.partidos, yo: perfil.id) else { return nil }
-        var r = ResumenWidget(id: p.id, fecha: p.fecha, cancha: p.direccion, libres: lugaresLibres(p))
-        r.total = p.cupos.reduce(0) { $0 + $1.cantidad }
-        r.falta = titulo(p)
-        r.clima = ResumenWidget.textoClima(climas[p.id])
-        return r
+        guard !esVisitante else { return nil }
+        let yo = perfil.id
+        var proximo: ResumenWidget? = nil
+        if let p = ResumenWidget.elegir(datos.partidos, yo: yo) {
+            var r = ResumenWidget(id: p.id, fecha: p.fecha, cancha: p.direccion, libres: lugaresLibres(p))
+            r.total = p.cupos.reduce(0) { $0 + $1.cantidad }
+            r.falta = titulo(p)
+            r.clima = ResumenWidget.textoClima(climas[p.id])
+            r.esMio = esMio(p)
+            proximo = r
+        }
+        var despues: ResumenWidget? = nil
+        if let p = ResumenWidget.recienJugado(datos.partidos, yo: yo) {
+            var r = ResumenWidget(modo: "despues", id: p.id, fecha: p.fecha, cancha: p.direccion, libres: 0)
+            r.cabecera = "🏁 Terminó · \(p.direccion)"
+            r.grande = "¿Cómo salió?"
+            r.detalle = "Cargá el resultado y votá la figura"
+            despues = r
+        }
+        var abiertas: [(grupoId: String, grupo: String, encuesta: Encuesta)] = []
+        for g in grupos {
+            for e in encuestasPorGrupo[g.id] ?? [] { abiertas.append((grupoId: g.id, grupo: g.nombre, encuesta: e)) }
+        }
+        let votacion = ResumenWidget.votacion(abiertas, yo: yo)
+        let ajenos = datos.partidos.filter { $0.organizadorId != yo && $0.aceptados[yo] == nil }
+        let cerca = ResumenWidget.cerca(ajenos.map { (partido: $0, km: distancia($0), libres: lugaresLibres($0)) }.filter { $0.km <= Double(max(perfil.radioKm, 1)) })
+        return ResumenWidget.decidir(proximo: proximo, despues: despues, votacion: votacion, cerca: cerca)
     }
 
     /// Cambia cuando cambia algo del widget (para saber cuándo actualizarlo).
     var claveWidget: String {
         guard let r = resumenWidget else { return "" }
-        return "\(r.id)|\(r.fecha.timeIntervalSince1970)|\(r.cancha)|\(r.libres)|\(r.total)|\(r.falta)|\(r.clima)"
+        return [r.modo, r.id, "\(r.fecha.timeIntervalSince1970)", r.cancha, "\(r.libres)", "\(r.total)", r.falta, r.clima, "\(r.esMio)", r.cabecera, r.grande, r.detalle, r.opciones.joined(separator: ","), r.votos.map { "\($0)" }.joined(separator: ",")].joined(separator: "|")
     }
 
     func lugaresLibres(_ partido: Partido) -> Int {

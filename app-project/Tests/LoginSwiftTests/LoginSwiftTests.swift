@@ -1321,4 +1321,38 @@ import Foundation
         #expect(ResumenWidget.textoClima(Clima(temperatura: 18.0, uv: 0.0, nubes: 0, lluvia: 5, esDeDia: false)) == "18° · sin lluvia")
     }
 
+    // Widget: qué modo muestra según el momento (spec 018).
+    @Test func widgetCambiaSegunElMomento() {
+        let ahora = Date()
+        func p(_ id: String, _ horas: Double, org: String) -> Partido {
+            Partido(id: id, formato: Formato.cinco, direccion: "C", zona: "", lugar: Coordenada.inicial, fecha: ahora.addingTimeInterval(horas * 3600.0), organizadorId: org, organizadorNombre: "", cupos: [], aceptados: [:])
+        }
+        // Recién jugado: terminó hace poco (empezó hace 3 h), no si fue hace 2 días.
+        #expect(ResumenWidget.recienJugado([p("ayer", -48.0, org: "yo"), p("recien", -3.0, org: "yo")], yo: "yo", ahora: ahora)?.id == "recien")
+        #expect(ResumenWidget.recienJugado([p("jugando", -1.0, org: "yo")], yo: "yo", ahora: ahora) == nil)
+        // Cerca: cuenta los que buscan gente hoy y elige el más cercano.
+        let c = ResumenWidget.cerca([(partido: p("a", 3.0, org: "x"), km: 4.0, libres: 2), (partido: p("b", 5.0, org: "x"), km: 1.25, libres: 1), (partido: p("lleno", 2.0, org: "x"), km: 0.5, libres: 0), (partido: p("mañana", 30.0, org: "x"), km: 0.3, libres: 1)], ahora: ahora)
+        #expect(c?.grande == "2")
+        #expect(c?.id == "b")
+        let textoCerca: String = c?.falta ?? ""
+        #expect(textoCerca.hasPrefix("El más cerca: 1,"))
+        #expect(textoCerca.hasSuffix("km · falta 1"))
+        // Votación: la abierta en la que no voté.
+        var e = Encuesta(id: "e", grupoId: "g", autorId: "x", autorNombre: "X", pregunta: "¿Cuándo?", opciones: ["Jue", "Vie"], fecha: ahora)
+        e.votos = ["a": 1, "b": 1, "c": 0]
+        let v = ResumenWidget.votacion([(grupoId: "g", grupo: "Los Pibes", encuesta: e)], yo: "yo", ahora: ahora)
+        #expect(v?.opciones == ["Vie", "Jue"])
+        #expect(v?.votos == [2, 1])
+        e.votos["yo"] = 0
+        #expect(ResumenWidget.votacion([(grupoId: "g", grupo: "Los Pibes", encuesta: e)], yo: "yo", ahora: ahora) == nil)
+        // Prioridad: el partido de hoy gana; si es en días, antes va lo recién jugado.
+        let hoy = ResumenWidget(id: "hoy", fecha: ahora.addingTimeInterval(3600.0), cancha: "", libres: 0)
+        let enDias = ResumenWidget(id: "dias", fecha: ahora.addingTimeInterval(72.0 * 3600.0), cancha: "", libres: 0)
+        let desp = ResumenWidget(modo: "despues", id: "d", fecha: ahora, cancha: "", libres: 0)
+        #expect(ResumenWidget.decidir(proximo: hoy, despues: desp, votacion: v, cerca: c, ahora: ahora)?.id == "hoy")
+        #expect(ResumenWidget.decidir(proximo: enDias, despues: desp, votacion: nil, cerca: c, ahora: ahora)?.id == "d")
+        #expect(ResumenWidget.decidir(proximo: enDias, despues: nil, votacion: nil, cerca: c, ahora: ahora)?.id == "dias")
+        #expect(ResumenWidget.decidir(proximo: nil, despues: nil, votacion: nil, cerca: c, ahora: ahora)?.modo == "cerca")
+    }
+
 }
