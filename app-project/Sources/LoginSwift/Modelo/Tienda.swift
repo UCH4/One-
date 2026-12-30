@@ -1248,13 +1248,29 @@ import Observation
 
     /// Modo demo (-demoNovedades): feed de amigos, votación de horario, fotos del partido y jugadores cerca, todo inventado.
     /// Pasos del reel "El grupo indeciso" (solo en modo demo).
-    func demoIndeciso(paso: String, quien: String = "", opcion: Int = 0) {
+    func demoIndeciso(paso: String, quien: String = "", opcion: Int = 0, texto: String = "") {
         switch paso {
         case "inicio":
             if let i = grupos.firstIndex(where: { $0.id == "g-pibes" }) { grupos[i].codigo = "K7QW2M9XPA" }
+            // Jueves 21, viernes 20 y sábado 18 de la semana que viene, como dice la voz del reel.
+            let cal = Calendar.current
+            let hoy = cal.startOfDay(for: Date())
+            let hastaJueves = (5 - cal.component(.weekday, from: hoy) + 7) % 7
+            let jueves = hoy.addingTimeInterval(Double(hastaJueves == 0 ? 7 : hastaJueves) * 86400.0)
+            let horarios: [Date] = [jueves.addingTimeInterval(21.0 * 3600.0), jueves.addingTimeInterval(86400.0 + 20.0 * 3600.0), jueves.addingTimeInterval(2.0 * 86400.0 + 18.0 * 3600.0)]
+            encuestasPorGrupo["g-pibes"]?[0].horarios = horarios
+            encuestasPorGrupo["g-pibes"]?[0].opciones = horarios.map { Encuesta.textoHorario($0) }
             encuestasPorGrupo["g-pibes"]?[0].votos = [:]
+            let antes: [(String, String, String, Double)] = [("nico", "Nico R.", "¿Jugamos esta semana? ⚽", 4.0), ("bruno", "Bruno D.", "Yo el jueves no puedo", 3.0), ("lucia", "Lucía M.", "¿Y el viernes?", 2.0), ("nico", "Nico R.", "¿Al final qué onda? 🤔", 1.0), ("yo", "Juan", "Listo, armé la votación arriba 👆 voten ahí", 0.01)]
+            mensajesPorGrupo["g-pibes"] = antes.enumerated().map { i, m in
+                Mensaje(id: "mi\(i)", partidoId: "g-pibes", autorId: m.0, autorNombre: m.1, texto: m.2, fecha: Date().addingTimeInterval(-m.3 * 86400.0))
+            }
         case "voto":
             encuestasPorGrupo["g-pibes"]?[0].votos[quien] = opcion
+        case "mensaje":
+            let nombres: [String: String] = ["bruno": "Bruno D.", "nico": "Nico R.", "sofi": "Sofi A.", "lucia": "Lucía M.", "yo": "Juan"]
+            let nuevo = Mensaje(id: "mv\(quien)", partidoId: "g-pibes", autorId: quien, autorNombre: nombres[quien] ?? quien, texto: texto, fecha: Date())
+            mensajesPorGrupo["g-pibes"] = (mensajesPorGrupo["g-pibes"] ?? []) + [nuevo]
         default:
             encuestasPorGrupo["g-pibes"]?[0].cerrada = true
         }

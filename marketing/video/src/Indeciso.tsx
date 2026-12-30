@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Audio, Img, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { C, R, Celular, fuente, titular, useEntrada } from "./Reel";
+import { Cancha, Fondo, Jugador } from "./Voxel";
 import tiempos from "./tiempos-ReelIndeciso.json";
 
 // Chat de grupo genérico (no es ninguna app real): la semana entera preguntando.
@@ -64,6 +65,72 @@ const NadieJugo: React.FC = () => {
   );
 };
 
+
+// Chat de grupo genérico: llega el link y van entrando todos.
+const LinkGrupo: React.FC = () => {
+  const f = useCurrentFrame();
+  const e = useEntrada(0, 150);
+  const entran = ["Nico", "Bruno", "Lucía", "Sofi", "Tomi", "Fede", "Juli", "Santi", "Lucas"];
+  const cuantos = Math.min(entran.length, Math.max(0, Math.floor((f - 35) / 9)));
+  return (
+    <AbsoluteFill style={{ background: "#0b1f17", alignItems: "center" }}>
+      <div style={{ marginTop: 150, ...titular, fontSize: 92, color: C.blanco, textAlign: "center", lineHeight: 1.02, transform: `scale(${e})` }}>Un link<br /><span style={{ color: C.lima }}>y entran solos</span></div>
+      <div style={{ marginTop: 60, width: 900, background: "#13291f", borderRadius: 40, padding: 40, fontFamily: fuente }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", opacity: f > 8 ? 1 : 0, transform: `translateY(${f > 8 ? 0 : 30}px)` }}>
+          <div style={{ background: C.lima, color: C.barra, fontSize: 40, padding: "22px 30px", borderRadius: 28, fontWeight: 600, maxWidth: 700 }}>
+            Sumate a <b>Los Pibes</b> en One 👇<br /><span style={{ textDecoration: "underline", fontSize: 34, wordBreak: "break-all" }}>uchalabs.pages.dev/g/K7QW2M9XPA</span>
+          </div>
+        </div>
+        <div style={{ marginTop: 30, display: "flex", flexWrap: "wrap", gap: 14 }}>
+          {entran.slice(0, cuantos).map((n) => (
+            <div key={n} style={{ background: "#1d3a2e", color: C.blanco, fontSize: 32, padding: "12px 22px", borderRadius: 99 }}>✅ {n} entró</div>
+          ))}
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// Aviso del celular que cae encima de la app cuando se cierra la votación.
+const ConAviso: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const f = useCurrentFrame();
+  const y = interpolate(f, [40, 55], [-300, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill>
+      {children}
+      <div style={{ position: "absolute", top: 330, left: 120, right: 120, transform: `translateY(${y}px)`, opacity: f > 40 ? 1 : 0,
+        background: "rgba(245,245,245,.97)", borderRadius: 36, padding: "26px 30px", display: "flex", gap: 22, alignItems: "center", boxShadow: "0 20px 60px rgba(0,0,0,.5)", fontFamily: fuente }}>
+        <Img src={staticFile("icono.png")} style={{ width: 84, height: 84, borderRadius: 20 }} />
+        <div style={{ color: "#111" }}>
+          <div style={{ fontWeight: 800, fontSize: 34 }}>Los Pibes: terminó la votación</div>
+          <div style={{ fontSize: 32 }}>Ganó jueves 21:00 · 4 votos ⚽</div>
+        </div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// Festejo en la cancha de cubos: partido armado.
+const Festejo: React.FC = () => {
+  const f = useCurrentFrame();
+  const e = useEntrada(0, 150);
+  const pos: [number, number][] = [[2, 2.5], [2, 6.5], [4, 4.5], [5.5, 2.5], [5.5, 6.5], [9, 2.5], [9, 6.5], [10.5, 4.5], [12.5, 4.5], [4, 6.8]];
+  return (
+    <AbsoluteFill>
+      <Fondo />
+      <AbsoluteFill style={{ transform: "translateY(80px)" }}>
+        <Cancha giro={interpolate(f, [0, 150], [-18, -6])} zoom={1.2} inclinacion={55}>
+          {pos.map(([x, y], i) => <Jugador key={i} n={i} x={x} y={y} camiseta={i < 5 ? C.lima : "#ffffff"} festeja salto={Math.abs(Math.sin((f + i * 6) / 6)) * 0.8} />)}
+        </Cancha>
+      </AbsoluteFill>
+      <div style={{ position: "absolute", top: 200, left: 40, right: 40, textAlign: "center", transform: `scale(${e})` }}>
+        <div style={{ ...titular, fontSize: 104, color: C.blanco, lineHeight: 1.02, textShadow: "0 8px 0 rgba(0,0,0,.35)" }}>Jueves 21 h.<br /><span style={{ color: C.lima }}>Partido armado</span> ✅</div>
+        <div style={{ fontFamily: fuente, fontWeight: 800, fontSize: 52, color: C.barra, background: C.lima, display: "inline-block", padding: "12px 32px", borderRadius: R, marginTop: 30 }}>Sin 40 mensajes</div>
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const Cierre: React.FC = () => {
   const f = useCurrentFrame();
   const e = useEntrada(0, 140);
@@ -87,11 +154,11 @@ export const ReelIndeciso: React.FC = () => {
     <ChatSemana hasta={1} />,
     <ChatSemana hasta={4} />,
     <NadieJugo />,
-    <Celular src="indeciso.mp4" desde={6} titulo="1 · Un link al WhatsApp" sub="Entran todos solos al grupo" />,
-    <Celular src="indeciso.mp4" desde={8} titulo="2 · Votación de día y hora" sub="Queda fija, no se pierde en el chat" />,
-    <Celular src="indeciso.mp4" desde={10.5} titulo="3 · Cada uno vota" sub="Lo que le sirve, con un toque" />,
-    <Celular src="indeciso.mp4" desde={14} titulo="4 · Se cierra" sub="Y les llega el aviso a todos" />,
-    <Celular src="indeciso.mp4" desde={16.5} titulo="Gana el jueves 21 h ✅" sub="Partido armado, sin 40 mensajes" />,
+    <LinkGrupo />,
+    <Celular src="indeciso2.mp4" desde={7} titulo="Votación de día y hora" sub="Fija arriba del chat: no se pierde" />,
+    <Celular src="indeciso2.mp4" desde={10} titulo="Cada uno vota" sub="Con un toque, y lo comentan en el chat" />,
+    <ConAviso><Celular src="indeciso2.mp4" desde={17} titulo="Se cierra" sub="Y les llega el aviso a todos" /></ConAviso>,
+    <Festejo />,
     <Cierre />,
   ];
   return (
