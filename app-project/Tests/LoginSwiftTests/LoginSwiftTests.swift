@@ -1315,4 +1315,10 @@ import Foundation
         #expect(Grupo.codigoDeEnlace("onefutbol://grupo/" + c) == c)
     }
 
+    @Test func climaDelWidget() {
+        #expect(ResumenWidget.textoClima(nil) == "")
+        #expect(ResumenWidget.textoClima(Clima(temperatura: 23.6, uv: 3.0, nubes: 10, lluvia: 40, esDeDia: true)) == "24° · 40 % de lluvia")
+        #expect(ResumenWidget.textoClima(Clima(temperatura: 18.0, uv: 0.0, nubes: 0, lluvia: 5, esDeDia: false)) == "18° · sin lluvia")
+    }
+
 }

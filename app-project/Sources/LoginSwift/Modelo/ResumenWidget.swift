@@ -6,6 +6,18 @@ struct ResumenWidget: Equatable {
     var fecha: Date
     var cancha: String
     var libres: Int
+    /// Lugares en total (para la barra 9/10).
+    var total: Int = 0
+    /// "Falta arquero", "Faltan 3 jugadores" o "Equipo completo".
+    var falta: String = ""
+    /// "24° · 30 % de lluvia", si ya se trajo el pronóstico.
+    var clima: String = ""
+
+    static func textoClima(_ c: Clima?) -> String {
+        guard let c else { return "" }
+        let grados = Int(c.temperatura.rounded())
+        return c.lluvia >= 20 ? "\(grados)° · \(c.lluvia) % de lluvia" : "\(grados)° · sin lluvia"
+    }
 
     /// Se sigue mostrando hasta 2 horas después de empezar ("Jugando ahora").
     static let horasJugando: Double = 2.0

@@ -125,7 +125,7 @@ struct RaizView: View {
         // Widget de Android: cada vez que cambia mi próximo partido, se actualiza.
         .task(id: tienda.claveWidget) {
             let r = tienda.resumenWidget
-            guardarWidgetAndroid(id: r?.id ?? "", fecha: r?.fecha.timeIntervalSince1970 ?? 0.0, cancha: r?.cancha ?? "", libres: r?.libres ?? 0)
+            guardarWidgetAndroid(id: r?.id ?? "", fecha: r?.fecha.timeIntervalSince1970 ?? 0.0, cancha: r?.cancha ?? "", libres: r?.libres ?? 0, total: r?.total ?? 0, falta: r?.falta ?? "", clima: r?.clima ?? "")
         }
         #endif
         // Llegó un enlace de invitación: agrega a ese amigo.

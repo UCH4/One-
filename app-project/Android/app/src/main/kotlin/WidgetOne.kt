@@ -6,6 +6,9 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -46,15 +49,53 @@ class WidgetOne : AppWidgetProvider() {
             val vista = RemoteViews(contexto.packageName, R.layout.widget_one)
             var destino: Uri = Uri.EMPTY
             if (vigente) {
+                val ahora = System.currentTimeMillis()
                 val libres = datos.getInt("libres", 0)
+                val total = datos.getInt("total", 0)
+                val falta = datos.getString("falta", "") ?: ""
+                val clima = datos.getString("clima", "") ?: ""
+                val faltaMs = fecha - ahora
                 vista.setTextViewText(R.id.widget_cuando, cuando(fecha))
                 vista.setTextViewText(R.id.widget_cancha, datos.getString("cancha", "") ?: "")
-                vista.setTextViewText(R.id.widget_faltan, if (libres <= 0) "Equipo completo" else if (libres == 1) "Falta 1" else "Faltan $libres")
+                // Cuenta regresiva que corre sola (la maneja Android), solo dentro de las 24 h.
+                if (faltaMs in 1..(24 * 3600_000L)) {
+                    vista.setViewVisibility(R.id.widget_reloj, View.VISIBLE)
+                    vista.setChronometer(R.id.widget_reloj, SystemClock.elapsedRealtime() + faltaMs, "Empieza en %s", true)
+                    if (Build.VERSION.SDK_INT >= 24) vista.setChronometerCountDown(R.id.widget_reloj, true)
+                } else {
+                    vista.setViewVisibility(R.id.widget_reloj, View.GONE)
+                }
+                // Barra de cupos: ocupados de total.
+                if (total > 0) {
+                    val ocupados = (total - libres).coerceIn(0, total)
+                    vista.setViewVisibility(R.id.widget_fila_cupos, View.VISIBLE)
+                    vista.setProgressBar(R.id.widget_barra, total, ocupados, false)
+                    vista.setTextViewText(R.id.widget_cuenta, "$ocupados/$total")
+                } else {
+                    vista.setViewVisibility(R.id.widget_fila_cupos, View.GONE)
+                }
+                val texto = if (libres <= 0) "¡Equipo completo!" else falta.ifEmpty { if (libres == 1) "Falta 1" else "Faltan $libres" }
+                vista.setTextViewText(R.id.widget_faltan, texto)
+                vista.setViewVisibility(R.id.widget_clima, if (clima.isEmpty()) View.GONE else View.VISIBLE)
+                vista.setTextViewText(R.id.widget_clima, clima)
+                // Color según el momento: naranja si falta gente y empieza en menos de 3 h; lima si está completo.
+                val fondo = when {
+                    faltaMs <= 0 -> R.drawable.widget_fondo
+                    libres > 0 && faltaMs < 3 * 3600_000L -> R.drawable.widget_fondo_urgente
+                    libres <= 0 -> R.drawable.widget_fondo_completo
+                    else -> R.drawable.widget_fondo
+                }
+                vista.setInt(R.id.widget_raiz, "setBackgroundResource", fondo)
+                vista.setTextViewText(R.id.widget_titulo, if (faltaMs <= 0) "🟢 En juego" else "⚽ Tu próximo partido")
                 destino = Uri.parse("onefutbol://partido/$id")
             } else {
                 vista.setTextViewText(R.id.widget_cuando, "Sin partidos")
                 vista.setTextViewText(R.id.widget_cancha, "Buscá uno cerca en One")
                 vista.setTextViewText(R.id.widget_faltan, "")
+                vista.setViewVisibility(R.id.widget_reloj, View.GONE)
+                vista.setViewVisibility(R.id.widget_fila_cupos, View.GONE)
+                vista.setViewVisibility(R.id.widget_clima, View.GONE)
+                vista.setInt(R.id.widget_raiz, "setBackgroundResource", R.drawable.widget_fondo)
             }
             // Con partido: abre ese partido. Sin partido: abre la app.
             val abrir = if (vigente) Intent(Intent.ACTION_VIEW, destino).setPackage(contexto.packageName)

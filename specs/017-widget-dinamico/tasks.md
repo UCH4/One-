@@ -1,0 +1,6 @@
+- [X] T001 ResumenWidget: total, falta, clima (textoClima) + Tienda.resumenWidget/claveWidget
+- [X] T002 WidgetAndroid.kt guarda los campos nuevos
+- [X] T003 Layout: Chronometer, barra de cupos, clima; fondos urgente y completo
+- [X] T004 WidgetOne.kt: cuenta regresiva (<24 h), barra, colores, "En juego"
+- [X] T005 Prueba climaDelWidget (89/89) y build de Android
+- [ ] T006 Ver el widget en un celular real (va en la versión 45)
