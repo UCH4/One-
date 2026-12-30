@@ -1,0 +1,6 @@
+- [ ] T001 Portar vencida() y ganadora a servidor-avisos/src/encuestas.js + pruebas en prueba.mjs (empate, 0 votos, horario pasado, 7 días)
+- [ ] T002 Consulta de encuestas abiertas recientes y marca avisadaVencida en src/index.js (scheduled)
+- [ ] T003 Caso `encuestaVencida` en src/avisos.js (texto ganador / sin ganador, abre el grupo)
+- [ ] T004 Reglas: la app no escribe avisadaVencida + prueba en pruebas-reglas/prueba.mjs
+- [ ] T005 Índice collection group en firestore.indexes.json, probado en producción
+- [ ] T006 Publicar reglas, índice y servidor (con el sí de Ucha)

@@ -1,0 +1,5 @@
+- [ ] T001 Ucha elige opción (1 recomendada)
+- [ ] T002 Campo destacada en one_canchas_datos (solo admin) + reglas y pruebas
+- [ ] T003 Etiqueta "Destacada" en la lista de canchas
+- [ ] T004 Administrar: activar/desactivar destacada con fecha de fin
+- [ ] T005 Play Console: declarar anuncios

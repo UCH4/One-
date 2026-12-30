@@ -1,0 +1,6 @@
+- [ ] T001 Activar proveedor Teléfono en Firebase Auth (Ucha, consola) y revisar precio de SMS
+- [ ] T002 Servidor: POST /verificar-perfil (lee phone_number del token, escribe verificado) + pruebas
+- [ ] T003 Reglas: verificado solo lo escribe el servidor + pruebas
+- [ ] T004 App: hoja "Verificar perfil" (número → código → listo) con vinculación a la cuenta
+- [ ] T005 Insignia ✓ junto al nombre (perfil, carta, pedidos, jugadores cerca)
+- [ ] T006 Probar en Android e iPhone con un número real

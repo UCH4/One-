@@ -1,0 +1,5 @@
+- [ ] T001 Guía paso a paso en docs/APP-CHECK.md (registrar app, SHA-256 de la firma de Play, métricas)
+- [ ] T002 Ucha registra la app en la consola de Firebase
+- [ ] T003 Revisar métricas a los 7 días
+- [ ] T004 Si hay Apple: App Attest en iOS (AppDelegate) y probar en el iPhone
+- [ ] T005 Exigir en Firestore (consola) con el sí de Ucha
