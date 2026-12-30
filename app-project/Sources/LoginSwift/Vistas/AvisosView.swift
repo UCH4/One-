@@ -308,6 +308,7 @@ struct ChatView: View {
         .tituloChico()
         // El chat del torneo se escucha solo mientras está abierto.
         .sheet(isPresented: $nuevaEncuesta) { NuevaEncuestaView(grupoId: partidoId) }
+        .onChange(of: tienda.demoVerEncuesta) { _, abrir in verEncuestas = abrir }
         .sheet(isPresented: $verEncuestas) {
             NavigationStack {
                 ScrollView {

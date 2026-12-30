@@ -215,14 +215,22 @@ struct RaizView: View {
             await esperar(2.5)
             // 1. El grupo: el link para invitar y la votación abajo.
             camino.append(Ruta.grupo("g-pibes")); await esperar(4)
-            // 2. El chat del grupo: la votación queda fija arriba y los votos van entrando.
-            camino.append(Ruta.chatGrupo("g-pibes")); await esperar(2.5)
-            let votos: [(String, Int, String)] = [("bruno", 0, "Voté jueves, ahí sí puedo"), ("nico", 1, "Yo viernes"), ("sofi", 0, "Jueves 🙌"), ("lucia", 0, "Jueves entonces"), ("yo", 0, "")]
-            for (quien, opcion, texto) in votos {
+            // 2. El chat del grupo: la votación queda fija arriba. Tocás la barra y se abre.
+            camino.append(Ruta.chatGrupo("g-pibes")); await esperar(3)
+            tienda.demoVerEncuesta = true; await esperar(1.5)
+            // Los votos van entrando con la ventana abierta; yo voto jueves.
+            for (quien, opcion) in [("bruno", 0), ("nico", 1), ("yo", 0), ("sofi", 0)] {
                 tienda.demoIndeciso(paso: "voto", quien: quien, opcion: opcion)
-                if !texto.isEmpty { await esperar(0.5); tienda.demoIndeciso(paso: "mensaje", quien: quien, texto: texto) }
-                await esperar(1.3)
+                await esperar(1.2)
             }
+            tienda.demoVerEncuesta = false; await esperar(1)
+            // De vuelta en el chat, lo comentan.
+            for (quien, texto) in [("bruno", "Voté jueves, ahí sí puedo"), ("nico", "Yo viernes"), ("sofi", "Jueves 🙌")] {
+                tienda.demoIndeciso(paso: "mensaje", quien: quien, texto: texto)
+                await esperar(0.9)
+            }
+            tienda.demoIndeciso(paso: "voto", quien: "lucia", opcion: 0)
+            tienda.demoIndeciso(paso: "mensaje", quien: "lucia", texto: "Jueves entonces")
             await esperar(1.5)
             // 3. Se cierra: gana el jueves. Vuelve al grupo para ver "Armar el partido".
             tienda.demoIndeciso(paso: "cerrar")

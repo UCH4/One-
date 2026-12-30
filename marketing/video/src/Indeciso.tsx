@@ -94,11 +94,11 @@ const LinkGrupo: React.FC = () => {
 // Aviso del celular que cae encima de la app cuando se cierra la votación.
 const ConAviso: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const f = useCurrentFrame();
-  const y = interpolate(f, [55, 70], [-300, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const y = interpolate(f, [70, 85], [-300, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill>
       {children}
-      <div style={{ position: "absolute", top: 330, left: 120, right: 120, transform: `translateY(${y}px)`, opacity: f > 55 ? 1 : 0,
+      <div style={{ position: "absolute", top: 330, left: 120, right: 120, transform: `translateY(${y}px)`, opacity: f > 70 ? 1 : 0,
         background: "rgba(245,245,245,.97)", borderRadius: 36, padding: "26px 30px", display: "flex", gap: 22, alignItems: "center", boxShadow: "0 20px 60px rgba(0,0,0,.5)", fontFamily: fuente }}>
         <Img src={staticFile("icono.png")} style={{ width: 84, height: 84, borderRadius: 20 }} />
         <div style={{ color: "#111" }}>
@@ -131,6 +131,24 @@ const Festejo: React.FC = () => {
   );
 };
 
+
+// Círculo que marca dónde se toca la pantalla (la grabación del simulador no lo muestra).
+const ConToque: React.FC<{ x: number; y: number; en: number; children: React.ReactNode }> = ({ x, y, en, children }) => {
+  const f = useCurrentFrame() - Math.round(en * 30);
+  const visible = f >= -8 && f < 22;
+  const anillo = interpolate(f, [0, 18], [1, 2.2], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const apretar = f < 0 ? interpolate(f, [-8, 0], [0.6, 1], { extrapolateLeft: "clamp" }) : 1;
+  return (
+    <AbsoluteFill>
+      {children}
+      {visible && <>
+        <div style={{ position: "absolute", left: x - 45, top: y - 45, width: 90, height: 90, borderRadius: 45, background: "rgba(216,243,78,.55)", border: "5px solid #fff", transform: `scale(${apretar})` }} />
+        {f >= 0 && <div style={{ position: "absolute", left: x - 45, top: y - 45, width: 90, height: 90, borderRadius: 45, border: "5px solid #d8f34e", transform: `scale(${anillo})`, opacity: 1 - f / 22 }} />}
+      </>}
+    </AbsoluteFill>
+  );
+};
+
 const Cierre: React.FC = () => {
   const f = useCurrentFrame();
   const e = useEntrada(0, 140);
@@ -155,9 +173,9 @@ export const ReelIndeciso: React.FC = () => {
     <ChatSemana hasta={4} />,
     <NadieJugo />,
     <LinkGrupo />,
-    <Celular src="indeciso2.mp4" desde={7} titulo="Votación de día y hora" sub="Fija arriba del chat: no se pierde" />,
-    <Celular src="indeciso2.mp4" desde={10} titulo="Cada uno vota" sub="Con un toque, y lo comentan en el chat" />,
-    <ConAviso><Celular src="indeciso2.mp4" desde={18} titulo="Se cierra" sub="Y les llega el aviso a todos" /></ConAviso>,
+    <ConToque x={540} y={545} en={2.1}><Celular src="indeciso2.mp4" desde={11.5} titulo="La votación, fija en el chat" sub="La tocás y se abre" /></ConToque>,
+    <ConToque x={420} y={690} en={2.5}><Celular src="indeciso2.mp4" desde={15} titulo="Cada uno vota" sub="Un toque en el día que le sirve" /></ConToque>,
+    <ConAviso><Celular src="indeciso2.mp4" desde={23} titulo="Se cierra" sub="Y les llega el aviso a todos" /></ConAviso>,
     <Festejo />,
     <Cierre />,
   ];

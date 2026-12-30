@@ -1948,6 +1948,8 @@ import Observation
     var demoCerca: [JugadorCerca] = []
     /// Modo demo: qué solapa de Avisos abrir.
     var solapaAvisosDemo: Int = -1
+    /// Solo para grabar el reel: abre o cierra la ventana de encuestas del chat del grupo.
+    var demoVerEncuesta: Bool = false
 
     func jugadoresCerca(_ partido: Partido) async -> [JugadorCerca] {
         guard let nube else { return demoCerca }
