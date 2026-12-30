@@ -2,7 +2,7 @@
 
 > Fuente de verdad para no proponer cosas que ya existen. **Leer antes de sugerir features** y
 > actualizar cada vez que algo se termina, se descarta o aparece una idea nueva.
-> Última actualización: 2026-12-27 (versión 40 en revisión en Play; la 41 en preparación).
+> Última actualización: 2026-12-29 (versión 44 en revisión en Play; 43 aprobada).
 
 ## Ya está en la app (no proponer de nuevo)
 
@@ -18,6 +18,7 @@
 - Faltas y reputación ("Siempre cumple"), reportar un problema, moderación, bloquear.
 
 - (v35–41) Check-in y "llegaron", deudores y recordar pago, lluvia, encuestas de grupo, revancha, racha semanal, ranking de grupos (ELO), compartir resultado como imagen, canchas favoritas (⭐), aviso "¿Jugás esta semana?".
+- (v42–44) Feed de amigos, jugadores cerca para completar, votación de día y hora en el grupo (vence y se cierra), fotos del partido, imagen del link según lugares libres, carteles 9:16, widget de Android, avisos de votación cerrada y fotos, **invitar al grupo por link** (44; "Cambiar el link" para la 45).
 - (v39–40) Toda la Argentina: provincia → partido → localidad (3930). Reacciones y copiar en el chat.
 
 **Gente**
@@ -63,6 +64,10 @@
 - [ ] Apple: cuenta de desarrollador y dominio (falta permiso de la tarjeta).
 
 ## Mejoras detectadas (no son features nuevas)
+- Probar con dos cuentas: link de grupo, borrado de fotos con la cuenta, avisos nuevos (specs 006, 011, 012).
+- Widget de Android sin confirmar en un celular real (spec 003). Widget de iPhone: necesita cuenta paga de Apple.
+- Aviso cuando una votación se cierra sola por tiempo (necesita tarea programada en el servidor).
+- Verificación por teléfono (spec 004): especificada, sin empezar.
 
 ## Ideas sin hacer (para charlar)
 - Cancha patrocinada → poner Anuncios en "Sí" en Play cuando exista.
