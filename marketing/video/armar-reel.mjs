@@ -10,7 +10,8 @@ const aca = path.dirname(fileURLToPath(import.meta.url));
 const marketing = path.resolve(aca, "..");
 const [comp, guionArg, salidaArg] = process.argv.slice(2);
 if (!comp || !guionArg || !salidaArg) { console.error("Uso: node armar-reel.mjs <Composición> <guion.txt> <salida.mp4>"); process.exit(1); }
-const voz = path.join(aca, "public/voz.mp3");
+// Voz: 4.º argumento opcional (por ejemplo public/voz-indeciso.mp3); si no, public/voz.mp3.
+const voz = path.join(aca, process.argv[5] ?? "public/voz.mp3");
 
 // 1. Frases del guion, sin etiquetas [así]. Cuántas letras tiene cada una = cuánto dura más o menos.
 const frases = fs.readFileSync(path.resolve(guionArg), "utf8").split("\n")
