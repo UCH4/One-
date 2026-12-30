@@ -11,7 +11,8 @@ struct LoNuevo: Hashable {
 enum Novedades {
     /// Agregá acá lo nuevo de cada versión que se publica.
     static let lista: [LoNuevo] = [
-        LoNuevo(version: 44, icono: "link", titulo: "Invitá al grupo entero con un link", texto: "Si creaste un grupo, tocá Invitar por link y mandalo al WhatsApp: cada uno entra solo, sin agregarlos de a uno."),
+        LoNuevo(version: 45, icono: "house", titulo: "Widget que cambia solo", texto: "En Android, el widget muestra la cuenta regresiva y quién falta, te pide votar la figura al terminar, te avisa de votaciones del grupo y de partidos cerca."),
+        LoNuevo(version: 44, icono: "square.and.arrow.up", titulo: "Invitá al grupo entero con un link", texto: "Si creaste un grupo, tocá Invitar por link y mandalo al WhatsApp: cada uno entra solo, sin agregarlos de a uno."),
         LoNuevo(version: 43, icono: "calendar", titulo: "Widget del próximo partido", texto: "En Android, agregá el widget de One a tu pantalla de inicio y mirá tu próximo partido sin abrir la app."),
         LoNuevo(version: 42, icono: "star.fill", titulo: "Fotos del partido", texto: "Después de jugar, subí las fotos al partido. Las ven solo los que jugaron."),
         LoNuevo(version: 42, icono: "person.2.fill", titulo: "Lo que hacen tus amigos", texto: "En Avisos → Amigos ves cuando arman un partido, se suman o ganan un logro. Reaccioná con un emoji."),
