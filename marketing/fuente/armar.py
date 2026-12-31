@@ -658,3 +658,36 @@ POSTS46 = {
 }
 for nombre, cuerpo in POSTS46.items():
     sacar(nombre, cuerpo, 1080, 1350, clase="")
+
+# Novedades v47-48: canchas con teléfono y precio, widget con racha y a elección.
+def cancha_tarjeta(nombre, precio, cuando):
+    return f'''<div style="background:#15503a;border-radius:36px;padding:34px 40px;width:860px;margin:0 auto 26px;font-size:32px;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+  <div style="font-size:46px;font-weight:900">{nombre}</div>
+  <div style="font-size:54px;font-weight:900;color:#d8f34e;margin-top:6px">{precio}</div>
+  <div class="tenue" style="font-size:26px;margin-top:4px">Dato de la comunidad · {cuando}</div>
+  <div style="display:flex;gap:16px;margin-top:22px"><span class="boton" style="font-size:30px;padding:16px 28px">WhatsApp</span><span style="border:3px solid #d8f34e;color:#d8f34e;border-radius:22px;font-size:30px;padding:13px 28px;font-weight:800">Llamar</span></div></div>'''
+W_RACHA = widget("#15503a", "#15503a", '''<div class="tenue" style="font-size:28px;font-weight:700">🔥 TU RACHA</div>
+  <div style="font-size:96px;font-weight:900;color:#d8f34e;margin-top:6px">4 semanas</div>
+  <div style="margin-top:6px">Esta semana todavía no jugaste</div><div class="tenue" style="margin-top:8px">Mejor: 6 · 23 partidos</div>
+  <div style="margin-top:24px"><span style="background:#ff9f43;color:#0a2c1f;border-radius:22px;font-size:32px;padding:18px 32px;font-weight:800">Buscar partido</span></div>''')
+POSTS48 = {
+  "48-nov-1": f'''{marca("1/4")}<h1 style="font-size:110px;margin-top:90px">Lo nuevo<br><span class="lima">en One</span> ⚽</h1>
+    <p class="texto parejo" style="font-size:36px">Dos cosas que pidieron y ya están en la app. Deslizá 👉</p>
+    <div class="abajo" style="display:flex;flex-direction:column;gap:28px">
+      <div style="background:#15503a;border-radius:36px;padding:36px 44px;font-size:48px;font-weight:900">📞 Canchas con <span class="lima">precio y WhatsApp</span></div>
+      <div style="background:#15503a;border-radius:36px;padding:36px 44px;font-size:48px;font-weight:900">🔥 Tu racha <span class="lima">en el widget</span></div></div>''',
+  "48-nov-2": f'''{marca("2/4")}<h1 style="font-size:84px">¿Cuánto sale<br><span class="lima">la cancha?</span></h1>
+    <p class="texto parejo" style="font-size:32px">En Canchas ves el precio por hora y escribís por WhatsApp con un toque. ¿Sabés el dato de una? Lo cargás y lo ven todos.</p>
+    <div class="abajo">{cancha_tarjeta("La Canchita", "$ 30.000 la hora", "hace 2 días")}{cancha_tarjeta("Complejo Belgrano", "$ 42.000 la hora", "hace 1 semana")}</div>''',
+  "48-nov-3": f'''{marca("3/4")}<h1 style="font-size:84px">Tu racha,<br><span class="lima">en la pantalla.</span></h1>
+    <p class="texto parejo" style="font-size:32px">Elegí qué muestra el widget: automático, tu racha de semanas jugando o partidos cerca. Si tenés partido en 24 h, aparece igual.</p>
+    <div class="abajo">{W_RACHA}</div>''',
+  "48-nov-4": f'''{marca("4/4")}<h1 style="font-size:92px">¿Qué le<br><span class="lima">agregarías?</span></h1>
+    <p class="texto parejo" style="font-size:34px">One se arma con lo que pide la gente que juega. Contanos en los comentarios 👇</p>
+    <div style="margin-top:50px;display:flex;flex-direction:column;gap:22px;font-size:40px;font-weight:800">
+      <div style="background:#15503a;border-radius:30px;padding:28px 36px">🏆 Liga del grupo</div><div style="background:#15503a;border-radius:30px;padding:28px 36px">📊 Mis estadísticas</div><div style="background:#15503a;border-radius:30px;padding:28px 36px">💬 Otra cosa: comentala</div></div>
+    <div class="abajo" style="display:flex;align-items:center;gap:30px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">Gratis. Prueba en Google Play: si tenés Android, anotate.</p></div>''',
+}
+for nombre, cuerpo in POSTS48.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")
