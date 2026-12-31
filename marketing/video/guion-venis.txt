@@ -1,6 +1,7 @@
-[tono cómplice] Treinta y uno de diciembre... once y cincuenta y nueve. Mandás: "¿quién juega mañana?" al grupo.
-[resignado] Visto. [pausa] Visto. [pausa] Visto. [se ríe] Todos brindando... y nadie contesta.
-[entusiasmado] Con One no perseguís a nadie: el día del partido, a cada uno le llega "¿venís?".
-Toca "voy" o "no voy"... y vos ves quién está.
-[festejando] ¡Uno de enero, partido armado!
-[cálido] Empezá el año jugando. Link en la bio.
+[tono cómplice] Treinta y uno de diciembre... once y cincuenta y nueve. Mandás: "¿quién juega mañana?" al grupo de fútbol.
+[resignado] Visto. [pausa] Visto. [pausa] Visto. [se ríe] Todos brindando... y nadie contesta. Y mañana a las nueve te enterás que son seis.
+[entusiasmado] Con One eso se terminó. El día del partido, a cada uno le llega solo un aviso: "¿venís?". Vos no tenés que mandar nada.
+Toca "voy" o "no voy"... y en el partido ves quién confirmó, uno por uno. Sin preguntar, sin perseguir a nadie.
+[tono de alivio] ¿Y si alguien se baja a última hora? Toca "no puedo"... y entra solo el primero de la lista de espera. Le llega el aviso y listo: siguen siendo diez.
+[festejando] ¡Uno de enero, diez confirmados, partido armado!
+[cálido] Empezá el año jugando. One es gratis: bajala desde el link en la bio... y mandáselo al grupo que te clava el visto.

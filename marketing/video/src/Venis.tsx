@@ -54,6 +54,31 @@ const Confirman: React.FC = () => {
   );
 };
 
+// Se baja uno y entra solo el primero de la lista de espera.
+const Suplente: React.FC = () => {
+  const f = useCurrentFrame();
+  const e = useEntrada(0, 150);
+  const baja = f > 30, entra = f > 75;
+  const fila = (texto: string, color: string, extra: React.CSSProperties = {}) => (
+    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 44, color: C.blanco, padding: "22px 0", borderTop: "2px solid #1d3a2e", ...extra }}><span>{texto}</span><span style={{ color, fontWeight: 800 }}>{color === C.lima ? "✅ Va" : "❌ No puede"}</span></div>
+  );
+  return (
+    <AbsoluteFill style={{ background: "#0b1f17", alignItems: "center" }}>
+      <div style={{ marginTop: 170, ...titular, fontSize: 92, color: C.blanco, textAlign: "center", lineHeight: 1.02, transform: `scale(${e})` }}>¿Se bajó uno?<br /><span style={{ color: C.lima }}>Entra otro solo</span></div>
+      <div style={{ marginTop: 60, width: 900, background: "#13291f", borderRadius: 40, padding: "30px 40px", fontFamily: fuente }}>
+        <div style={{ color: C.blanco, fontWeight: 800, fontSize: 42, marginBottom: 10 }}>Juegan ({baja && !entra ? 9 : 10}/10)</div>
+        {fila("Santi", C.lima)}
+        {fila("Leo", baja ? "#ff8a7e" : C.lima, { opacity: baja ? 0.5 : 1, textDecoration: baja ? "line-through" : "none" })}
+        {entra && fila("Juli · de la lista de espera", C.lima, { transform: `translateX(${interpolate(f, [75, 88], [300, 0], { extrapolateRight: "clamp" })}px)` })}
+      </div>
+      {entra && <div style={{ marginTop: 50, background: "rgba(245,245,245,.97)", borderRadius: 36, padding: "24px 30px", display: "flex", gap: 22, alignItems: "center", fontFamily: fuente, width: 860, opacity: interpolate(f, [90, 100], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
+        <Img src={staticFile("icono.png")} style={{ width: 80, height: 80, borderRadius: 20 }} />
+        <div style={{ color: "#111" }}><div style={{ fontWeight: 800, fontSize: 34 }}>¡Entraste al partido!</div><div style={{ fontSize: 30 }}>Mañana 21:00 · Canchas Pacífico ⚽</div></div>
+      </div>}
+    </AbsoluteFill>
+  );
+};
+
 // Festejo en la cancha de cubos: partido armado.
 const Festejo: React.FC = () => {
   const f = useCurrentFrame();
@@ -68,7 +93,7 @@ const Festejo: React.FC = () => {
         </Cancha>
       </AbsoluteFill>
       <div style={{ position: "absolute", top: 200, left: 40, right: 40, textAlign: "center", transform: `scale(${e})` }}>
-        <div style={{ ...titular, fontSize: 104, color: C.blanco, lineHeight: 1.02, textShadow: "0 8px 0 rgba(0,0,0,.35)" }}>1 de enero.<br /><span style={{ color: C.lima }}>Partido armado</span> ✅</div>
+        <div style={{ ...titular, fontSize: 104, color: C.blanco, lineHeight: 1.02, textShadow: "0 8px 0 rgba(0,0,0,.35)" }}>1 de enero. 10/10<br /><span style={{ color: C.lima }}>Partido armado</span> ✅</div>
         <div style={{ fontFamily: fuente, fontWeight: 800, fontSize: 52, color: C.barra, background: C.lima, display: "inline-block", padding: "12px 32px", borderRadius: R, marginTop: 30 }}>Sin perseguir a nadie</div>
       </div>
     </AbsoluteFill>
@@ -117,6 +142,7 @@ export const ReelVenis: React.FC = () => {
     <Chat2359 vistos={true} />,
     <ConToque x={403} y={1227} en={3.6}><Celular src="venis.mp4" desde={7.6} titulo="El día del partido" sub="A cada uno le llega ¿Venís?" /></ConToque>,
     <Confirman />,
+    <Suplente />,
     <Festejo />,
     <Cierre />,
   ];
