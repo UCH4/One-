@@ -61,12 +61,31 @@ struct ResumenWidget: Equatable {
 
     /// Qué mostrar ahora. El próximo partido manda si es dentro de 24 h; si no, primero lo recién jugado,
     /// después una votación sin votar, después el partido de dentro de unos días, y por último los de cerca.
-    static func decidir(proximo: ResumenWidget?, despues: ResumenWidget?, votacion: ResumenWidget?, cerca: ResumenWidget?, ahora: Date = Date()) -> ResumenWidget? {
+    /// `muestra`: "auto", "racha" o "cerca" (lo elige el usuario en Configurar). El partido dentro de 24 h siempre gana.
+    static func decidir(proximo: ResumenWidget?, despues: ResumenWidget?, votacion: ResumenWidget?, cerca: ResumenWidget?, racha: ResumenWidget? = nil, muestra: String = "auto", ahora: Date = Date()) -> ResumenWidget? {
         if let p = proximo, p.fecha.timeIntervalSince(ahora) < 24.0 * 3600.0 { return p }
+        if muestra == "racha" { return racha }
+        if muestra == "cerca" { return cerca ?? racha }
         if let d = despues { return d }
         if let v = votacion { return v }
         if let p = proximo { return p }
-        return cerca
+        return cerca ?? racha
+    }
+
+    /// Mi racha de semanas seguidas jugando.
+    static func racha(_ e: Estadisticas, ahora: Date = Date()) -> ResumenWidget {
+        var r = ResumenWidget(modo: "racha", id: "racha", fecha: ahora, cancha: "", libres: 0)
+        r.cabecera = "🔥 Tu racha"
+        if e.racha == 0 {
+            r.grande = "Arrancá tu racha"
+            r.detalle = "Jugá esta semana y empezá a sumar"
+        } else {
+            r.grande = e.racha == 1 ? "1 semana" : "\(e.racha) semanas"
+            r.detalle = e.jugoEstaSemana ? "Ya jugaste esta semana ✅" : "Esta semana todavía no jugaste"
+        }
+        r.falta = "Mejor: \(e.mejorRacha) · \(e.jugados) " + (e.jugados == 1 ? "partido" : "partidos")
+        r.esMio = !e.jugoEstaSemana
+        return r
     }
 
     /// Resumen de los partidos cerca que buscan gente (en las próximas 24 h). nil si no hay.

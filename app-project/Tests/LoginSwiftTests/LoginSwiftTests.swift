@@ -1353,6 +1353,21 @@ import Foundation
         #expect(ResumenWidget.decidir(proximo: enDias, despues: desp, votacion: nil, cerca: c, ahora: ahora)?.id == "d")
         #expect(ResumenWidget.decidir(proximo: enDias, despues: nil, votacion: nil, cerca: c, ahora: ahora)?.id == "dias")
         #expect(ResumenWidget.decidir(proximo: nil, despues: nil, votacion: nil, cerca: c, ahora: ahora)?.modo == "cerca")
+        // Spec 019: racha y preferencia.
+        var est = Estadisticas()
+        est.racha = 3
+        est.mejorRacha = 5
+        est.jugados = 12
+        let r = ResumenWidget.racha(est, ahora: ahora)
+        #expect(r.grande == "3 semanas")
+        #expect(r.detalle == "Esta semana todavía no jugaste")
+        #expect(r.falta == "Mejor: 5 · 12 partidos")
+        #expect(ResumenWidget.racha(Estadisticas(), ahora: ahora).grande == "Arrancá tu racha")
+        #expect(ResumenWidget.decidir(proximo: hoy, despues: nil, votacion: nil, cerca: c, racha: r, muestra: "racha", ahora: ahora)?.id == "hoy")
+        #expect(ResumenWidget.decidir(proximo: enDias, despues: desp, votacion: v, cerca: c, racha: r, muestra: "racha", ahora: ahora)?.modo == "racha")
+        #expect(ResumenWidget.decidir(proximo: nil, despues: desp, votacion: nil, cerca: c, racha: r, muestra: "cerca", ahora: ahora)?.modo == "cerca")
+        #expect(ResumenWidget.decidir(proximo: nil, despues: nil, votacion: nil, cerca: nil, racha: r, muestra: "cerca", ahora: ahora)?.modo == "racha")
+        #expect(ResumenWidget.decidir(proximo: nil, despues: nil, votacion: nil, cerca: nil, racha: r, ahora: ahora)?.modo == "racha")
     }
 
     @Test func datosDeCanchas() {

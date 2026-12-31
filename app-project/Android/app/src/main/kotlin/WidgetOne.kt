@@ -108,6 +108,15 @@ class WidgetOne : AppWidgetProvider() {
                     boton(vista, "Votar")
                     destino = Uri.parse("onefutbol://votar/$id")
                 }
+                "racha" -> {
+                    vista.setTextViewText(R.id.widget_titulo, cabecera)
+                    vista.setTextViewText(R.id.widget_cuando, grande)
+                    vista.setFloat(R.id.widget_cuando, "setTextSize", if (grande.length > 12) 22f else 30f)
+                    vista.setTextViewText(R.id.widget_cancha, detalle)
+                    vista.setTextViewText(R.id.widget_faltan, datos.getString("falta", "") ?: "")
+                    // Si esta semana no jugó, la racha está en juego: botón para buscar partido.
+                    if (datos.getBoolean("esMio", false)) boton(vista, "Buscar partido", naranja = true)
+                }
                 "cerca" -> {
                     vista.setTextViewText(R.id.widget_titulo, cabecera)
                     vista.setTextViewText(R.id.widget_cuando, grande)

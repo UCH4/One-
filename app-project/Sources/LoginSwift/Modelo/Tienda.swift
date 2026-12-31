@@ -495,7 +495,12 @@ import Observation
         let votacion = ResumenWidget.votacion(abiertas, yo: yo)
         let ajenos = datos.partidos.filter { $0.organizadorId != yo && $0.aceptados[yo] == nil }
         let cerca = ResumenWidget.cerca(ajenos.map { (partido: $0, km: distancia($0), libres: lugaresLibres($0)) }.filter { $0.km <= Double(max(perfil.radioKm, 1)) })
-        return ResumenWidget.decidir(proximo: proximo, despues: despues, votacion: votacion, cerca: cerca)
+        return ResumenWidget.decidir(proximo: proximo, despues: despues, votacion: votacion, cerca: cerca, racha: ResumenWidget.racha(estadisticas), muestra: widgetMuestra)
+    }
+
+    /// Qué muestra el widget: "auto", "racha" o "cerca" (spec 019).
+    var widgetMuestra: String = UserDefaults.standard.string(forKey: "one_widget_muestra") ?? "auto" {
+        didSet { UserDefaults.standard.set(widgetMuestra, forKey: "one_widget_muestra") }
     }
 
     /// Cambia cuando cambia algo del widget (para saber cuándo actualizarlo).

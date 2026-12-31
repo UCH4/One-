@@ -291,6 +291,18 @@ struct AjustesView: View {
                 mostrarActividad = tienda.mostrarMiActividad
                 verFeed = tienda.verFeed
             }
+            Section("Widget") {
+                // Qué muestra el widget de la pantalla de inicio (un partido mío en las próximas 24 h siempre aparece).
+                Picker("El widget muestra", selection: Binding(get: { tienda.widgetMuestra }, set: { tienda.widgetMuestra = $0 })) {
+                    Text("Automático").tag("auto")
+                    Text("Mi racha").tag("racha")
+                    Text("Partidos cerca").tag("cerca")
+                }
+                Text("Si tenés un partido en las próximas 24 horas, el widget lo muestra igual.")
+                    .font(.footnote)
+                    .foregroundStyle(Tema.tenue)
+            }
+            .listRowBackground(Tema.panel)
             Section("Buscar jugadores") {
                 // Aparecer en la lista que ven los organizadores cerca. Se puede apagar cuando quieras.
                 Toggle("Aparecer en Buscar jugadores", isOn: Binding(get: { aparecer }, set: {
