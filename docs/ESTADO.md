@@ -2,7 +2,7 @@
 
 > Fuente de verdad para no proponer cosas que ya existen. **Leer antes de sugerir features** y
 > actualizar cada vez que algo se termina, se descarta o aparece una idea nueva.
-> Última actualización: 2026-12-29 (versión 44 en revisión en Play; 43 aprobada).
+> Última actualización: 2026-12-31 (versión 48 en revisión en Play: widget con racha y a elección, spec 019).
 
 ## Ya está en la app (no proponer de nuevo)
 
