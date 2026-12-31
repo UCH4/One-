@@ -1,10 +1,12 @@
 // Web de Ucha Labs, el estudio que hace One. Hoy vive en la raíz del servidor;
 // cuando esté el dominio, va en uchalabs.com.
-import { ICONO_ONE, CAPTURA_MAPA } from './imagenes.js';
+import { ICONO_ONE, CAPTURA_MAPA, ICONO_ALACENA, CAPTURA_ALACENA } from './imagenes.js';
 
 const IMAGENES = {
   '/img/one.png': [ICONO_ONE, 'image/png'],
   '/img/mapa.jpg': [CAPTURA_MAPA, 'image/jpeg'],
+  '/img/alacena.png': [ICONO_ALACENA, 'image/png'],
+  '/img/heladera.jpg': [CAPTURA_ALACENA, 'image/jpeg'],
 };
 
 /// Las imágenes de la web, o null si el camino no es una.
@@ -23,7 +25,7 @@ export function paginaEstudio() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ucha Labs · Apps simples para cosas de todos los días</title>
-<meta name="description" content="Ucha Labs es un estudio independiente de Argentina. Hacemos One, la app para encontrar un partido de fútbol cerca o los jugadores que te faltan.">
+<meta name="description" content="Ucha Labs es un estudio independiente de Argentina. Hacemos One, la app para encontrar un partido de fútbol cerca o los jugadores que te faltan, y AlacenaApp, para ordenar las compras de la casa.">
 <meta property="og:title" content="Ucha Labs">
 <meta property="og:description" content="Apps simples para cosas de todos los días. Hacemos One: encontrá un partido cerca o los jugadores que te faltan.">
 <meta property="og:image" content="/img/one.png">
@@ -61,6 +63,14 @@ export function paginaEstudio() {
   .secundario { background: var(--verde2); color: #fff; }
   .captura { background: var(--verde2); display: flex; align-items: flex-end; justify-content: center; padding: 40px 40px 0; }
   .captura img { width: min(300px, 100%); border-radius: 26px 26px 0 0; display: block; box-shadow: 0 -10px 40px rgba(0,0,0,0.35); }
+  /* Cada proyecto: fondo oscuro, panel medio y un solo color fuerte. AlacenaApp: madera y menta de la heladera. */
+  .alacena { margin-top: 28px; background: #3b2619; }
+  .alacena .captura, .alacena .secundario { background: #563a27; }
+  .alacena h3 em { color: #8fe3d0; }
+  .alacena .app small, .alacena p { color: #e3d3c3; }
+  .alacena .puntos li { color: #f3e9de; }
+  .alacena .principal { background: #8fe3d0; color: #0d332b; }
+  .alacena .puntos li::before { background: #8fe3d0; }
   .seccion { padding: 72px 0 0; }
   .pronto { border: 1px dashed var(--linea); border-radius: 20px; padding: 28px; color: var(--tenue); }
   .pronto strong { color: var(--texto); }
@@ -108,6 +118,28 @@ export function paginaEstudio() {
       </div>
     </div>
     <div class="captura"><img src="/img/mapa.jpg" alt="El mapa de One con partidos en Buenos Aires"></div>
+  </section>
+
+  <section class="proyecto alacena">
+    <div class="texto">
+      <div class="app">
+        <img src="/img/alacena.png" alt="Ícono de AlacenaApp">
+        <div><strong>AlacenaApp</strong><small>Web · en prueba</small></div>
+      </div>
+      <h3>Subís el ticket del súper y <em>la casa se ordena.</em></h3>
+      <p>Para los que comparten casa y nunca saben quién pagó qué.</p>
+      <ul class="puntos">
+        <li>Subís varios tickets juntos: foto o PDF.</li>
+        <li>Te dice quién le debe a quién.</li>
+        <li>Ves tu heladera y lo que está por vencer.</li>
+        <li>Recetas con lo que ya tenés, también para semanas sin tiempo.</li>
+      </ul>
+      <div class="botones">
+        <a class="boton principal" href="https://almacena-38e31.web.app">Probarla sin cuenta</a>
+        <a class="boton secundario" href="https://almacena-38e31.web.app/privacidad.html">Privacidad</a>
+      </div>
+    </div>
+    <div class="captura"><img src="/img/heladera.jpg" alt="La heladera de AlacenaApp con los productos de la casa"></div>
   </section>
 
   <section class="seccion">
