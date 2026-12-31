@@ -691,3 +691,24 @@ POSTS48 = {
 }
 for nombre, cuerpo in POSTS48.items():
     sacar(nombre, cuerpo, 1080, 1350, clase="")
+
+# Día 1: Propósitos futboleros 2027.
+def proposito(n, emoji, texto, ayuda):
+    return f'''{marca(f"{n}/6")}<div style="font-size:190px;margin-top:60px">{emoji}</div>
+    <h1 style="font-size:96px;margin-top:20px">{texto}</h1>
+    <div class="abajo" style="background:#15503a;border-radius:36px;padding:34px 44px;font-size:36px"><span class="lima" style="font-weight:900">Con One:</span> {ayuda}</div>'''
+POSTSD1 = {
+  "d1-prop-1": f'''{marca("1/6")}<h1 style="font-size:120px;margin-top:110px">Propósitos<br><span class="lima">futboleros</span><br>2027 ⚽</h1>
+    <p class="texto parejo" style="font-size:38px">Sin humo. ¿Cuál vas a cumplir? Deslizá 👉</p>
+    <div class="abajo" style="display:flex;flex-direction:column;gap:20px;font-size:42px;font-weight:800"><div style="background:#15503a;border-radius:28px;padding:24px 34px">⬜ Jugar todas las semanas</div><div style="background:#15503a;border-radius:28px;padding:24px 34px">⬜ No bajarme a último momento</div><div style="background:#15503a;border-radius:28px;padding:24px 34px">⬜ Pagar la cancha el mismo día</div><div style="background:#15503a;border-radius:28px;padding:24px 34px">⬜ Ir al arco un tiempo</div></div>''',
+  "d1-prop-2": proposito(2, "🔥", 'Jugar <span class="lima">todas las semanas</span>', "tu racha de semanas seguidas, y un aviso el jueves si todavía no jugaste."),
+  "d1-prop-3": proposito(3, "🙅", 'No bajarme a <span class="lima">último momento</span>', "si te bajás, entra solo el primero de la lista de espera. Nadie queda colgado."),
+  "d1-prop-4": proposito(4, "💸", 'Pagar la cancha <span class="lima">el mismo día</span>', "el alias para pagar está en el partido y el organizador ve quién debe."),
+  "d1-prop-5": proposito(5, "🧤", 'Ir al arco <span class="lima">aunque sea un tiempo</span>', "pedís lugar de arquero y los equipos salen parejos solos."),
+  "d1-prop-6": f'''{marca("6/6")}<h1 style="font-size:96px;margin-top:90px">¿Cuál ya sabés<br><span class="lima">que no cumplís?</span> 😂</h1>
+    <p class="texto parejo" style="font-size:36px">Etiquetá al que se baja siempre. Y empezá el año jugando.</p>
+    <div class="abajo" style="display:flex;align-items:center;gap:30px"><span class="boton" style="flex:none">Link en la bio</span>
+      <p class="tenue parejo" style="font-size:28px;line-height:1.3">One es gratis. Prueba en Google Play: si tenés Android, anotate.</p></div>''',
+}
+for nombre, cuerpo in POSTSD1.items():
+    sacar(nombre, cuerpo, 1080, 1350, clase="")
