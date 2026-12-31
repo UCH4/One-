@@ -63,11 +63,14 @@ export function paginaEstudio() {
   .secundario { background: var(--verde2); color: #fff; }
   .captura { background: var(--verde2); display: flex; align-items: flex-end; justify-content: center; padding: 40px 40px 0; }
   .captura img { width: min(300px, 100%); border-radius: 26px 26px 0 0; display: block; box-shadow: 0 -10px 40px rgba(0,0,0,0.35); }
-  .alacena { margin-top: 28px; background: #1d4f49; }
-  .alacena .captura, .alacena .secundario { background: #28655e; }
-  .alacena h3 em { color: #ffc48a; }
-  .alacena .principal { background: #ffc48a; color: #3a1d08; }
-  .alacena .puntos li::before { background: #ffc48a; }
+  /* Cada proyecto: fondo oscuro, panel medio y un solo color fuerte. AlacenaApp: madera y menta de la heladera. */
+  .alacena { margin-top: 28px; background: #3b2619; }
+  .alacena .captura, .alacena .secundario { background: #563a27; }
+  .alacena h3 em { color: #8fe3d0; }
+  .alacena .app small, .alacena p { color: #e3d3c3; }
+  .alacena .puntos li { color: #f3e9de; }
+  .alacena .principal { background: #8fe3d0; color: #0d332b; }
+  .alacena .puntos li::before { background: #8fe3d0; }
   .seccion { padding: 72px 0 0; }
   .pronto { border: 1px dashed var(--linea); border-radius: 20px; padding: 28px; color: var(--tenue); }
   .pronto strong { color: var(--texto); }
