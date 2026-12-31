@@ -238,6 +238,19 @@ struct RaizView: View {
             camino.removeLast(); await esperar(5)
             return
         }
+        if argumentos.contains("-demoVenis") {
+            tienda.cargarNovedadesDemo()
+            tienda.demoVenis(paso: "inicio")
+            await esperar(2.5)
+            // El partido de mañana: "¿Venís?" arriba, nadie confirmó.
+            camino.append(Ruta.detalle("venis")); await esperar(3)
+            tienda.demoVenis(paso: "voto", quien: "yo"); await esperar(1.2)
+            for quien in ["sofi", "nico", "t1", "lucia", "martin", "t2", "t3", "t4", "bruno"] {
+                tienda.demoVenis(paso: "voto", quien: quien); await esperar(0.7)
+            }
+            await esperar(4)
+            return
+        }
         if argumentos.contains("-demoFalta1") {
             await esperar(2.5)
             // 1. Armás el partido: la pantalla Crear se completa sola y lo publica (CrearView).

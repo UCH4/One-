@@ -1253,6 +1253,21 @@ import Observation
 
     /// Modo demo (-demoNovedades): feed de amigos, votación de horario, fotos del partido y jugadores cerca, todo inventado.
     /// Pasos del reel "El grupo indeciso" (solo en modo demo).
+    /// Reel "¿Quién juega mañana?": un partido de mañana con todos sin confirmar; van confirmando de a uno.
+    func demoVenis(paso: String, quien: String = "") {
+        if paso == "inicio" {
+            let manana = Calendar.current.startOfDay(for: Date().addingTimeInterval(86400.0)).addingTimeInterval(21.0 * 3600.0)
+            var p = Partido(id: "venis", formato: .cinco, direccion: "Canchas Pacífico", zona: "Palermo", lugar: Coordenada(latitud: -34.5780, longitud: -58.4260), fecha: manana, organizadorId: "bruno", organizadorNombre: "Bruno D.", cupos: [Cupo(posicion: .arquero, cantidad: 1), Cupo(posicion: .ala, cantidad: 6), Cupo(posicion: .pivot, cantidad: 2)], precio: 0, pagoJugador: 0)
+            p.puestoOrganizador = "arquero"
+            p.aceptados = [perfil.id: "ala", "sofi": "ala", "nico": "ala", "lucia": "ala", "t2": "ala", "t3": "ala", "t1": "arquero", "t4": "pivot", "martin": "pivot"]
+            datos.partidos.removeAll { $0.id == "venis" }
+            datos.partidos.insert(p, at: 0)
+            return
+        }
+        guard let i = datos.partidos.firstIndex(where: { $0.id == "venis" }) else { return }
+        datos.partidos[i].confirmados[quien == "yo" ? perfil.id : quien] = true
+    }
+
     func demoIndeciso(paso: String, quien: String = "", opcion: Int = 0, texto: String = "") {
         switch paso {
         case "inicio":
